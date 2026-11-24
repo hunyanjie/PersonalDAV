@@ -156,6 +156,17 @@ class StatsOut(BaseModel):
     disk_free_mb: float = 0.0
     disk_over_quota: bool = False
     mount_stats: list[dict] = Field(default_factory=list)
+    cpu_percent: float = 0.0
+    memory_percent: float = 0.0
+    memory_used_mb: float = 0.0
+    memory_total_mb: float = 0.0
+    net_recv_kbps: float = 0.0
+    net_sent_kbps: float = 0.0
+    active_sessions: int = 0
+    requests_total: int = 0
+    requests_per_minute: int = 0
+    requests_failed: int = 0
+    avg_latency_ms: float = 0.0
     uptime: float = 0.0
     version: str = ""
     trends: dict[str, str] = Field(default_factory=dict)

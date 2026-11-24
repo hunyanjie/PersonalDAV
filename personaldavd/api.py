@@ -735,7 +735,9 @@ async def system_logs(token: str = Depends(get_current_token)):
 @api_router.get("/stats", response_model=StatsOut, summary="服务器统计信息")
 async def stats(token: str = Depends(get_current_token)):
     from services.stats_service import StatsService
+    from services.system_metrics import metrics_snapshot
     data = await asyncio.to_thread(StatsService().collect)
+    data.update(await asyncio.to_thread(metrics_snapshot))
     return StatsOut(
         **data,
         uptime=time.time() - _start_time,

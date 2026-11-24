@@ -43,7 +43,8 @@ dependencies = [
     "starlette>=1.2.1",
     "numpy>=2.4.6",
     "paramiko>=5.0.0",
-    "pysmb>=1.2.14"
+    "pysmb>=1.2.14",
+    "psutil>=5.9.0"
 ]
 
 [project.optional-dependencies]

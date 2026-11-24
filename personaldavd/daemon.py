@@ -16,6 +16,7 @@ from .dav import dav_router
 from .api import api_router
 from .files import files_router
 from .auth import AuthMiddleware
+from .metrics import RequestMetricsMiddleware
 from .logging import StructuredLogger
 from .mcp import create_mcp_app
 from utils.server_registry import server_instance
@@ -145,6 +146,8 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     )
     app.state.config = cfg
     app.add_middleware(AuthMiddleware)
+    # 放在鉴权外层，401/403 也会计入请求统计。
+    app.add_middleware(RequestMetricsMiddleware)
 
     @app.exception_handler(Exception)
     async def global_exception_handler(request, exc):

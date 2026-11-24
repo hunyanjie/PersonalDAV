@@ -48,6 +48,17 @@
       </div>
     </div>
 
+    <div class="resource-grid">
+      <div v-for="r in resourceDefs" :key="r.label" class="resource-card glass">
+        <div class="resource-icon" :class="r.bg"><component :is="r.icon" :size="18" /></div>
+        <div class="resource-info">
+          <div class="resource-value">{{ r.value }}</div>
+          <div class="resource-label">{{ r.label }}</div>
+          <div class="resource-sub">{{ r.sub }}</div>
+        </div>
+      </div>
+    </div>
+
     <div class="system-grid">
       <div class="info-section glass">
         <h3><Server :size="18" /> 系统概览</h3>
@@ -90,7 +101,8 @@
 <script>
 import { 
   Users, CalendarDays, FileText, HardDrive, 
-  Server, ChevronRight, ShieldCheck, Zap
+  Server, ChevronRight, ShieldCheck, Zap,
+  Cpu, MemoryStick, Activity, Wifi
 } from 'lucide-vue-next'
 import api from '../api.js'
 import Skeleton from '../components/Skeleton.vue'
@@ -100,7 +112,20 @@ export default {
     Users, CalendarDays, FileText, HardDrive, 
     Server, ChevronRight, ShieldCheck, Zap, Skeleton
   },
-  data: () => ({ stats: { disk_total_mb: 0 }, health: { status: 'unknown' }, serverConfig: null, loading: true, _refreshTimer: null, _failCount: 0 }),
+  data: () => ({
+    stats: {
+      disk_total_mb: 0, cpu_percent: 0, memory_percent: 0,
+      memory_used_mb: 0, memory_total_mb: 0,
+      net_recv_kbps: 0, net_sent_kbps: 0,
+      active_sessions: 0, requests_total: 0,
+      requests_per_minute: 0, requests_failed: 0,
+    },
+    health: { status: 'unknown' },
+    serverConfig: null,
+    loading: true,
+    _refreshTimer: null,
+    _failCount: 0,
+  }),
   async mounted() {
     this.loadData()
     this._refreshTimer = setInterval(() => this.loadData(), 15000)
@@ -174,6 +199,27 @@ export default {
       const m = Math.floor((s % 3600) / 60)
       return `${h} 小时 ${m} 分钟`
     },
+    resourceDefs() {
+      const s = this.stats
+      return [
+        { label: 'CPU', value: `${Number(s.cpu_percent || 0).toFixed(1)}%`, sub: '实时占用', icon: 'Cpu', bg: 'bg-blue' },
+        {
+          label: '内存', value: `${Number(s.memory_percent || 0).toFixed(1)}%`,
+          sub: `${Number(s.memory_used_mb || 0).toFixed(0)} / ${Number(s.memory_total_mb || 0).toFixed(0)} MB`,
+          icon: 'MemoryStick', bg: 'bg-green',
+        },
+        { label: '活跃会话', value: s.active_sessions || 0, sub: '最近 5 分钟', icon: 'Users', bg: 'bg-orange' },
+        {
+          label: '网络', value: `↓ ${Number(s.net_recv_kbps || 0).toFixed(0)} · ↑ ${Number(s.net_sent_kbps || 0).toFixed(0)} KB/s`,
+          sub: '当前速率', icon: 'Wifi', bg: 'bg-purple',
+        },
+        {
+          label: '请求', value: `${s.requests_per_minute || 0}/分钟`,
+          sub: `总计 ${s.requests_total || 0} · 失败 ${s.requests_failed || 0}`,
+          icon: 'Activity', bg: 'bg-cyan',
+        },
+      ]
+    },
     statDefs() {
       return [
         { key: 'contacts_count', label: '联系人', icon: 'Users', bg: 'bg-blue', unit: '', trend: this.stats.trends?.contacts_count || '' },
@@ -226,6 +272,36 @@ export default {
 .bg-green { background: linear-gradient(135deg, #52c41a, #237804); }
 .bg-orange { background: linear-gradient(135deg, #faad14, #ad6800); }
 .bg-purple { background: linear-gradient(135deg, #722ed1, #391085); }
+.bg-cyan { background: linear-gradient(135deg, #13c2c2, #006d75); }
+
+.resource-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+.resource-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-base);
+  min-width: 0;
+}
+.resource-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+.resource-info { min-width: 0; }
+.resource-value { font-size: 16px; font-weight: 800; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resource-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-top: 2px; }
+.resource-sub { font-size: 11px; color: var(--text-quaternary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .disk-ring-wrap { position: relative; width: 72px; height: 72px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .disk-ring { width: 72px; height: 72px; }
@@ -326,8 +402,17 @@ export default {
 
 .welcome-bg-icon { position: absolute; right: -20px; bottom: -20px; opacity: 0.1; transform: rotate(-15deg); z-index: 1; }
 
+@media (max-width: 1200px) {
+  .resource-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 1024px) {
   .system-grid { grid-template-columns: 1fr; }
+  .resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .resource-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
