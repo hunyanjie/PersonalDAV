@@ -30,6 +30,28 @@ def _mount_svc():
     return FileMountService()
 
 
+def _remote_svc():
+    from services.remote_browse_service import RemoteBrowseService
+    return RemoteBrowseService()
+
+
+def _resolve_read_abs(path: str, want_file: bool = False) -> str:
+    """读取远程文件时先缓存到本地，再复用现有的文本/卡片/媒体处理。"""
+    from services.remote_browse_service import is_remote_path, split_remote_path
+    if is_remote_path(path):
+        key, sub = split_remote_path(path)
+        try:
+            abs_path = _remote_svc().fetch(key, sub)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e))
+        except (OSError, ValueError) as e:
+            raise HTTPException(502, str(e))
+        if want_file and not os.path.isfile(abs_path):
+            raise HTTPException(404, "文件不存在")
+        return abs_path
+    return _resolve_abs(path, want_file)
+
+
 def _resolve_abs(path: str, want_file: bool = False) -> str:
     svc = _mount_svc()
     try:
@@ -345,9 +367,25 @@ async def list_files(
 
     if path == "/" or path == "":
         items = await asyncio.to_thread(_mount_svc().get_root_entries)
+        try:
+            items = list(items) + await asyncio.to_thread(_remote_svc().root_entries)
+        except Exception:
+            pass
         if logger:
             logger.debug(f"Root entries: {len(items)} items")
         return items
+
+    from services.remote_browse_service import is_remote_path, split_remote_path
+    if path == "/@remote":
+        return await asyncio.to_thread(_remote_svc().root_entries)
+    if is_remote_path(path):
+        key, sub = split_remote_path(path)
+        try:
+            return await asyncio.to_thread(_remote_svc().list, key, sub)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e))
+        except (OSError, ValueError) as e:
+            raise HTTPException(502, str(e))
 
     def _list():
         svc = _mount_svc()
@@ -387,13 +425,7 @@ def _media_service():
 
 def _resolve_media(path: str) -> str:
     from services.media_service import is_media_path
-    svc = _mount_svc()
-    try:
-        _, abs_path = svc.resolve(path)
-    except ValueError as e:
-        raise HTTPException(403, str(e))
-    if not os.path.isfile(abs_path):
-        raise HTTPException(404, "文件不存在")
+    abs_path = _resolve_read_abs(path, want_file=True)
     if not is_media_path(abs_path):
         raise HTTPException(415, "该文件不是可播放的媒体格式")
     return abs_path
@@ -532,17 +564,10 @@ async def download_file(
     token: str = Depends(get_current_token),
 ):
     def _resolve():
-        svc = _mount_svc()
-        try:
-            _, abs_path = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        if not os.path.isfile(abs_path):
-            raise HTTPException(404, "文件不存在")
-        return abs_path
+        return _resolve_read_abs(path, want_file=True)
     abs_path = await asyncio.to_thread(_resolve)
     from fastapi.responses import FileResponse
-    filename = os.path.basename(abs_path)
+    filename = os.path.basename(path.rstrip("/")) or os.path.basename(abs_path)
     return FileResponse(abs_path, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
@@ -569,13 +594,7 @@ async def preview_file(
 ):
     def _preview():
         from services.settings_service import SettingsService as _SS
-        svc = _mount_svc()
-        try:
-            _, abs_path = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        if not os.path.isfile(abs_path):
-            raise HTTPException(404, "文件不存在")
+        abs_path = _resolve_read_abs(path, want_file=True)
         return (abs_path, _SS().get_setting("office_preview_mode", "off"))
 
     abs_path, office_mode = await asyncio.to_thread(_preview)
@@ -621,7 +640,7 @@ async def read_text_file(
     token: str = Depends(get_current_token),
 ):
     def _read():
-        abs_path = _resolve_abs(path, want_file=True)
+        abs_path = _resolve_read_abs(path, want_file=True)
         payload = _read_text_file(abs_path)
         payload["path"] = path
         return payload
@@ -669,7 +688,7 @@ async def archive_list(
     if not path:
         raise HTTPException(400, "缺少 path")
     def _list():
-        return _list_archive(_resolve_abs(path, want_file=True), password)
+        return _list_archive(_resolve_read_abs(path, want_file=True), password)
     return await asyncio.to_thread(_list)
 
 
@@ -684,7 +703,7 @@ async def archive_preview(
     if not path or not entry:
         raise HTTPException(400, "缺少 path 或 entry")
     def _preview():
-        raw, ctype = _read_archive_entry(_resolve_abs(path, want_file=True), entry, password)
+        raw, ctype = _read_archive_entry(_resolve_read_abs(path, want_file=True), entry, password)
         if len(raw) > 10 * 1024 * 1024:
             raise HTTPException(413, "压缩包内文件超过 10 MB，请先解压")
         if ctype.startswith("text/") or entry.lower().endswith(
@@ -723,9 +742,9 @@ async def archive_extract(
     if not path or not entry:
         raise HTTPException(400, "缺少 path 或 entry")
     def _extract():
-        archive_abs = _resolve_abs(path, want_file=True)
+        archive_abs = _resolve_read_abs(path, want_file=True)
         if target_dir:
-            target_abs = _resolve_abs(target_dir)
+            target_abs = _resolve_read_abs(target_dir)
         else:
             target_abs = os.path.dirname(archive_abs)
         if not os.path.isdir(target_abs):
@@ -754,7 +773,7 @@ async def read_card(
     token: str = Depends(get_current_token),
 ):
     def _read():
-        abs_path = _resolve_abs(path, want_file=True)
+        abs_path = _resolve_read_abs(path, want_file=True)
         ext = os.path.splitext(abs_path)[1].lower()
         if ext not in _CARD_EXTS:
             raise HTTPException(415, "不是联系人/日历文件")

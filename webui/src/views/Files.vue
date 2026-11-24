@@ -13,10 +13,10 @@
         </div>
       </div>
       <div class="toolbar-actions">
-        <button class="btn-tool" @click="showNewFolder = true" title="新建目录">
+        <button v-if="!isRemotePath" class="btn-tool" @click="showNewFolder = true" title="新建目录">
           <FolderPlus :size="18" /> <span class="hide-mobile">目录</span>
         </button>
-        <label class="btn-tool btn-primary" title="上传文件">
+        <label v-if="!isRemotePath" class="btn-tool btn-primary" title="上传文件">
           <Upload :size="18" /> <span class="hide-mobile">上传</span>
           <input type="file" multiple @change="doUpload" hidden />
         </label>
@@ -113,7 +113,7 @@
               <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" title="增大字号">A+</button>
               <button class="btn-icon-soft" :class="{ active: textWrap }" @click="textWrap = !textWrap" title="自动换行"><WrapText :size="17" /></button>
               <button class="btn-icon-soft" :class="{ active: textFindOpen }" @click="openTextFind" title="查找/替换 (Ctrl+F)"><Search :size="17" /></button>
-              <button v-if="!textEditing" class="btn-icon-soft" @click="textEditing = true" title="编辑"><Pencil :size="17" /></button>
+              <button v-if="!textEditing && !textItem.remote" class="btn-icon-soft" @click="textEditing = true" title="编辑"><Pencil :size="17" /></button>
               <button class="btn-icon-soft" @click="closeText" title="关闭标签页"><X :size="18" /></button>
             </div>
           </div>
@@ -155,11 +155,12 @@
               </select>
               · {{ formatSize(textContent.length) }} · {{ textContent.split('\n').length }} 行
             </span>
+            <span v-if="textItem.remote" class="editor-meta">远程文件为只读预览</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
               <Save :size="14" /> {{ textSaving ? '保存中...' : '保存' }}
             </button>
             <button v-if="textEditing" class="btn-sm" @click="textEditing = false">预览</button>
-            <button v-else class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> 编辑</button>
+            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> 编辑</button>
             <button class="btn-sm" @click="closeText">关闭</button>
           </div>
         </div>
@@ -294,10 +295,11 @@
             </div>
           </div>
           <div class="preview-footer">
-            <button v-if="cardData" class="btn-sm btn-primary" @click="saveCard" :disabled="cardSaving">
+            <span v-if="cardItem && cardItem.remote" class="editor-meta">远程文件为只读预览</span>
+            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm btn-primary" @click="saveCard" :disabled="cardSaving">
               <Save :size="14" /> {{ cardSaving ? '保存中...' : '保存' }}
             </button>
-            <button v-if="cardData" class="btn-sm" @click="editCardRaw">原始文本编辑</button>
+            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm" @click="editCardRaw">原始文本编辑</button>
             <button class="btn-sm" @click="closeCard">关闭</button>
           </div>
         </div>
@@ -384,6 +386,7 @@
                   <component :is="getFileIconComponent(item)" class="file-icon-comp" :class="{ 'dir-icon': item.is_dir }" :size="20" />
                   <div class="file-text-wrapper">
                     <span class="file-name" :class="{ 'is-dir': item.is_dir }">{{ item.name }}</span>
+                    <span v-if="item.remote" class="remote-badge">{{ item.protocol || '远程' }}</span>
                     <div class="mobile-meta">
                       <span class="meta-time">{{ formatDate(item.modified_at) }}</span>
                       <span class="meta-sep">·</span>
@@ -401,16 +404,18 @@
                 <div class="row-actions-main" :style="swipeStyle(item.path)">
                   <button v-if="!item.is_dir && canPreview(item.name)" class="btn-icon" @touchstart.stop @click.stop="doPreview(item)" title="预览"><Eye :size="16" /></button>
                   <button v-if="!item.is_dir" class="btn-icon" @touchstart.stop @click.stop="api().downloadFile(item.path)" title="下载"><Download :size="16" /></button>
-                  <button class="btn-icon" @touchstart.stop @click.stop="startRename(item)" title="重命名"><Pencil :size="16" /></button>
-                  <button class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" title="删除"><Trash2 :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon" @touchstart.stop @click.stop="startRename(item)" title="重命名"><Pencil :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" title="删除"><Trash2 :size="16" /></button>
                 </div>
                 <transition name="pop">
                   <div v-if="_menuPath === item.path" class="ctx-menu-popover glass" @click.stop>
                     <div v-if="!item.is_dir && canPreview(item.name)" class="ctx-item" @click="doPreview(item); _menuPath = null"><Eye :size="16" /> 预览文件</div>
                     <div v-if="!item.is_dir" class="ctx-item" @click="api().downloadFile(item.path); _menuPath = null"><Download :size="16" /> 下载文件</div>
-                    <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> 重命名</div>
-                    <div class="ctx-divider" />
-                    <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> 删除项</div>
+                    <template v-if="!item.remote">
+                      <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> 重命名</div>
+                      <div class="ctx-divider" />
+                      <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> 删除项</div>
+                    </template>
                   </div>
                 </transition>
               </td>
@@ -613,6 +618,7 @@ export default {
     },
     previewSrc() { return this._previewSrc },
     previewError() { return this._previewError },
+    isRemotePath() { return ['/@remote', '/@remote/'].some(p => (this.currentPath || '').startsWith(p)) },
     videoStatusText() {
       if (this.videoStatus === 'loading') return '正在读取媒体信息...'
       if (this.videoStatus === 'transcode-available') return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'
@@ -1760,6 +1766,7 @@ export default {
 .find-count { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
 .line-numbers { width: 52px; flex: 0 0 52px; padding: 20px 8px; text-align: right; background: #f6f6f6; border-right: 1px solid var(--border-base); color: #999; font: 13px/1.7 Consolas, "Cascadia Code", monospace; white-space: pre; overflow: hidden; user-select: none; }
 .encoding-select { border: 1px solid var(--border-base); border-radius: 4px; background: #fff; font-size: 12px; padding: 2px 4px; }
+.remote-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--bg-info); color: var(--brand); font-size: 10px; vertical-align: middle; }
 .editor-header-actions { display: flex; align-items: center; gap: 6px; }
 .btn-icon-soft { border: 1px solid transparent; background: transparent; color: var(--text-secondary); width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .btn-icon-soft:hover, .btn-icon-soft.active { background: var(--bg-info); color: var(--brand); border-color: var(--border-base); }
