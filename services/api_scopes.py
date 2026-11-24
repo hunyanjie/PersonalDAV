@@ -85,6 +85,7 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     # 文件内容 / 媒体 / 压缩包 / 卡片
     ("GET", "/api/files/media", "files:read"),
     ("HEAD", "/api/files/media", "files:read"),
+    ("POST", "/api/files/media/ffmpeg", "settings:write"),
     ("POST", "/api/files/media/hls", "files:read"),
     ("GET", "/api/files/text", "files:read"),
     ("PUT", "/api/files/text", "files:upload"),

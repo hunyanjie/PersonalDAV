@@ -431,6 +431,23 @@ def _resolve_media(path: str) -> str:
     return abs_path
 
 
+@files_router.get("/files/media/ffmpeg", summary="检测 ffmpeg 环境")
+async def ffmpeg_status(
+    path: str | None = Query(None, description="临时检测的用户路径，不写入设置"),
+    token: str = Depends(get_current_token),
+):
+    from services.ffmpeg_manager import FFmpegManager
+    return await asyncio.to_thread(FFmpegManager.status, path)
+
+
+@files_router.post("/files/media/ffmpeg/install", summary="自动下载 ffmpeg")
+async def ffmpeg_install(
+    token: str = Depends(get_current_token),
+):
+    from services.ffmpeg_manager import FFmpegManager
+    return await asyncio.to_thread(FFmpegManager.start_install)
+
+
 @files_router.get("/files/media/info", summary="媒体播放信息")
 async def media_info(
     path: str = Query(..., description="文件路径"),

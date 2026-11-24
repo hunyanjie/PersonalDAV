@@ -26,6 +26,8 @@ class TestRequiredScope(unittest.TestCase):
         self.assertEqual(required_scope("GET", "/api/trash"), "trash:read")
         self.assertEqual(required_scope("DELETE", "/api/trash"), "trash:write")
         self.assertEqual(required_scope("POST", "/api/files/mounts"), "files:manage")
+        self.assertEqual(required_scope("GET", "/api/files/media/ffmpeg"), "files:read")
+        self.assertEqual(required_scope("POST", "/api/files/media/ffmpeg/install"), "settings:write")
 
     def test_health_and_unknown_api(self):
         self.assertIsNone(required_scope("GET", "/api/health"))

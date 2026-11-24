@@ -238,6 +238,8 @@ class Database:
                 ('office_preview_mode', "off"),
                 ('onlyoffice_host', ""),
                 ('ocr_enabled', "False"),
+                ('ffmpeg_path', ""),
+                ('ffmpeg_auto_download', "False"),
             ]
 
             c.executemany("INSERT INTO settings (key, value) VALUES (?, ?)", initial_settings)

@@ -114,7 +114,8 @@ class MediaService:
 
     @staticmethod
     def _ffmpeg() -> str | None:
-        return shutil.which("ffmpeg")
+        from services.ffmpeg_manager import FFmpegManager
+        return FFmpegManager.resolve(auto=True)
 
     def info(self, abs_path: str) -> dict[str, Any]:
         if not os.path.isfile(abs_path):
@@ -127,6 +128,8 @@ class MediaService:
             hls_ready = os.path.isfile(playlist)
         except Exception:
             hls_ready = False
+        from services.ffmpeg_manager import FFmpegManager
+        ffmpeg_path = FFmpegManager.resolve(auto=True)
         return {
             "key": key,
             "name": os.path.basename(abs_path),
@@ -134,7 +137,8 @@ class MediaService:
             "mime": mime,
             "ext": ext,
             "native": ext in NATIVE_EXTS,
-            "ffmpeg": self._ffmpeg() is not None,
+            "ffmpeg": ffmpeg_path is not None,
+            "ffmpeg_status": FFmpegManager.status(),
             "hls_ready": hls_ready,
             "stream_url": "/api/files/media",
             "hls_url": f"/api/files/media/hls/{key}/index.m3u8" if hls_ready else "",
@@ -150,7 +154,14 @@ class MediaService:
 
         ffmpeg = self._ffmpeg()
         if not ffmpeg:
-            return {"status": "unavailable", "key": key, "error": "服务器未安装 ffmpeg，无法转码该格式"}
+            from services.ffmpeg_manager import FFmpegManager
+            return {
+                "status": "unavailable",
+                "key": key,
+                "code": "ffmpeg_missing",
+                "error": "未检测到 ffmpeg，无法转码该格式。可到 设置 → 媒体工具 中自动下载或指定 ffmpeg 路径。",
+                "ffmpeg_status": FFmpegManager.status(),
+            }
 
         with self._lock:
             job = self._jobs.get(key)
