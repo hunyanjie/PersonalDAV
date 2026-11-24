@@ -6,6 +6,7 @@ services:
       context: .
       args:
         INSTALL_OCR: "${PDAV_INSTALL_OCR:-false}"
+        INSTALL_FFMPEG: "${PDAV_INSTALL_FFMPEG:-false}"
     restart: unless-stopped
     ports:
       - "${PDAV_PORT:-8000}:8000"

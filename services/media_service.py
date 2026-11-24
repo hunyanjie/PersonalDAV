@@ -56,7 +56,7 @@ NATIVE_EXTS = {
     ".mp3", ".m4a", ".aac", ".wav", ".flac", ".opus", ".oga",
 }
 
-_HLS_NAME_RE = re.compile(r"^(index\.m3u8|seg_\d{5}\.ts)$")
+_HLS_NAME_RE = re.compile(r"^(index\.m3u8|seg_\d+\.ts)$")
 _KEY_RE = re.compile(r"^[0-9a-f]{16}$")
 _MAX_JOB_AGE = 7 * 24 * 3600
 
@@ -196,6 +196,7 @@ class MediaService:
             if result.returncode != 0:
                 message = result.stderr.decode("utf-8", "ignore").strip()[-800:]
                 logger.error(f"媒体转码失败 {abs_path}: {message}")
+                shutil.rmtree(out_dir, ignore_errors=True)
                 with self._lock:
                     self._jobs[key] = {"status": "error", "error": message or "ffmpeg 转码失败"}
                 return
@@ -204,6 +205,7 @@ class MediaService:
             logger.info(f"媒体转码完成: {abs_path}")
         except Exception as exc:
             logger.exception(f"媒体转码异常 {abs_path}")
+            shutil.rmtree(out_dir, ignore_errors=True)
             with self._lock:
                 self._jobs[key] = {"status": "error", "error": str(exc)}
 

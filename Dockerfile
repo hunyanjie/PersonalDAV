@@ -8,15 +8,23 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 ARG INSTALL_OCR=false
+ARG INSTALL_FFMPEG=false
 
 # onnxruntime 需要 libgomp；tzdata 保证容器内时区正确。
 # OCR 模式额外需要 OpenCV 的图形运行库。
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates tzdata libgomp1 ffmpeg \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata libgomp1 \
     && if [ "$INSTALL_OCR" = "true" ]; then \
         apt-get install -y --no-install-recommends libgl1 libglib2.0-0; \
     fi \
     && rm -rf /var/lib/apt/lists/*
+
+# 视频转码工具体积较大，默认不装；正式发布镜像和需要多格式视频的用户开启。
+RUN if [ "$INSTALL_FFMPEG" = "true" ]; then \
+        apt-get update \
+        && apt-get install -y --no-install-recommends ffmpeg \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 # 先装锁定依赖，源码变化不会让整个依赖层重新下载。
 COPY requirements.lock requirements-ocr.lock ./

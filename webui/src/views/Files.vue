@@ -138,7 +138,8 @@
             <div v-if="textLoading" class="preview-error">正在读取文件...</div>
             <div v-else-if="textError" class="preview-error">{{ textError }}</div>
             <template v-else>
-              <div v-if="textLineNumbers" ref="lineNumbers" class="line-numbers">{{ lineNumbersText }}</div>
+              <div v-if="textLineNumbers" ref="lineNumbers" class="line-numbers"
+                :style="{ fontSize: textFontSize + 'px' }">{{ lineNumbersText }}</div>
               <textarea v-if="textEditing" ref="codeTextarea" v-model="textContent" class="code-textarea" spellcheck="false"
                 :style="{ fontSize: textFontSize + 'px' }"
                 @input="textDirty = true" @scroll="syncTextScroll"
@@ -618,7 +619,10 @@ export default {
     },
     previewSrc() { return this._previewSrc },
     previewError() { return this._previewError },
-    isRemotePath() { return ['/@remote', '/@remote/'].some(p => (this.currentPath || '').startsWith(p)) },
+    isRemotePath() {
+      const path = this.currentPath || ''
+      return path === '/@remote' || path.startsWith('/@remote/')
+    },
     videoStatusText() {
       if (this.videoStatus === 'loading') return '正在读取媒体信息...'
       if (this.videoStatus === 'transcode-available') return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'

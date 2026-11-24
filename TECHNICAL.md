@@ -37,7 +37,7 @@
 
 > v3.3 变动：WebUI 全端企业级交互升级（Toast/Modal/骨架屏/FLIP/Skeleton/EmptyState/Micro-interactions/圆环图/右滑操作）。新增 `utils/cert_helper.py`（SSL 一键证书生成）。新增 `webui/src/components/Toast.vue` / `ModalConfirm.vue` / `EmptyState.vue` / `SkeletonCard.vue`。`personaldavd/daemon.py` 支持双端口 HTTPS+HTTP。FTP 配置从服务器页迁移至设置页并使用 SettingDef。asyncio 日志噪音两处抑制。
 
-> v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查；新增 ASGI 请求指标中间件与系统指标服务，概览页展示 CPU、内存、活跃会话、网络速率和请求统计；新增可选 RapidOCR 名片识别，识别结果仅用于预填联系人表单；新增日程空闲时段推荐接口和新建日程页推荐按钮。v3.5 计划项已落地，后续继续做发布验证和细节打磨。
+> v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查；新增 ASGI 请求指标中间件与系统指标服务，概览页展示 CPU、内存、活跃会话、网络速率和请求统计；新增可选 RapidOCR 名片识别，识别结果仅用于预填联系人表单；新增日程空闲时段推荐接口和新建日程页推荐按钮，并展开 RRULE/EXDATE 与跨天事件。文件管理新增视频在线播放（原生 Range 流 + ffmpeg HLS 转码缓存）、远程连接统一浏览、文本编辑器多标签/查找替换/行号/编码选择；依赖改为 `uv.lock` + 锁定 requirements，Docker 镜像加入 ffmpeg 并在标签发布时构建 GHCR 多架构镜像。v3.5 计划项与后续打磨项均已完成。
 
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
@@ -139,12 +139,15 @@ main.py --headless
 | 多挂载统计 | `services/stats_service.py` | 遍历所有挂载点 + 回收站；趋势按今天/昨天新增数量计算；磁盘容量按挂载点上限或真实卷容量计算 |
 | 健康面板资源 | `services/system_metrics.py`、`personaldavd/metrics.py` | ASGI 中间件统计请求量/失败数/延迟/最近 5 分钟活跃客户端；psutil 采集 CPU、内存和网络速率 |
 | 名片 OCR | `services/ocr_service.py`、`personaldavd/api.py`、`ContactsList.vue` | 可选 `.[ocr]` 安装 RapidOCR；`POST /api/contacts/ocr` 返回文本和预填字段，前端跳转新建联系人并预填，不自动保存 |
-| 空闲时间推荐 | `services/scheduling_service.py`、`CalendarEventEdit.vue` | 按工作日 9:00–18:00 扫描已有事件占用，合并跨天/全天事件后返回可用时段；仅建议，不自动创建。复杂重复日程目前按基础事件处理，后续可展开 RRULE |
+| 空闲时间推荐 | `services/scheduling_service.py`、`CalendarEventEdit.vue` | 按工作日 9:00–18:00 扫描窗口内事件，展开 RRULE/RDATE、应用 EXDATE，并处理跨天/全天事件；仅建议，不自动创建 |
 | 概览圆环口径 | `webui/src/views/Dashboard.vue` | 圆环中心显示 PersonalDAV 数据 / 总容量；灰色弧表示同卷其他占用，浅色弧表示剩余空间，三者分开显示避免磁盘快满时误判为数据占满 |
 | 挂载空间上限 | `services/file_mount_service.py`、`StatsService` | 挂载点可设置 `quota_mb`；概览圆环分主题色（数据）、灰色（卷上其他占用）、浅色（剩余），超过上限时显示提示 |
-| 文本预览编辑 | `personaldavd/files.py`、`Files.vue` | `/api/files/text` 读取/保存；UTF-8/GB18030 等编码识别；前端使用 highlight.js 高亮、自动换行和 textarea 编辑 |
+| 文本预览编辑 | `personaldavd/files.py`、`Files.vue` | `/api/files/text` 读取/保存；UTF-8/GB18030 等编码识别；前端支持多标签、查找替换、行号、字号、保存编码选择，highlight.js 按需加载 |
 | 压缩包预览 | `personaldavd/files.py`、`Files.vue` | zip/tar/7z 直接浏览；rar 依赖 rarfile（单文件提取需 unrar）；加密结构/内容分步提示密码，密码缓存在 sessionStorage |
 | 联系人/日程文件卡片 | `personaldavd/files.py`、`Files.vue` | `.vcf`/`.ics` 解析为卡片并支持结构化保存，也保留原始文本编辑入口 |
+| 视频在线播放 | `services/media_service.py`、`personaldavd/files.py`、`Files.vue` | `/api/files/media` 支持 Range 206；不兼容格式异步生成 HLS 缓存，播放列表按 4 秒切片，hls.js 动态加载 |
+| 统一远程浏览 | `services/remote_browse_service.py`、`personaldavd/files.py` | 保存的 FTP/FTPS/SFTP/WebDAV 连接与 SMB 共享映射到 `/@remote/*`；远程文件按需缓存后复用文本/卡片/媒体预览，网页端只读 |
+| 统计缓存 | `services/stats_service.py` | 概览统计 TTL 10 秒，避免 15 秒轮询反复遍历全部文件；`invalidate()` 可主动失效 |
 | 无头数据目录 | `personaldavd/daemon.py`、`main.py`、`personaldavd/__main__.py` | 先初始化 Database，再写 `data_dir`，再注册 dav_root，最后同步回收站 |
 | MCP 服务器工具 | `mcp_tools/server_tools.py`、`utils/server_registry.py` | GUI/无头/MCP 共享同一个 `DaemonServer` 实例，状态返回 `http_port` / `ssl_port` |
 | 测试隔离 | `tests/_test_db.py`、`tests/conftest.py` | 所有测试使用临时数据库，不再读写用户真实 `data/dav_data.db` |
@@ -176,8 +179,8 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（64 项）
-2. MCP 内部工具检查（41 个工具）
+1. pytest 单元测试（75 项）
+2. MCP 内部工具检查（45 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
 5. DAV 协议检查
@@ -211,7 +214,7 @@ pyinstaller --onefile --clean -w --name PersonalDAV `
 
 1. **测试**：推送 `master`、`3.4`、`3.5`、`release/**` 或提交 PR 时运行 `tests/run_all.py`，不依赖标签。
 2. **构建验收包**：手动触发 workflow 并勾选 `package`，或推送 `v*` 标签。构建出的 EXE 上传为 artifact；标签构建还会校验 `config.py` 的 `SOFTWARE_VERSION` 与标签一致，并启动 EXE 做 `/api/health`、WebUI 首页和 JS 资源的冒烟测试。
-3. **发布**：只有 `v*` 标签才创建 Draft Release，发布前可下载 artifact 再验收；发现问题不要移动已发布标签，修复后发布补丁版本。
+3. **发布**：只有 `v*` 标签才创建 Draft Release，发布前可下载 artifact 再验收；同一标签还会构建 `linux/amd64` + `linux/arm64` 镜像并推送到 GHCR。发现问题不要移动已发布标签，修复后发布补丁版本。
 
 日常发版顺序：功能完成 → 推送分支跑测试 → 手动构建 EXE 并下载验收 → 打最终标签 → 确认 Draft Release 后发布。`v3.4.1` 这类补丁版本也已支持从 CHANGELOG 提取发布说明。
 
@@ -219,7 +222,8 @@ pyinstaller --onefile --clean -w --name PersonalDAV `
 
 v3.5 增加 `Dockerfile`、`docker-compose.yml` 和 `docker/entrypoint.sh`：
 
-- 基础镜像 `python:3.12-slim`，安装 `libgomp1` 供 ONNX Runtime 使用；启用 OCR 构建参数时额外安装 OpenCV 所需的 `libgl1` / `libglib2.0-0`
+- 基础镜像 `python:3.12-slim`，安装 `libgomp1`；启用 OCR 构建参数时额外安装 OpenCV 所需的 `libgl1` / `libglib2.0-0`；启用 `INSTALL_FFMPEG=true` 时安装 ffmpeg，GHCR 正式发布镜像固定开启
+- 依赖从提交的 `requirements.lock` / `requirements-ocr.lock` 安装，源码变化不再触发整层依赖重新解析
 - 容器内以非 root 用户 `personaldav`（UID 1000）运行
 - `/data` 保存数据库、日志、附件和回收站，`/dav` 是默认 WebDAV 文件根
 - Compose 使用命名卷 `personaldav-data` 和 `personaldav-files`；可改为宿主机 bind mount
@@ -548,6 +552,9 @@ PersonalDAV/
 ├── Dockerfile                 # v3.5 无头容器镜像
 ├── docker-compose.yml         # v3.5 一键部署
 ├── docker/entrypoint.sh       # 首次启动密码检查
+├── requirements.lock          # 锁定的运行依赖
+├── requirements-ocr.lock      # 锁定依赖 + OCR 可选依赖
+├── uv.lock                    # uv 完整锁文件
 ├── main.py                    # 入口：TkinterDnD 主窗口 / --headless
 ├── config.py                  # 软件元信息（名称、版本、作者等）
 ├── personaldavd/              # v3.0 无界面守护进程
@@ -587,7 +594,7 @@ PersonalDAV/
 │   └── log/
 │       ├── dav_server.log     # 日志文件（轮转）
 │       └── personaldavd.log   # 守护进程日志（v3.2 轮转）
-├── mcp_tools/                 # MCP 工具模块（41 个工具）
+├── mcp_tools/                 # MCP 工具模块（45 个工具）
 │   ├── _state.py              # 共享状态（服务实例惰性 getter）
 │   ├── helpers.py             # JSON 序列化 / check_safety
 │   ├── server_tools.py        # DAV 服务器启停（3 个）
@@ -595,6 +602,7 @@ PersonalDAV/
 │   ├── event_tools.py         # 日历事件 CRUD（6 个）
 │   ├── config_tools.py        # 系统配置 / 健康检查（2 个）
 │   ├── analysis_tools.py      # 查重 / 冲突检测（3 个，v3.1）
+│   ├── system_tools.py        # 健康指标 / OCR / 空闲推荐（4 个，v3.5）
 │   ├── webdav_tools.py        # WebDAV 文件操作（5 个）
 │   ├── ftp_tools.py           # FTP/SFTP 服务 + 文件操作（10 个）
 │   └── smb_tools.py           # SMB 服务 + 浏览（5 个）
@@ -615,6 +623,8 @@ PersonalDAV/
 │   ├── backend.py             # Backend 抽象层（LocalBackend / RemoteBackend）
 │   ├── contact_service.py     # ContactService 单例
 │   ├── event_service.py       # EventService 单例
+│   ├── media_service.py       # 媒体 Range / HLS 转码缓存（v3.5）
+│   ├── remote_browse_service.py # 远程连接统一浏览（v3.5）
 │   ├── settings_service.py    # SettingsService 单例
 │   ├── auth_service.py        # AuthService（密码/IP/Referer/UA/Fingerprint）
 │   ├── file_mount_service.py  # 多挂载点管理（v3.2）
@@ -1684,7 +1694,7 @@ class MCPServer:
 
 `start()` 在 daemon 线程中依次执行：工具注册 → `sse_app()` 构建 → `uvicorn.Server.run()`，调用后立即返回，不阻塞主线程。`stop()` 设置 `should_exit = True`。
 
-### 暴露的工具（共 41 个）
+### 暴露的工具（共 45 个）
 
 #### DAV 核心工具（16 个）
 
@@ -1706,6 +1716,15 @@ class MCPServer:
 | `delete_event(uid)` | 日历 | 删除事件 |
 | `get_config()` | 系统 | 返回配置（名称/版本/数量等） |
 | `dav_health_check(base_url)` | 系统 | OPTIONS + PROPFIND + GET 端点验证（含 `/dav/`） |
+
+#### v3.5 系统与智能工具（4 个）
+
+| 工具 | 说明 |
+|------|------|
+| `get_system_health()` | 统计 + CPU/内存/网络/请求指标 |
+| `get_system_metrics()` | 仅实时资源与请求指标 |
+| `suggest_event_times(date_from, date_to, ...)` | 推荐空闲时间，展开重复日程并避开跨天事件 |
+| `recognize_business_card(image_path / image_base64)` | 可选 OCR 名片识别，返回预填字段 |
 
 #### FTP/SFTP 服务器管理（3 个）(v2.5)
 
@@ -1827,7 +1846,7 @@ from .mcp import create_mcp_app
 app.mount("/mcp", create_mcp_app(), name="mcp")
 ```
 
-`create_mcp_app()` 创建 FastMCP 实例，注册全部 41 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
+`create_mcp_app()` 创建 FastMCP 实例，注册全部 45 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
 
 路径变化：`/sse` → `/mcp/sse`，`/messages/` → `/mcp/messages/`。
 
@@ -1861,7 +1880,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 64 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 75 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1870,7 +1889,9 @@ pytest tests/ -v -q
 | `test_fuzzing.py` | 模糊测试：65 种变异输入 × 5 解析入口（vobject vCard/iCal、手动解析、service 入口）= 325 子测试 (v2.5) |
 | `test_memory_leak.py` | 重复创建/销毁 tkinter widget 验证无内存泄漏（tracemalloc + gc 对象追踪）(v2.5)                |
 | `test_ui_snapshot.py` | 像素截图对比 + GUI 控件结构验证；`SNAPSHOT_UPDATE=1` 更新参考图 (v2.5)                       |
-| `_run_mcp_tools_check.py` | MCP 全部 41 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个)         |
+| `_run_mcp_tools_check.py` | MCP 全部 45 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到45个) |
+| `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
+| `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
 | `test_mcp_auth_http.py` | MCP 鉴权中间件 HTTP 测试：401/403/200 状态码、黑白名单、免密 IP、日志落盘 (v2.3)                   |
 | `test_api_scopes.py` | 令牌作用域映射、未分类 API fail-closed、MCP 路径隔离、敏感设置脱敏 (v3.4)                        |

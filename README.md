@@ -20,7 +20,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 - 🔑 **应用专用密码** — 可以为不同程序单独生成访问密码，并限定只能读联系人、只能看日程等权限，还能设置有效期；已生成的密码可以修改权限、备注和有效期，也可以直接删除（v3.4 新增）
 - 🍎 **Apple 设备一键配置** — 生成配置文件并显示二维码，手机扫码即可安装；附 iPhone/iPad/Mac 安装与证书信任步骤（v3.4 新增）
 - 📄 **Office 文档预览** — 在文件管理中直接预览 Word、Excel、PPT 等文档，无需先下载（v3.4 新增）
-- ✍️ **文本预览与编辑** — txt、md、py、java、js 等文本文件可直接打开，带语法高亮、自动换行、编辑和保存功能（v3.4 新增）
+- ✍️ **文本预览与编辑** — txt、md、py、java、js 等文本文件可直接打开，带语法高亮、自动换行、多标签、查找替换、行号、字号和保存编码选择（v3.5 增强）
 - 🗜️ **压缩包预览** — 打开 zip/tar/7z/rar 等压缩包查看内部结构，直接预览文本和图片；加密压缩包会按需询问密码，密码在当前标签页关闭前有效（v3.4 新增，rar 单文件提取需系统支持 unrar）
 - 🪪 **联系人/日程文件卡片** — 直接打开 .vcf/.ics 文件，用卡片形式显示并编辑联系人、日程信息（v3.4 新增）
 - 💽 **多磁盘/多目录管理** — 可以把多个磁盘或文件夹挂载到文件管理里，统一浏览和上传；每个挂载点可设置空间上限，概览页用圆环显示数据、其他占用和剩余空间（v3.4 完善）
@@ -49,7 +49,8 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 - 📂 **FTP / FTPS / SFTP 文件服务** — 一键启动文件传输服务器，支持端口和根目录配置
 - 🌐 **SMB / CIFS 网络共享** — 连接远程 SMB 服务器，浏览目录、挂载共享
 - 🌐 **WebDAV 文件服务 `/dav/`** — 通过 WebDAV 协议远程管理文件，支持 PROPFIND/GET/PUT/DELETE/MKCOL，新增多挂载点支持
-- 🗂️ **远程文件浏览器** — 图形化浏览 FTP/FTPS/SFTP/SMB 远程文件，支持上传下载删除重命名
+- 🗂️ **统一远程文件浏览** — 已保存的 FTP/FTPS/SFTP/WebDAV 连接和 SMB 共享会出现在网页文件管理根目录，可像本地目录一样浏览、预览和下载（v3.5 新增）
+- 🎬 **视频在线播放** — 网页直接播放 mp4、webm、ogg 等格式，支持拖动进度条；mkv/avi/wmv 等浏览器不兼容格式可调用 ffmpeg 转为 HLS 播放，首次转码后缓存复用（v3.5 新增）
 - 📁 **本地文件管理** — 桌面端新增文件管理标签页，双击打开文件，支持搜索过滤
 - 📅 **日历双视图** — 月视图按月份查看 + 日程视图虚拟滚动，多日事件跨天显示，当前时间定位线，打开自动定位到今日，日期显示农历
 - 🖥️ **友好的GUI** — 图形界面操作，支持拖拽导入，所有窗口居中显示
@@ -88,6 +89,8 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    ```
 
    然后在设置 → 通用选项中开启“启用名片识别”。
+
+   视频在线播放对 mp4/webm/ogg 等常见格式无需额外组件；mkv、avi、wmv 等格式的转码播放需要系统安装 `ffmpeg`（正式 Docker 发布镜像已内置，本地构建需设置 `PDAV_INSTALL_FFMPEG=true`）。
 
 3. 运行程序（图形界面）：
    ```bash
@@ -134,7 +137,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    docker compose down -v          # 停止并删除数据卷（谨慎）
    ```
 
-   默认使用 `personaldav-data` 和 `personaldav-files` 两个数据卷，重建容器不会丢数据。如果希望直接使用宿主机目录，可把 `docker-compose.yml` 中的卷改成：
+   正式发布镜像已内置 `ffmpeg`；本地自行构建时如需播放 mkv、avi 等不兼容格式，请在 `.env` 设置 `PDAV_INSTALL_FFMPEG=true` 后重新构建。默认使用 `personaldav-data` 和 `personaldav-files` 两个数据卷，重建容器不会丢数据。如果希望直接使用宿主机目录，可把 `docker-compose.yml` 中的卷改成：
 
    ```yaml
    volumes:
@@ -155,7 +158,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（64 项）→ MCP 内部工具测试（41 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（75 项）→ MCP 内部工具测试（45 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -232,6 +235,8 @@ python tests/run_all.py
 | `GET/PUT /api/files/text` | 读取 / 保存文本文件（v3.4） |
 | `POST /api/files/archive/list` / `preview` / `extract` | 压缩包结构、内容预览与单文件提取（v3.4） |
 | `GET/PUT /api/files/card` | 联系人 / 日程文件解析与保存（v3.4） |
+| `GET /api/files/media` / `info` | 视频/音频 Range 播放与媒体信息（v3.5） |
+| `POST /api/files/media/hls` / `GET status` | 不兼容视频格式的 HLS 转码与状态查询（v3.5） |
 | `POST /api/contacts/ocr` | 上传名片图片并返回识别字段（v3.5，需安装 OCR 可选依赖） |
 | `GET /api/events/suggest` | 根据已有日程推荐空闲时段（v3.5） |
 | `GET /api/settings` / `PUT /api/settings/:key` | 设置读取 / 修改（v3.2，密码等敏感项已脱敏） |
@@ -263,7 +268,7 @@ python tests/run_all.py
 
 ## MCP 可用工具
 
-MCP 服务提供 41 个工具供 AI 调用：
+MCP 服务提供 45 个工具供 AI 调用：
 
 | 工具 | 说明 |
 |------|------|
@@ -285,6 +290,9 @@ MCP 服务提供 41 个工具供 AI 调用：
 | `search_contacts(query, limit)` / `search_events(query, ...)` | **v3.1** 语义/关键词搜索联系人和事件 |
 | `detect_contact_duplicates(threshold)` | **v3.1** 检测可能重复的联系人 |
 | `detect_event_conflicts(date_from, date_to)` / `detect_upcoming_conflicts(days)` | **v3.1** 日程时间冲突检测 |
+| `get_system_health` / `get_system_metrics` | **v3.5** 查询健康状态和实时资源指标 |
+| `suggest_event_times(...)` | **v3.5** 推荐空闲会议时间，支持重复日程 |
+| `recognize_business_card(image_path or image_base64)` | **v3.5** 识别名片并返回预填字段 |
 
 ## 项目架构
 
@@ -324,7 +332,7 @@ PersonalDAV/
 │   ├── calendar_attachments/# 日历附件独立文件存储
 │   ├── trash/               # 文件回收站（v3.4）
 │   └── log/                 # 日志文件
-├── mcp_tools/               # MCP 工具模块（41 个工具，分文件管理）
+├── mcp_tools/               # MCP 工具模块（45 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
 ├── database/                # 数据访问层（SQLite + Repository）
 │   └── repositories/        # 泛型 CRUD 仓储
@@ -461,7 +469,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 64 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 75 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程

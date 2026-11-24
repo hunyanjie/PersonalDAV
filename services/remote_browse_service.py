@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import time
 from pathlib import Path
@@ -48,6 +47,10 @@ class RemoteBrowseService:
             conn_id, protocol, server, port, username, password, encoding, label = row
             protocol = (protocol or "FTP").upper()
             name = label or f"{protocol}://{server}"
+            try:
+                plain_password = decrypt(password or "")
+            except Exception:
+                plain_password = ""
             result.append({
                 "key": f"conn-{conn_id}",
                 "name": name,
@@ -56,7 +59,7 @@ class RemoteBrowseService:
                 "server": server,
                 "port": port,
                 "username": username,
-                "password": decrypt(password or ""),
+                "password": plain_password,
                 "encoding": encoding or "utf-8",
             })
         try:
