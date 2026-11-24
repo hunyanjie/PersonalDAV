@@ -41,6 +41,15 @@ async def test():
     data, ok = await call('server_status', {})
     r('server_status', ok, f'running={data.get("running")}')
 
+    data, ok = await call('get_system_health', {})
+    r('get_system_health', ok, f'CPU={data.get("cpu_percent")}%, 请求={data.get("requests_total")}')
+
+    data, ok = await call('get_system_metrics', {})
+    r('get_system_metrics', ok, f'内存={data.get("memory_percent")}%')
+
+    data, ok = await call('suggest_event_times', {'date_from': '2026-12-01', 'date_to': '2026-12-01', 'duration_minutes': 60})
+    r('suggest_event_times', ok, f'{len(data.get("items", []))} 个时段')
+
     results.append("=== 联系人工具 ===")
     data, ok = await call('list_contacts', {})
     r('list_contacts', ok, f'{len(data)} 条')
