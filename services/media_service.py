@@ -122,8 +122,11 @@ class MediaService:
         key, stat = self._key(abs_path)
         ext = os.path.splitext(abs_path)[1].lower()
         mime = MEDIA_MIME.get(ext) or "application/octet-stream"
-        cache_dir = os.path.join(self._cache_root(), key)
-        playlist = os.path.join(cache_dir, "index.m3u8")
+        try:
+            playlist = os.path.join(self._cache_root(), key, "index.m3u8")
+            hls_ready = os.path.isfile(playlist)
+        except Exception:
+            hls_ready = False
         return {
             "key": key,
             "name": os.path.basename(abs_path),
@@ -132,9 +135,9 @@ class MediaService:
             "ext": ext,
             "native": ext in NATIVE_EXTS,
             "ffmpeg": self._ffmpeg() is not None,
-            "hls_ready": os.path.isfile(playlist),
+            "hls_ready": hls_ready,
             "stream_url": "/api/files/media",
-            "hls_url": f"/api/files/media/hls/{key}/index.m3u8" if os.path.isfile(playlist) else "",
+            "hls_url": f"/api/files/media/hls/{key}/index.m3u8" if hls_ready else "",
         }
 
     def start_hls(self, abs_path: str, force: bool = False) -> dict[str, Any]:
