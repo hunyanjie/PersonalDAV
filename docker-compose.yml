@@ -1,8 +1,11 @@
 services:
   personaldav:
-    build: .
     image: personaldav:3.5
     container_name: personaldav
+    build:
+      context: .
+      args:
+        INSTALL_OCR: "${PDAV_INSTALL_OCR:-false}"
     restart: unless-stopped
     ports:
       - "${PDAV_PORT:-8000}:8000"

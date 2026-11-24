@@ -14,6 +14,10 @@
           <Upload :size="18" /> <span class="hide-mobile">导入 .vcf</span>
           <input type="file" accept=".vcf,.vcard" @change="doImport" hidden />
         </label>
+        <label class="btn-tool btn-import" :class="{ disabled: ocrLoading }">
+          <ScanText :size="18" /> <span class="hide-mobile">{{ ocrLoading ? '识别中...' : '识别名片' }}</span>
+          <input type="file" accept="image/*" @change="doOcr" hidden :disabled="ocrLoading" />
+        </label>
         <router-link to="/contacts/new" class="btn-tool btn-primary">
           <Plus :size="18" /> <span class="hide-mobile">新建联系人</span>
         </router-link>
@@ -114,7 +118,7 @@
 import { 
   Search, Upload, Plus, User, Mail, Phone, Tag, 
   ArrowDownToLine, Pencil, Trash2, Users,
-  ChevronLeft, ChevronRight, MoreHorizontal
+  ChevronLeft, ChevronRight, MoreHorizontal, ScanText
 } from 'lucide-vue-next'
 import api from '../api.js'
 
@@ -122,13 +126,13 @@ export default {
   components: { 
     Search, Upload, Plus, User, Mail, Phone, Tag, 
     ArrowDownToLine, Pencil, Trash2, Users,
-    ChevronLeft, ChevronRight, MoreHorizontal
+    ChevronLeft, ChevronRight, MoreHorizontal, ScanText
   },
   data: () => ({ 
     items: [], query: '', groupFilter: '', groups: [], page: 0, pageSize: 50, total: 0, 
     loading: false, _timer: null, pageInput: 1, localPageSize: 50,
     _swipeUid: null, _swipeOffset: 0, _swipeStartX: 0, _swipeStartY: 0,
-    _menuUid: null, _isDragging: false,
+    _menuUid: null, _isDragging: false, ocrLoading: false,
   }),
   computed: {
     maxPage() { return Math.max(1, Math.ceil(this.total / this.pageSize)) },
@@ -235,6 +239,25 @@ export default {
         this.load()
       } catch(e) { window.showToast('导入失败', 'error') }
       e.target.value = ''
+    },
+    async doOcr(e) {
+      const file = e.target.files[0]
+      if (!file) return
+      this.ocrLoading = true
+      try {
+        const result = await api.ocrContactCard(file)
+        sessionStorage.setItem('pdav-contact-prefill', JSON.stringify({
+          ...(result.fields || {}),
+          note: result.fields?.note || result.text || '',
+        }))
+        window.showToast('名片已识别，请核对后保存', 'success')
+        this.$router.push('/contacts/new')
+      } catch (err) {
+        window.showToast(err.message || '名片识别失败', 'error')
+      } finally {
+        this.ocrLoading = false
+        e.target.value = ''
+      }
     },
     async doDelete(uid) {
       if (!await window.showConfirm({ message: '确认删除该联系人？', type: 'danger' })) return

@@ -4,6 +4,12 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
+class ContactOcrOut(BaseModel):
+    text: str = ""
+    fields: dict = Field(default_factory=dict)
+    engine: str = ""
+
+
 class ContactOut(BaseModel):
     id: int | None = None
     uid: str

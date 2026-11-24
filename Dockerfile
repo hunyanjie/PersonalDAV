@@ -12,9 +12,15 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates tzdata libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
+ARG INSTALL_OCR=false
+
 COPY . .
 
-RUN pip install --no-cache-dir .
+RUN if [ "$INSTALL_OCR" = "true" ]; then \
+        pip install --no-cache-dir ".[ocr]"; \
+    else \
+        pip install --no-cache-dir .; \
+    fi
 
 COPY docker/entrypoint.sh /usr/local/bin/pdav-entrypoint.sh
 RUN chmod +x /usr/local/bin/pdav-entrypoint.sh

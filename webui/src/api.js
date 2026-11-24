@@ -51,6 +51,23 @@ export default {
   updateContact(uid, data) { return request('PUT', `/contacts/${uid}`, { body: data }) },
   deleteContact(uid) { return request('DELETE', `/contacts/${uid}`) },
   importContactVcf(vcardData) { return request('POST', '/contacts/import', { body: { vcard_data: vcardData } }) },
+  async ocrContactCard(file) {
+    const t = token()
+    const form = new FormData()
+    form.append('file', file)
+    const res = await fetch(`${BASE}/contacts/ocr`, {
+      method: 'POST',
+      headers: t ? { Authorization: `Bearer ${t}` } : {},
+      body: form,
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      const err = new Error(body.detail || '名片识别失败')
+      err.status = res.status
+      throw err
+    }
+    return res.json()
+  },
   searchContacts(q, offset = 0, limit = 50, group = '') { return request('GET', '/contacts/search', { params: qs({ q, offset, limit, group }) }) },
 
   // Events

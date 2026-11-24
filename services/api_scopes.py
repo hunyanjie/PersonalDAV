@@ -98,6 +98,7 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     ("PUT", "/api/files/rename", "files:rename"),
     ("DELETE", "/api/files", "files:delete"),
     # 联系人与日程
+    ("POST", "/api/contacts/ocr", "contacts:create"),
     ("GET", "/api/contacts", "contacts:read"),
     ("HEAD", "/api/contacts", "contacts:read"),
     ("POST", "/api/contacts", "contacts:create"),

@@ -469,6 +469,7 @@ const PRESETS = [
 const SETTING_DEFS = [
   { key: 'auto_start_server', label: '启动时自动运行服务器', type: 'check' },
   { key: 'auto_check_update', label: '自动检查更新', type: 'check' },
+  { key: 'ocr_enabled', label: '启用名片识别（需安装 OCR 可选依赖）', type: 'check' },
   { key: 'default_status', label: '默认事件状态', type: 'combo', options: [
     { text: '已确认', val: 'CONFIRMED' }, { text: '暂定', val: 'TENTATIVE' }, { text: '已取消', val: 'CANCELLED' }
   ]},

@@ -2,7 +2,7 @@
 
 import asyncio, time, uuid, logging, re
 from urllib.parse import urlencode
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from config import SOFTWARE_VERSION, SOFTWARE_NAME
 from services.contact_service import ContactService
@@ -13,7 +13,7 @@ from services.api_token_service import ApiTokenService
 from services.api_scopes import ALL_SCOPES, PROTECTED_SETTING_KEYS, mask_setting
 from services.embeddings import EmbeddingService
 from .models import (
-    ContactOut, ContactCreate, ContactUpdate,
+    ContactOut, ContactCreate, ContactUpdate, ContactOcrOut,
     EventOut, EventCreate, EventUpdate, HealthOut, AuthTokenOut, AuthTokenRequest,
     ServerConfigOut, AuthLogOut, StatsOut, ErrorOut, SystemLogOut,
 )
@@ -423,6 +423,32 @@ async def get_contact(uid: str, token: str = Depends(get_current_token)):
         _logger.error("get_contact: UID=%s 解析失败, raw前300字符:\n%s", uid, raw[:300])
         raise HTTPException(500, f"解析联系人失败 (UID={uid})")
     return out
+
+
+@api_router.post("/contacts/ocr", response_model=ContactOcrOut, summary="识别名片图片")
+async def ocr_contact_card(
+    file: UploadFile = File(...),
+    token: str = Depends(get_current_token),
+):
+    """使用可选 OCR 引擎识别名片，返回预填字段，用户确认后再保存。"""
+    if SettingsService().get_setting("ocr_enabled", "False") != "True":
+        raise HTTPException(403, "名片识别未启用，请先在设置中开启")
+    data = await file.read(10 * 1024 * 1024 + 1)
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "名片图片不能超过 10 MB")
+    if not data:
+        raise HTTPException(400, "图片为空")
+    try:
+        from services.ocr_service import OcrService, OcrUnavailable
+        result = await asyncio.to_thread(OcrService().recognize, data)
+    except OcrUnavailable as exc:
+        raise HTTPException(503, str(exc))
+    except ValueError as exc:
+        raise HTTPException(415, str(exc))
+    except Exception as exc:
+        _logger.exception("名片 OCR 失败")
+        raise HTTPException(500, f"名片识别失败: {exc}")
+    return ContactOcrOut(**result)
 
 
 @api_router.post("/contacts", response_model=dict, summary="创建联系人")
