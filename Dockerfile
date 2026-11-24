@@ -12,19 +12,22 @@ ARG INSTALL_OCR=false
 # onnxruntime 需要 libgomp；tzdata 保证容器内时区正确。
 # OCR 模式额外需要 OpenCV 的图形运行库。
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates tzdata libgomp1 \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata libgomp1 ffmpeg \
     && if [ "$INSTALL_OCR" = "true" ]; then \
         apt-get install -y --no-install-recommends libgl1 libglib2.0-0; \
     fi \
     && rm -rf /var/lib/apt/lists/*
 
-COPY . .
-
+# 先装锁定依赖，源码变化不会让整个依赖层重新下载。
+COPY requirements.lock requirements-ocr.lock ./
 RUN if [ "$INSTALL_OCR" = "true" ]; then \
-        pip install --no-cache-dir ".[ocr]"; \
+        pip install --no-cache-dir -r requirements-ocr.lock; \
     else \
-        pip install --no-cache-dir .; \
+        pip install --no-cache-dir -r requirements.lock; \
     fi
+
+COPY . .
+RUN pip install --no-cache-dir --no-deps .
 
 COPY docker/entrypoint.sh /usr/local/bin/pdav-entrypoint.sh
 RUN chmod +x /usr/local/bin/pdav-entrypoint.sh
