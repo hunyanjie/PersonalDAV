@@ -116,6 +116,10 @@ def _init_environment(cfg: "DaemonConfig"):
         except ValueError:
             pass  # 同名挂载已存在
 
+    # 修复项目搬家后残留的 FTP/SFTP/TFTP 旧路径。
+    from utils.path_helper import migrate_legacy_local_paths
+    migrate_legacy_local_paths()
+
     # 同步回收站索引（此时 data_dir 已确定）
     from services.trash_service import TrashService
     TrashService.startup_init()
@@ -164,6 +168,13 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     # REST API 与 MCP 独立于 Web 面板开关；关闭 WebUI 只影响 SPA 静态页面。
     app.include_router(api_router, prefix="/api")
     app.include_router(files_router, prefix="/api")
+
+    # 兼容旧版 WebUI/旧标签页：它们会请求根路径 /health。
+    @app.get("/health", include_in_schema=False)
+    async def legacy_health():
+        from .api import health as api_health
+        return await api_health()
+
     app.mount("/mcp", create_mcp_app(), name="mcp")
 
     if cfg.webui_enabled:

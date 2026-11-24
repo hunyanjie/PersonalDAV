@@ -175,6 +175,9 @@ def main():
         SettingsService().set_setting("data_dir", args.data_dir)
     target_data_dir = args.data_dir or SettingsService().get_setting("data_dir", "data") or "data"
 
+    from utils.path_helper import migrate_legacy_local_paths
+    migrate_legacy_local_paths()
+
     _migrate_old_files(target_data_dir)
     _migrate_attachment_folder(target_data_dir)
     _migrate_inline_attachments()

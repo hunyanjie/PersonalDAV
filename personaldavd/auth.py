@@ -72,7 +72,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             path.startswith("/assets") or path.startswith("/icons") or
             path == "/" or path == "/index.html" or
             path == "/manifest.json" or path == "/sw.js" or
-            path == "/api/auth/token"):
+            path == "/health" or path == "/api/auth/token"):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "127.0.0.1"
