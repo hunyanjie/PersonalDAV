@@ -61,6 +61,7 @@ class TestStatsQuota(unittest.TestCase):
         FileMountService._instance = None
 
     def test_quota_reports_over_quota(self):
+        StatsService.invalidate()
         with (
             patch("services.stats_service.ContactService") as contact_cls,
             patch("services.stats_service.EventService") as event_cls,
@@ -75,6 +76,32 @@ class TestStatsQuota(unittest.TestCase):
         self.assertAlmostEqual(data["disk_used_mb"], 2.0)
         self.assertAlmostEqual(data["disk_other_mb"], 0.0)
         self.assertTrue(data["mount_stats"][0]["over_quota"])
+
+    def test_collect_uses_short_cache(self):
+        StatsService.invalidate()
+        walk_calls = 0
+        original = StatsService._walk_usage
+
+        def counting_walk(*args, **kwargs):
+            nonlocal walk_calls
+            walk_calls += 1
+            return original(*args, **kwargs)
+
+        with (
+            patch("services.stats_service.ContactService") as contact_cls,
+            patch("services.stats_service.EventService") as event_cls,
+            patch("services.stats_service.TrashService") as trash_cls,
+            patch.object(StatsService, "_walk_usage", side_effect=counting_walk),
+        ):
+            contact_cls.return_value.count.return_value = 0
+            event_cls.return_value.count.return_value = 0
+            trash_cls.list_items.return_value = []
+            StatsService().collect()
+            StatsService().collect()
+            self.assertEqual(walk_calls, 1)
+            StatsService.invalidate()
+            StatsService().collect()
+            self.assertEqual(walk_calls, 2)
 
 
 if __name__ == "__main__":
