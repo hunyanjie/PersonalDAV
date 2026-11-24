@@ -34,6 +34,11 @@ class TestSchedulingService(unittest.TestCase):
         slots = SchedulingService().suggest("2026-12-05", "2026-12-05", 60, 9, 18)
         self.assertEqual(slots, [])
 
+    def test_supports_end_of_day_work_end(self):
+        slots = SchedulingService().suggest("2026-12-02", "2026-12-02", 60, 9, 24)
+        self.assertTrue(slots)
+        self.assertEqual(slots[0]["label"], "09:00 - 10:00")
+
     def test_rejects_invalid_range(self):
         with self.assertRaises(SchedulingError):
             SchedulingService().suggest("2026-12-05", "2026-12-01", 60)

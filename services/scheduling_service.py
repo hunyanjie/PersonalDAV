@@ -90,7 +90,8 @@ class SchedulingService:
             if not include_weekends and day.weekday() >= 5:
                 continue
             day_start = datetime.combine(day, time(hour=work_start))
-            day_end = datetime.combine(day, time(hour=work_end))
+            # work_end=24 表示一直到午夜，time(hour=24) 会抛 ValueError。
+            day_end = datetime.combine(day, time.max) if work_end >= 24 else datetime.combine(day, time(hour=work_end))
             cursor = day_start
             if day == now.date():
                 # 从下一个 15 分钟刻度开始，避免推荐已经过去的时间。

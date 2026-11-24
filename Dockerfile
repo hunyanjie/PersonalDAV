@@ -7,12 +7,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+ARG INSTALL_OCR=false
+
 # onnxruntime 需要 libgomp；tzdata 保证容器内时区正确。
+# OCR 模式额外需要 OpenCV 的图形运行库。
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates tzdata libgomp1 \
+    && if [ "$INSTALL_OCR" = "true" ]; then \
+        apt-get install -y --no-install-recommends libgl1 libglib2.0-0; \
+    fi \
     && rm -rf /var/lib/apt/lists/*
-
-ARG INSTALL_OCR=false
 
 COPY . .
 

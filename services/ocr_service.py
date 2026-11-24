@@ -18,7 +18,7 @@ _PHONE_RE = re.compile(
 )
 _COMPANY_RE = re.compile(r"(公司|集团|企业|工作室|事务所|科技|银行|学校|医院|中心)$")
 _TITLE_RE = re.compile(r"(经理|总监|主管|工程师|设计师|顾问|销售|董事长|总经理|CEO|CTO|CFO|创始人|合伙人)")
-_LABELS = ("姓名", "名字", "电话", "手机", "邮箱", "email", "地址", "公司", "职位", "职务")
+_MAX_PIXELS = 20_000_000
 
 
 class OcrUnavailable(RuntimeError):
@@ -52,7 +52,12 @@ class OcrService:
             raise OcrUnavailable("OCR 需要 Pillow 与 numpy") from exc
 
         try:
-            image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            image = Image.open(io.BytesIO(image_bytes))
+            if image.width * image.height > _MAX_PIXELS:
+                raise ValueError("图片分辨率过高，请压缩后再试")
+            image = image.convert("RGB")
+        except ValueError:
+            raise
         except Exception as exc:
             raise ValueError("无法读取图片") from exc
 

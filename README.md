@@ -123,7 +123,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    docker compose up -d --build
    ```
 
-   打开 `http://服务器地址:8000` 即可使用。首次启动必须设置 `PDAV_ADMIN_PASSWORD`，否则容器会拒绝启动；密码只在首次建库时写入，之后请在网页设置中修改。
+   打开 `http://服务器地址:8000` 即可使用。首次启动必须设置 `PDAV_ADMIN_PASSWORD`，否则容器会拒绝启动；密码只在首次建库时写入，之后请在网页设置中修改。需要名片识别时，在 `.env` 中设置 `PDAV_INSTALL_OCR=true` 后重新构建。
 
    常用命令：
 
@@ -155,7 +155,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（62 项）→ MCP 内部工具测试（41 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（63 项）→ MCP 内部工具测试（41 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -461,7 +461,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 62 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 63 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程

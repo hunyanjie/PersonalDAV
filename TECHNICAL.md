@@ -176,7 +176,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（62 项）
+1. pytest 单元测试（63 项）
 2. MCP 内部工具检查（41 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -209,7 +209,7 @@ pyinstaller --onefile --clean -w --name PersonalDAV `
 
 `.github/workflows/packaging.yml` 把“测试、构建、发布”分成三个阶段：
 
-1. **测试**：推送 `master`、`3.4`、`release/**` 或提交 PR 时运行 `tests/run_all.py`，不依赖标签。
+1. **测试**：推送 `master`、`3.4`、`3.5`、`release/**` 或提交 PR 时运行 `tests/run_all.py`，不依赖标签。
 2. **构建验收包**：手动触发 workflow 并勾选 `package`，或推送 `v*` 标签。构建出的 EXE 上传为 artifact；标签构建还会校验 `config.py` 的 `SOFTWARE_VERSION` 与标签一致，并启动 EXE 做 `/api/health`、WebUI 首页和 JS 资源的冒烟测试。
 3. **发布**：只有 `v*` 标签才创建 Draft Release，发布前可下载 artifact 再验收；发现问题不要移动已发布标签，修复后发布补丁版本。
 
@@ -219,7 +219,7 @@ pyinstaller --onefile --clean -w --name PersonalDAV `
 
 v3.5 增加 `Dockerfile`、`docker-compose.yml` 和 `docker/entrypoint.sh`：
 
-- 基础镜像 `python:3.12-slim`，安装 `libgomp1` 供 ONNX Runtime 使用
+- 基础镜像 `python:3.12-slim`，安装 `libgomp1` 供 ONNX Runtime 使用；启用 OCR 构建参数时额外安装 OpenCV 所需的 `libgl1` / `libglib2.0-0`
 - 容器内以非 root 用户 `personaldav`（UID 1000）运行
 - `/data` 保存数据库、日志、附件和回收站，`/dav` 是默认 WebDAV 文件根
 - Compose 使用命名卷 `personaldav-data` 和 `personaldav-files`；可改为宿主机 bind mount
@@ -1861,7 +1861,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 62 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 63 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
