@@ -174,6 +174,18 @@ export default {
     document.body.removeChild(a)
     setTimeout(() => URL.revokeObjectURL(dlUrl), 1000)
   },
+  withToken(path) {
+    if (!path) return path
+    const t = token()
+    if (!t) return path
+    return path + (path.includes('?') ? '&' : '?') + `token=${encodeURIComponent(t)}`
+  },
+  mediaUrl(path) {
+    return this.withToken(`${BASE}/files/media?path=${encodeURIComponent(path)}`)
+  },
+  mediaInfo(path) { return request('GET', '/files/media/info', { params: { path } }) },
+  startMediaHls(path) { return request('POST', '/files/media/hls', { body: { path } }) },
+  mediaHlsStatus(path) { return request('GET', '/files/media/hls/status', { params: { path } }) },
   readText(path) { return request('GET', '/files/text', { params: { path } }) },
   saveText(path, content, encoding = 'utf-8', expectedMtime = null) {
     return request('PUT', '/files/text', { body: { path, content, encoding, expected_mtime: expectedMtime } })

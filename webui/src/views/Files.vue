@@ -133,6 +133,36 @@
       </div>
     </transition>
 
+    <!-- Video / audio player -->
+    <transition name="modal">
+      <div v-if="videoItem" class="preview-overlay" @click.self="closeVideo">
+        <div class="preview-dialog glass no-transition video-dialog">
+          <div class="preview-header">
+            <h3><FileVideo :size="18" /> {{ videoItem.name }}</h3>
+            <button class="btn-icon-soft" @click="closeVideo" title="关闭"><X :size="18" /></button>
+          </div>
+          <div class="preview-body video-body">
+            <video v-if="videoMode" ref="videoEl" class="media-player" controls autoplay playsinline
+              :src="videoMode === 'native' ? videoSrc : undefined" @error="onVideoError"></video>
+            <div v-else class="video-status">
+              <Loader2 v-if="videoStatus === 'loading' || videoTranscoding" :size="26" class="spin" />
+              <Wand2 v-else :size="26" />
+              <p>{{ videoError || videoStatusText }}</p>
+            </div>
+          </div>
+          <div class="preview-footer">
+            <span class="video-meta">{{ videoInfo ? formatSize(videoInfo.size) : '' }}<template v-if="videoInfo"> · {{ videoInfo.mime }}</template></span>
+            <button v-if="!videoMode && videoInfo && !videoInfo.native && videoInfo.ffmpeg" class="btn-sm btn-primary"
+              @click="startVideoTranscode" :disabled="videoTranscoding">
+              <Wand2 :size="14" /> {{ videoTranscoding ? '准备中...' : '转码播放' }}
+            </button>
+            <button class="btn-sm" @click="api().downloadFile(videoItem.path)">下载</button>
+            <button class="btn-sm" @click="closeVideo">关闭</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
     <!-- Archive browser -->
     <transition name="modal">
       <div v-if="archiveItem" class="preview-overlay" @click.self="closeArchive">
@@ -412,7 +442,8 @@ import {
   RotateCw, AlertCircle, X, Eye, Download, Pencil, Trash2, 
   File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
   FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
-  ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock
+  ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
+  Play, Loader2, Wand2
 } from 'lucide-vue-next'
 import api from '../api.js'
 import 'highlight.js/styles/github.css'
@@ -443,7 +474,10 @@ for (const [name, lang] of Object.entries({
 const TEXT_EXTS = ['txt', 'md', 'markdown', 'json', 'xml', 'yaml', 'yml', 'csv', 'log', 'ini', 'conf', 'cfg', 'py', 'java', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'vue', 'html', 'htm', 'css', 'scss', 'less', 'sql', 'sh', 'ps1', 'bat', 'cmd', 'c', 'h', 'cpp', 'hpp', 'cs', 'go', 'rs', 'php', 'rb', 'toml', 'properties', 'gitignore', 'env', 'text']
 const ARCHIVE_EXTS = ['zip', 'tar', 'gz', 'tgz', 'bz2', 'tbz2', 'xz', 'txz', '7z', 'rar']
 const CARD_EXTS = ['vcf', 'vcs', 'ics', 'ical']
-const PREVIEW_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', ...TEXT_EXTS, ...ARCHIVE_EXTS, ...CARD_EXTS]
+const VIDEO_EXTS = ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', '3g2', 'vob', 'rm', 'rmvb']
+const AUDIO_EXTS = ['mp3', 'm4a', 'aac', 'wav', 'flac', 'opus', 'oga', 'wma']
+const MEDIA_EXTS = [...VIDEO_EXTS, ...AUDIO_EXTS]
+const PREVIEW_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', ...TEXT_EXTS, ...ARCHIVE_EXTS, ...CARD_EXTS, ...MEDIA_EXTS]
 const OFFICE_EXTS = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']
 const LANG_MAP = {
   js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
@@ -461,7 +495,8 @@ export default {
     RotateCw, AlertCircle, X, Eye, Download, Pencil, Trash2, 
     File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
     FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
-    ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock
+    ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
+    Play, Loader2, Wand2
   },
   data: () => ({
     items: [], 
@@ -497,6 +532,9 @@ export default {
     _officeMode: 'off',
     showPreviewSelector: false,
     previewSelectorItem: null,
+    // Video / audio player
+    videoItem: null, videoInfo: null, videoSrc: '', videoMode: '', videoStatus: '',
+    videoError: '', videoTranscoding: false, _hls: null, _videoPoll: null,
     // Text editor
     textItem: null, textContent: '', textEncoding: 'utf-8', textMtime: null,
     textLoading: false, textSaving: false, textWrap: true, textEditing: false,
@@ -518,6 +556,7 @@ export default {
     document.addEventListener('click', this._closeMenu)
   },
   beforeUnmount() {
+    this.closeVideo()
     document.removeEventListener('dragenter', this.onDragEnter)
     document.removeEventListener('click', this._closeMenu)
   },
@@ -538,6 +577,13 @@ export default {
     },
     previewSrc() { return this._previewSrc },
     previewError() { return this._previewError },
+    videoStatusText() {
+      if (this.videoStatus === 'loading') return '正在读取媒体信息...'
+      if (this.videoStatus === 'transcode-available') return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'
+      if (this.videoTranscoding) return '正在转码，完成后会自动开始播放。首次播放需要一些时间。'
+      if (this.videoStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该格式。'
+      return this.videoStatus || '准备播放...'
+    },
     imgStyle() {
       if (!this._isImage) return {}
       return { transform: `translate(${this._panX}px, ${this._panY}px) scale(${this._zoom})` }
@@ -633,6 +679,7 @@ export default {
       const ext = item.name.includes('.') ? item.name.split('.').pop().toLowerCase() : ''
       if (ARCHIVE_EXTS.includes(ext)) return this.openArchive(item)
       if (CARD_EXTS.includes(ext)) return this.openCard(item)
+      if (MEDIA_EXTS.includes(ext)) return this.openVideo(item)
       if (TEXT_EXTS.includes(ext) || !ext) return this.openText(item)
 
       this._previewSrc = null
@@ -703,6 +750,141 @@ export default {
     async _loadOfficeMode() {
       try { const r = await api.getSetting('office_preview_mode'); this._officeMode = r.value || 'off'
       } catch(e) { this._officeMode = 'off' }
+    },
+
+    // ── Video / audio player ──
+    async openVideo(item) {
+      this.closeVideo()
+      this.videoItem = item
+      this.videoStatus = 'loading'
+      this.videoError = ''
+      this.videoInfo = null
+      this.videoTranscoding = false
+      try {
+        const info = await api.mediaInfo(item.path)
+        this.videoInfo = info
+        if (info.native) {
+          this.playVideoNative()
+        } else if (info.hls_ready && info.hls_url) {
+          this.playVideoHls(info.hls_url, item.path)
+        } else {
+          this.videoStatus = 'transcode-available'
+        }
+      } catch (e) {
+        this.videoError = '无法读取媒体信息：' + (e.message || e)
+        this.videoStatus = 'error'
+      }
+    },
+    playVideoNative() {
+      if (!this.videoItem) return
+      this.videoMode = 'native'
+      this.videoSrc = api.mediaUrl(this.videoItem.path)
+      this.videoStatus = ''
+      this.videoError = ''
+      this.$nextTick(() => {
+        const video = this.$refs.videoEl
+        if (video) video.play().catch(() => {})
+      })
+    },
+    async startVideoTranscode() {
+      if (!this.videoItem || this.videoTranscoding) return
+      this.videoTranscoding = true
+      this.videoError = ''
+      this.videoStatus = 'processing'
+      try {
+        const result = await api.startMediaHls(this.videoItem.path)
+        if (result.status === 'ready' && result.hls_url) {
+          this.videoTranscoding = false
+          this.playVideoHls(result.hls_url, this.videoItem.path)
+        } else if (result.status === 'processing') {
+          this.pollVideoHls()
+        } else {
+          this.videoTranscoding = false
+          this.videoStatus = result.status || 'error'
+          this.videoError = result.error || '转码失败'
+        }
+      } catch (e) {
+        this.videoTranscoding = false
+        this.videoError = '转码失败：' + (e.message || e)
+        this.videoStatus = 'error'
+      }
+    },
+    pollVideoHls() {
+      if (this._videoPoll) clearInterval(this._videoPoll)
+      const path = this.videoItem?.path
+      this._videoPoll = setInterval(async () => {
+        if (!this.videoItem || this.videoItem.path !== path) return this.closeVideo()
+        try {
+          const result = await api.mediaHlsStatus(path)
+          if (result.status === 'ready' && result.hls_url) {
+            clearInterval(this._videoPoll)
+            this._videoPoll = null
+            this.videoTranscoding = false
+            this.playVideoHls(result.hls_url, path)
+          } else if (result.status === 'error' || result.status === 'unavailable' || result.status === 'busy') {
+            clearInterval(this._videoPoll)
+            this._videoPoll = null
+            this.videoTranscoding = false
+            this.videoStatus = result.status
+            this.videoError = result.error || '转码失败'
+          }
+        } catch (e) { /* 网络抖动时继续轮询 */ }
+      }, 1000)
+    },
+    async playVideoHls(hlsUrl, path) {
+      this.videoMode = 'hls'
+      this.videoStatus = ''
+      this.videoError = ''
+      await this.$nextTick()
+      const video = this.$refs.videoEl
+      if (!video) return
+      const url = api.withToken(hlsUrl)
+      if (this._hls) { this._hls.destroy(); this._hls = null }
+      if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url
+        video.play().catch(() => {})
+        return
+      }
+      try {
+        // hls.js 只在需要转码播放时加载，避免拖慢普通文件页面。
+        const { default: Hls } = await import('hls.js')
+        if (!Hls.isSupported()) throw new Error('unsupported')
+        const hls = new Hls({ enableWorker: true, lowLatencyMode: false })
+        hls.loadSource(url)
+        hls.attachMedia(video)
+        hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            this.videoError = 'HLS 播放失败：' + (data.details || '未知错误')
+            this.videoStatus = 'error'
+          }
+        })
+        this._hls = hls
+      } catch (e) {
+        this.videoError = '当前浏览器不支持 HLS 播放，请使用 Chrome/Edge/Safari 或下载文件。'
+        this.videoStatus = 'error'
+      }
+    },
+    onVideoError() {
+      if (this.videoMode === 'native' && !this.videoTranscoding) {
+        this.videoMode = ''
+        this.videoStatus = 'transcode-available'
+        this.videoError = this.videoInfo?.ffmpeg
+          ? '浏览器无法直接播放该编码，自动切换到转码播放。'
+          : '浏览器无法直接播放该编码，服务器未安装 ffmpeg。'
+        if (this.videoInfo?.ffmpeg) this.startVideoTranscode()
+      } else if (!this.videoError) {
+        this.videoError = '播放失败，请尝试下载文件后播放。'
+      }
+    },
+    closeVideo() {
+      if (this._videoPoll) { clearInterval(this._videoPoll); this._videoPoll = null }
+      if (this._hls) { this._hls.destroy(); this._hls = null }
+      const video = this.$refs.videoEl
+      if (video) { try { video.pause() } catch (e) {} }
+      this.videoItem = null; this.videoInfo = null; this.videoSrc = ''
+      this.videoMode = ''; this.videoStatus = ''; this.videoError = ''
+      this.videoTranscoding = false
     },
 
     // ── Text editor ──
@@ -1396,6 +1578,18 @@ export default {
 .zoom-btn:hover { background: rgba(255,255,255,0.2); }
 .zoom-label { color: #fff; font-size: 13px; min-width: 50px; text-align: center; font-weight: 500; }
 .preview-footer { padding: 16px 24px; border-top: 1px solid var(--border-base); background: #fafafa; display: flex; justify-content: flex-end; gap: 12px; }
+
+/* Video / audio player */
+.video-dialog { max-width: 1200px; background: #111; }
+.video-dialog .preview-header { background: #1b1b1b; color: #fff; border-bottom-color: #333; }
+.video-dialog .preview-header h3 { display: flex; align-items: center; gap: 8px; color: #fff; }
+.video-body { background: #000; min-height: 240px; }
+.media-player { width: 100%; height: 100%; max-height: 75vh; background: #000; outline: none; }
+.video-status { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #d7d7d7; padding: 32px; text-align: center; }
+.video-status p { max-width: 620px; line-height: 1.7; margin: 0; }
+.video-meta { margin-right: auto; color: var(--text-tertiary); font-size: 12px; }
+.video-dialog .preview-footer { background: #1b1b1b; border-top-color: #333; }
+.spin { animation: spin 1s linear infinite; }
 
 /* Text editor */
 .editor-dialog { max-width: 1200px; }

@@ -13,7 +13,7 @@ import subprocess
 from urllib.parse import quote
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from .auth import get_current_token
 from .config import DaemonConfig
 
@@ -378,6 +378,152 @@ async def list_files(
         return items
 
     return await asyncio.to_thread(_list)
+
+
+def _media_service():
+    from services.media_service import MediaService
+    return MediaService()
+
+
+def _resolve_media(path: str) -> str:
+    from services.media_service import is_media_path
+    svc = _mount_svc()
+    try:
+        _, abs_path = svc.resolve(path)
+    except ValueError as e:
+        raise HTTPException(403, str(e))
+    if not os.path.isfile(abs_path):
+        raise HTTPException(404, "文件不存在")
+    if not is_media_path(abs_path):
+        raise HTTPException(415, "该文件不是可播放的媒体格式")
+    return abs_path
+
+
+@files_router.get("/files/media/info", summary="媒体播放信息")
+async def media_info(
+    path: str = Query(..., description="文件路径"),
+    token: str = Depends(get_current_token),
+):
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    return await asyncio.to_thread(_media_service().info, abs_path)
+
+
+@files_router.post("/files/media/hls", summary="开始 HLS 转码")
+async def media_hls_start(
+    body: dict,
+    token: str = Depends(get_current_token),
+):
+    path = str(body.get("path") or "")
+    if not path:
+        raise HTTPException(400, "缺少 path")
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    return await asyncio.to_thread(_media_service().start_hls, abs_path, bool(body.get("force")))
+
+
+@files_router.get("/files/media/hls/status", summary="查询 HLS 转码状态")
+async def media_hls_status(
+    path: str = Query(..., description="文件路径"),
+    token: str = Depends(get_current_token),
+):
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    return await asyncio.to_thread(_media_service().hls_status, abs_path)
+
+
+@files_router.get("/files/media/hls/{key}/{name}", summary="HLS 播放列表与分片")
+async def media_hls_file(
+    key: str,
+    name: str,
+    token: str = Depends(get_current_token),
+):
+    item = await asyncio.to_thread(_media_service().hls_file, key, name)
+    if item is None:
+        raise HTTPException(404, "HLS 文件不存在")
+    file_path, ctype = item
+    if name.endswith(".m3u8") and token and token != "bypass":
+        # Safari 原生 HLS 不会为分片补 Authorization，把短令牌写进分片地址。
+        def _rewrite():
+            with open(file_path, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            out = []
+            for line in lines:
+                if line and not line.startswith("#"):
+                    line = f"{line}?token={quote(token)}"
+                out.append(line)
+            return "\n".join(out) + "\n"
+        content = await asyncio.to_thread(_rewrite)
+        return Response(
+            content,
+            media_type=ctype,
+            headers={"Cache-Control": "private, no-cache"},
+        )
+    return FileResponse(
+        file_path,
+        media_type=ctype,
+        headers={"Cache-Control": "private, max-age=60"},
+    )
+
+
+@files_router.get("/files/media", summary="媒体文件字节流（支持 Range）")
+async def media_stream(
+    path: str = Query(..., description="文件路径"),
+    request: Request = None,
+    token: str = Depends(get_current_token),
+):
+    from services.media_service import media_mime, parse_range
+
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    size = os.path.getsize(abs_path)
+    mime = media_mime(abs_path) or "application/octet-stream"
+    range_header = request.headers.get("range", "") if request else ""
+    selected = parse_range(range_header, size) if range_header else None
+    if range_header and selected is None:
+        return Response(
+            status_code=416,
+            headers={"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"},
+        )
+
+    start, end = selected if selected else (0, size - 1)
+    length = max(0, end - start + 1)
+    status = 206 if selected else 200
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(length),
+        "Cache-Control": "private, max-age=0",
+        "Content-Disposition": f'inline; filename="{os.path.basename(abs_path)}"',
+    }
+    if selected:
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+
+    def _iter():
+        with open(abs_path, "rb") as f:
+            f.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = f.read(min(64 * 1024, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                yield chunk
+
+    return StreamingResponse(_iter(), status_code=status, media_type=mime, headers=headers)
+
+
+@files_router.head("/files/media", summary="媒体文件元信息")
+async def media_head(
+    path: str = Query(..., description="文件路径"),
+    token: str = Depends(get_current_token),
+):
+    from services.media_service import media_mime
+
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    size = os.path.getsize(abs_path)
+    return Response(
+        headers={
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(size),
+            "Content-Type": media_mime(abs_path) or "application/octet-stream",
+        },
+    )
 
 
 @files_router.get("/files/download", summary="下载文件")
