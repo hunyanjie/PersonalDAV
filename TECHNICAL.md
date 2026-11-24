@@ -37,6 +37,8 @@
 
 > v3.3 变动：WebUI 全端企业级交互升级（Toast/Modal/骨架屏/FLIP/Skeleton/EmptyState/Micro-interactions/圆环图/右滑操作）。新增 `utils/cert_helper.py`（SSL 一键证书生成）。新增 `webui/src/components/Toast.vue` / `ModalConfirm.vue` / `EmptyState.vue` / `SkeletonCard.vue`。`personaldavd/daemon.py` 支持双端口 HTTPS+HTTP。FTP 配置从服务器页迁移至设置页并使用 SettingDef。asyncio 日志噪音两处抑制。
 
+> v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查。后续 v3.5 功能继续补充。
+
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
 ---
@@ -209,6 +211,29 @@ pyinstaller --onefile --clean -w --name PersonalDAV `
 3. **发布**：只有 `v*` 标签才创建 Draft Release，发布前可下载 artifact 再验收；发现问题不要移动已发布标签，修复后发布补丁版本。
 
 日常发版顺序：功能完成 → 推送分支跑测试 → 手动构建 EXE 并下载验收 → 打最终标签 → 确认 Draft Release 后发布。`v3.4.1` 这类补丁版本也已支持从 CHANGELOG 提取发布说明。
+
+#### Docker 部署
+
+v3.5 增加 `Dockerfile`、`docker-compose.yml` 和 `docker/entrypoint.sh`：
+
+- 基础镜像 `python:3.12-slim`，安装 `libgomp1` 供 ONNX Runtime 使用
+- 容器内以非 root 用户 `personaldav`（UID 1000）运行
+- `/data` 保存数据库、日志、附件和回收站，`/dav` 是默认 WebDAV 文件根
+- Compose 使用命名卷 `personaldav-data` 和 `personaldav-files`；可改为宿主机 bind mount
+- `PDAV_ADMIN_PASSWORD` 仅用于首次建库时创建管理员密码；已有密码不会被覆盖
+- `PDAV_FORCE_PASSWORD` 可显式覆盖 `force_password` 设置
+- 健康检查请求容器内 `/api/health`，避免宿主机端口映射导致的本机免密判断差异
+- `docker compose down -v` 会删除数据卷；普通 `down` 保留数据
+
+构建与启动验证命令：
+
+```bash
+docker compose config
+docker compose build
+docker compose up -d
+docker compose ps
+docker compose logs --tail 50
+```
 
 ### v3.4 修复清单
 
@@ -514,6 +539,9 @@ API Path           Resolution
 
 ```
 PersonalDAV/
+├── Dockerfile                 # v3.5 无头容器镜像
+├── docker-compose.yml         # v3.5 一键部署
+├── docker/entrypoint.sh       # 首次启动密码检查
 ├── main.py                    # 入口：TkinterDnD 主窗口 / --headless
 ├── config.py                  # 软件元信息（名称、版本、作者等）
 ├── personaldavd/              # v3.0 无界面守护进程

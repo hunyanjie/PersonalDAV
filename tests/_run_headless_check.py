@@ -27,6 +27,7 @@ def main():
     from personaldavd.config import DaemonConfig
     from personaldavd.daemon import create_app
 
+    os.environ["PDAV_ADMIN_PASSWORD"] = "headless-test-pass"
     cfg = DaemonConfig(db_path=db_path, data_dir=data_dir, dav_root=dav_root)
     app = create_app(cfg)
 
@@ -39,6 +40,11 @@ def main():
 
         from services.settings_service import SettingsService
         check("data_dir 已生效", SettingsService().get_setting("data_dir") == data_dir, data_dir)
+
+        from services.auth_service import AuthService
+        check("环境变量初始化管理员密码", AuthService().is_enabled())
+        login = client.post("/api/auth/token", json={"password": "headless-test-pass"})
+        check("环境变量密码可登录", login.status_code == 200, f"status={login.status_code}")
 
         from services.file_mount_service import FileMountService
         mounts = FileMountService().get_mounts()

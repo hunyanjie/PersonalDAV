@@ -10,6 +10,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 ## 功能特性
 
+- 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 🌐 **Web 管理界面** — 打开浏览器就能管理所有数据！无需安装任何软件。支持离线访问、日程桌面通知、拖拽上传文件、导入 .vcf/.ics 联系人/日程、图片预览放大缩小（支持触摸拖拽和缩放）、农历显示、主题色自定义、侧栏收缩、骨架屏加载动画、列表 FLIP 动画（v3.2 新增，v3.3 大幅增强，v3.4 增加头像、双击编辑、回收站与全局搜索）
 - 🗑️ **文件回收站** — 删除的文件先放进回收站，可随时还原；支持设置保留天数，避免误删造成永久损失（v3.4 新增）
 - 🔍 **全局搜索** — 联系人和日程支持快速关键词搜索，输入即出结果（v3.4 新增）
@@ -104,7 +105,36 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    | `--data-dir` | — | 数据目录（数据库、日志、附件、回收站都放在这里） |
    | `--dav-root` | — | 把这个目录注册为 WebDAV 挂载点（不填则不自动挂载） |
 
-5. 远程连接（GUI 连到远程服务器）：
+5. Docker 部署（推荐服务器/长期运行）：
+
+   ```bash
+   cp .env.example .env
+   # 编辑 .env，至少修改 PDAV_ADMIN_PASSWORD
+   docker compose up -d --build
+   ```
+
+   打开 `http://服务器地址:8000` 即可使用。首次启动必须设置 `PDAV_ADMIN_PASSWORD`，否则容器会拒绝启动；密码只在首次建库时写入，之后请在网页设置中修改。
+
+   常用命令：
+
+   ```bash
+   docker compose logs -f          # 查看日志
+   docker compose restart          # 重启
+   docker compose down             # 停止，保留数据
+   docker compose down -v          # 停止并删除数据卷（谨慎）
+   ```
+
+   默认使用 `personaldav-data` 和 `personaldav-files` 两个数据卷，重建容器不会丢数据。如果希望直接使用宿主机目录，可把 `docker-compose.yml` 中的卷改成：
+
+   ```yaml
+   volumes:
+     - ./data:/data
+     - ./dav_root:/dav
+   ```
+
+   Linux 下如果宿主机目录权限不是 UID 1000，需要先执行 `sudo chown -R 1000:1000 data dav_root`。
+
+6. 远程连接（GUI 连到远程服务器）：
    ```bash
    python main.py --remote --remote-url http://你的服务器地址:8000
    ```
@@ -248,6 +278,9 @@ MCP 服务提供 41 个工具供 AI 调用：
 
 ```
 PersonalDAV/
+├── Dockerfile               # 无头容器镜像（v3.5）
+├── docker-compose.yml       # Docker 一键部署（v3.5）
+├── docker/entrypoint.sh     # 容器首次启动密码检查（v3.5）
 ├── main.py                  # 入口（TkinterDnD 主窗口 / --headless 服务器）
 ├── config.py                # 软件元信息
 ├── personaldavd/            # 无界面服务器模式（v3.0 新增）

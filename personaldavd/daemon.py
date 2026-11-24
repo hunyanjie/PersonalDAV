@@ -93,6 +93,19 @@ def _init_environment(cfg: "DaemonConfig"):
         from services.settings_service import SettingsService
         SettingsService().set_setting("data_dir", cfg.data_dir)
 
+    # Docker/自动化部署可通过环境变量完成首次初始化；已有密码不会被覆盖。
+    from services.settings_service import SettingsService
+    from services.auth_service import AuthService
+    admin_password = os.environ.get("PDAV_ADMIN_PASSWORD", "")
+    if admin_password and not AuthService().is_enabled():
+        AuthService().set_password(admin_password)
+    force_password = os.environ.get("PDAV_FORCE_PASSWORD")
+    if force_password is not None:
+        SettingsService().set_setting(
+            "force_password",
+            "True" if force_password.lower() in {"1", "true", "yes", "on"} else "False",
+        )
+
     if cfg.dav_root:
         os.makedirs(cfg.dav_root, exist_ok=True)
         from services.file_mount_service import FileMountService
