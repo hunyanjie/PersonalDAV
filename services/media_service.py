@@ -155,12 +155,19 @@ class MediaService:
         ffmpeg = self._ffmpeg()
         if not ffmpeg:
             from services.ffmpeg_manager import FFmpegManager
+            status = FFmpegManager.status()
+            installing = status.get("install", {}).get("status") == "downloading"
+            message = (
+                "正在自动下载 ffmpeg，完成后请重新点击“转码播放”。"
+                if installing else
+                "未检测到 ffmpeg，无法转码该格式。可到 设置 → 媒体工具 中自动下载或指定 ffmpeg 路径。"
+            )
             return {
                 "status": "unavailable",
                 "key": key,
                 "code": "ffmpeg_missing",
-                "error": "未检测到 ffmpeg，无法转码该格式。可到 设置 → 媒体工具 中自动下载或指定 ffmpeg 路径。",
-                "ffmpeg_status": FFmpegManager.status(),
+                "error": message,
+                "ffmpeg_status": status,
             }
 
         with self._lock:
