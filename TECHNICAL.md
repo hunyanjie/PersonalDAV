@@ -151,6 +151,8 @@ main.py --headless
 | 统计缓存 | `services/stats_service.py` | 概览统计 TTL 10 秒，避免 15 秒轮询反复遍历全部文件；`invalidate()` 可主动失效 |
 | 无头数据目录 | `personaldavd/daemon.py`、`main.py`、`personaldavd/__main__.py` | 先初始化 Database，再写 `data_dir`，再注册 dav_root，最后同步回收站 |
 | MCP 服务器工具 | `mcp_tools/server_tools.py`、`utils/server_registry.py` | GUI/无头/MCP 共享同一个 `DaemonServer` 实例，状态返回 `http_port` / `ssl_port` |
+| 旧路径迁移 | `utils/path_helper.py`、`main.py`、`personaldavd/daemon.py` | 启动时检测 `ftp_root/sftp_root/tftp_root` 是否仍指向搬家前的项目路径，按项目文件夹名映射到当前目录；目标不存在则不改 |
+| 旧版健康接口兼容 | `personaldavd/daemon.py`、`personaldavd/auth.py`、`webui/public/sw.js` | 根路径 `/health` 返回与 `/api/health` 相同内容，兼容旧标签页；Service Worker 缓存版本更新，旧页面刷新后加载新资源 |
 | 测试隔离 | `tests/_test_db.py`、`tests/conftest.py` | 所有测试使用临时数据库，不再读写用户真实 `data/dav_data.db` |
 
 ### 作用域模型
@@ -180,7 +182,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（83 项）
+1. pytest 单元测试（85 项）
 2. MCP 内部工具检查（45 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -1882,7 +1884,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 83 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 85 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1894,6 +1896,7 @@ pytest tests/ -v -q
 | `_run_mcp_tools_check.py` | MCP 全部 45 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到45个) |
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
 | `test_ffmpeg_manager.py` | 自定义路径优先、系统 PATH 回退、zip/tar.xz 提取、平台下载地址、禁用自动下载时不启动 (v3.5) |
+| `test_path_helper.py` | 项目搬家后旧 FTP/SFTP/TFTP 路径按项目名映射到新目录，目标不存在时保持原值 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
 | `test_mcp_auth_http.py` | MCP 鉴权中间件 HTTP 测试：401/403/200 状态码、黑白名单、免密 IP、日志落盘 (v2.3)                   |
