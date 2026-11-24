@@ -37,7 +37,7 @@
 
 > v3.3 变动：WebUI 全端企业级交互升级（Toast/Modal/骨架屏/FLIP/Skeleton/EmptyState/Micro-interactions/圆环图/右滑操作）。新增 `utils/cert_helper.py`（SSL 一键证书生成）。新增 `webui/src/components/Toast.vue` / `ModalConfirm.vue` / `EmptyState.vue` / `SkeletonCard.vue`。`personaldavd/daemon.py` 支持双端口 HTTPS+HTTP。FTP 配置从服务器页迁移至设置页并使用 SettingDef。asyncio 日志噪音两处抑制。
 
-> v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查；新增 ASGI 请求指标中间件与系统指标服务，概览页展示 CPU、内存、活跃会话、网络速率和请求统计；新增可选 RapidOCR 名片识别，识别结果仅用于预填联系人表单；新增日程空闲时段推荐接口和新建日程页推荐按钮，并展开 RRULE/EXDATE 与跨天事件。文件管理新增视频在线播放（原生 Range 流 + ffmpeg HLS 转码缓存）、远程连接统一浏览、文本编辑器多标签/查找替换/行号/编码选择；依赖改为 `uv.lock` + 锁定 requirements，Docker 镜像加入 ffmpeg 并在标签发布时构建 GHCR 多架构镜像。v3.5 计划项与后续打磨项均已完成。
+> v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查；新增 ASGI 请求指标中间件与系统指标服务，概览页展示 CPU、内存、活跃会话、网络速率和请求统计；新增可选 RapidOCR 名片识别，识别结果仅用于预填联系人表单；新增日程空闲时段推荐接口和新建日程页推荐按钮，并展开 RRULE/EXDATE 与跨天事件。文件管理新增视频在线播放（原生 Range 流 + ffmpeg HLS 转码缓存）、ffmpeg 环境助手（自动检测系统路径、可配置自定义路径、缺失时按需自动下载并给出安装指引）、远程连接统一浏览、文本编辑器多标签/查找替换/行号/编码选择；依赖改为 `uv.lock` + 锁定 requirements，Docker 镜像加入可选 ffmpeg 并在标签发布时构建 GHCR 多架构镜像。v3.5 计划项与后续打磨项均已完成。
 
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
@@ -146,6 +146,7 @@ main.py --headless
 | 压缩包预览 | `personaldavd/files.py`、`Files.vue` | zip/tar/7z 直接浏览；rar 依赖 rarfile（单文件提取需 unrar）；加密结构/内容分步提示密码，密码缓存在 sessionStorage |
 | 联系人/日程文件卡片 | `personaldavd/files.py`、`Files.vue` | `.vcf`/`.ics` 解析为卡片并支持结构化保存，也保留原始文本编辑入口 |
 | 视频在线播放 | `services/media_service.py`、`personaldavd/files.py`、`Files.vue` | `/api/files/media` 支持 Range 206；不兼容格式异步生成 HLS 缓存，播放列表按 4 秒切片，hls.js 动态加载 |
+| ffmpeg 环境助手 | `services/ffmpeg_manager.py`、`Settings.vue`、`settings_dialog.py` | 优先使用 `ffmpeg_path`，其次系统 PATH；支持 Windows/Linux 下载安装到 `data/tools/ffmpeg`，前端显示检测状态、路径、下载进度和平台安装指引；`ffmpeg_auto_download=True` 时缺失才后台下载 |
 | 统一远程浏览 | `services/remote_browse_service.py`、`personaldavd/files.py` | 保存的 FTP/FTPS/SFTP/WebDAV 连接与 SMB 共享映射到 `/@remote/*`；远程文件按需缓存后复用文本/卡片/媒体预览，网页端只读 |
 | 统计缓存 | `services/stats_service.py` | 概览统计 TTL 10 秒，避免 15 秒轮询反复遍历全部文件；`invalidate()` 可主动失效 |
 | 无头数据目录 | `personaldavd/daemon.py`、`main.py`、`personaldavd/__main__.py` | 先初始化 Database，再写 `data_dir`，再注册 dav_root，最后同步回收站 |
@@ -179,7 +180,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（75 项）
+1. pytest 单元测试（83 项）
 2. MCP 内部工具检查（45 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -206,7 +207,7 @@ pyinstaller --onefile --clean -w --name PersonalDAV `
 
 关闭 Web 面板（`webui_enabled=False`）只影响 SPA 静态页面，REST API、MCP 与 DAV 仍正常挂载。
 
-压缩包能力依赖 `py7zr`（7z）、`rarfile`（rar 结构与预览）和 `pyzipper`（AES zip）；RAR 解压或提取还需要系统安装 `unrar`，打包 EXE 不内置该外部工具。Office 预览的 LibreOffice / ONLYOFFICE 模式同样依赖外部程序或服务。
+压缩包能力依赖 `py7zr`（7z）、`rarfile`（rar 结构与预览）和 `pyzipper`（AES zip）；RAR 解压或提取还需要系统安装 `unrar`，打包 EXE 不内置该外部工具。Office 预览的 LibreOffice / ONLYOFFICE 模式同样依赖外部程序或服务。ffmpeg 可由系统 PATH、设置中的自定义路径或 WebUI「设置 → 媒体工具 → 自动下载」提供；下载失败时会返回平台对应的安装指引，不会影响文件浏览和原生视频播放。
 
 #### CI 与发版流程
 
@@ -463,7 +464,7 @@ webui/
         ├── Schedule.vue      # 日程议程视图（虚拟滚动/跨天/now-bar）
         ├── CalendarEventEdit.vue  # 事件新建/编辑（iCal 表单）
         ├── Files.vue         # 文件管理（上传/下载/预览/重命名/删除）
-        └── Settings.vue      # 设置面板（核心配置/通用选项/挂载点/MCP/日志）
+        └── Settings.vue      # 设置面板（核心配置/通用选项/挂载点/媒体工具/MCP/日志）
 ```
 
 关键集成点：
@@ -624,6 +625,7 @@ PersonalDAV/
 │   ├── contact_service.py     # ContactService 单例
 │   ├── event_service.py       # EventService 单例
 │   ├── media_service.py       # 媒体 Range / HLS 转码缓存（v3.5）
+│   ├── ffmpeg_manager.py      # ffmpeg 检测、路径与自动下载（v3.5）
 │   ├── remote_browse_service.py # 远程连接统一浏览（v3.5）
 │   ├── settings_service.py    # SettingsService 单例
 │   ├── auth_service.py        # AuthService（密码/IP/Referer/UA/Fingerprint）
@@ -1880,7 +1882,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 75 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 83 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1891,6 +1893,7 @@ pytest tests/ -v -q
 | `test_ui_snapshot.py` | 像素截图对比 + GUI 控件结构验证；`SNAPSHOT_UPDATE=1` 更新参考图 (v2.5)                       |
 | `_run_mcp_tools_check.py` | MCP 全部 45 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到45个) |
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
+| `test_ffmpeg_manager.py` | 自定义路径优先、系统 PATH 回退、zip/tar.xz 提取、平台下载地址、禁用自动下载时不启动 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
 | `test_mcp_auth_http.py` | MCP 鉴权中间件 HTTP 测试：401/403/200 状态码、黑白名单、免密 IP、日志落盘 (v2.3)                   |

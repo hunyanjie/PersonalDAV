@@ -51,6 +51,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 - 🌐 **WebDAV 文件服务 `/dav/`** — 通过 WebDAV 协议远程管理文件，支持 PROPFIND/GET/PUT/DELETE/MKCOL，新增多挂载点支持
 - 🗂️ **统一远程文件浏览** — 已保存的 FTP/FTPS/SFTP/WebDAV 连接和 SMB 共享会出现在网页文件管理根目录，可像本地目录一样浏览、预览和下载（v3.5 新增）
 - 🎬 **视频在线播放** — 网页直接播放 mp4、webm、ogg 等格式，支持拖动进度条；mkv/avi/wmv 等浏览器不兼容格式可调用 ffmpeg 转为 HLS 播放，首次转码后缓存复用（v3.5 新增）
+- 🛠️ **ffmpeg 环境助手** — 自动检测系统已有的 ffmpeg；也可以在设置里填写本机路径，或让程序自动下载到数据目录。未安装时会给出 Windows / Linux / macOS 的安装指引（v3.5 新增）
 - 📁 **本地文件管理** — 桌面端新增文件管理标签页，双击打开文件，支持搜索过滤
 - 📅 **日历双视图** — 月视图按月份查看 + 日程视图虚拟滚动，多日事件跨天显示，当前时间定位线，打开自动定位到今日，日期显示农历
 - 🖥️ **友好的GUI** — 图形界面操作，支持拖拽导入，所有窗口居中显示
@@ -90,7 +91,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
    然后在设置 → 通用选项中开启“启用名片识别”。
 
-   视频在线播放对 mp4/webm/ogg 等常见格式无需额外组件；mkv、avi、wmv 等格式的转码播放需要系统安装 `ffmpeg`（正式 Docker 发布镜像已内置，本地构建需设置 `PDAV_INSTALL_FFMPEG=true`）。
+   视频在线播放对 mp4/webm/ogg 等常见格式无需额外组件；mkv、avi、wmv 等格式需要 `ffmpeg`。程序会自动检测系统里已有的 ffmpeg，也可以到 设置 → 媒体工具 中填写路径，或直接点击“自动下载”。正式 Docker 发布镜像已内置 ffmpeg；本地自行构建 Docker 时需设置 `PDAV_INSTALL_FFMPEG=true`。
 
 3. 运行程序（图形界面）：
    ```bash
@@ -158,7 +159,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（75 项）→ MCP 内部工具测试（45 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（83 项）→ MCP 内部工具测试（45 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -237,6 +238,8 @@ python tests/run_all.py
 | `GET/PUT /api/files/card` | 联系人 / 日程文件解析与保存（v3.4） |
 | `GET /api/files/media` / `info` | 视频/音频 Range 播放与媒体信息（v3.5） |
 | `POST /api/files/media/hls` / `GET status` | 不兼容视频格式的 HLS 转码与状态查询（v3.5） |
+| `GET /api/files/media/ffmpeg` | 检测 ffmpeg、自定义路径和下载进度（v3.5） |
+| `POST /api/files/media/ffmpeg/install` | 后台自动下载 ffmpeg（v3.5） |
 | `POST /api/contacts/ocr` | 上传名片图片并返回识别字段（v3.5，需安装 OCR 可选依赖） |
 | `GET /api/events/suggest` | 根据已有日程推荐空闲时段（v3.5） |
 | `GET /api/settings` / `PUT /api/settings/:key` | 设置读取 / 修改（v3.2，密码等敏感项已脱敏） |
@@ -331,6 +334,7 @@ PersonalDAV/
 │   ├── remote_connections.key # Fernet 加密密钥
 │   ├── calendar_attachments/# 日历附件独立文件存储
 │   ├── trash/               # 文件回收站（v3.4）
+│   ├── tools/ffmpeg/        # 自动下载的 ffmpeg（v3.5）
 │   └── log/                 # 日志文件
 ├── mcp_tools/               # MCP 工具模块（45 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
@@ -345,6 +349,9 @@ PersonalDAV/
 │   ├── api_token_service.py # 应用专用密码（v3.4 新增）
 │   ├── stats_service.py     # 多挂载统计与趋势（v3.4 新增）
 │   ├── trash_service.py     # 文件回收站（v3.4 新增）
+│   ├── media_service.py     # 视频 Range 流与 HLS 转码缓存（v3.5）
+│   ├── ffmpeg_manager.py    # ffmpeg 检测、路径与自动下载（v3.5）
+│   ├── remote_browse_service.py # 远程文件统一浏览（v3.5）
 │   ├── mcp_server.py        # MCP SSE 服务器
 │   ├── ftp_service.py       # FTP/FTPS/SFTP/TFTP 服务器
 │   ├── sync_service.py      # Nextcloud 定时同步
@@ -469,7 +476,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 75 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 83 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程
