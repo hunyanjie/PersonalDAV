@@ -106,26 +106,59 @@
       <div v-if="textItem" class="preview-overlay" @click.self="closeText">
         <div class="preview-dialog glass no-transition editor-dialog">
           <div class="preview-header">
-            <h3><Code2 :size="18" /> {{ textItem.name }}</h3>
+            <h3><Code2 :size="18" /> {{ textItem.name }}<span v-if="textDirty" class="dirty-dot">●</span></h3>
             <div class="editor-header-actions">
+              <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" title="行号">123</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" title="减小字号">A-</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" title="增大字号">A+</button>
               <button class="btn-icon-soft" :class="{ active: textWrap }" @click="textWrap = !textWrap" title="自动换行"><WrapText :size="17" /></button>
+              <button class="btn-icon-soft" :class="{ active: textFindOpen }" @click="openTextFind" title="查找/替换 (Ctrl+F)"><Search :size="17" /></button>
               <button v-if="!textEditing" class="btn-icon-soft" @click="textEditing = true" title="编辑"><Pencil :size="17" /></button>
-              <button class="btn-icon-soft" @click="closeText" title="关闭"><X :size="18" /></button>
+              <button class="btn-icon-soft" @click="closeText" title="关闭标签页"><X :size="18" /></button>
             </div>
+          </div>
+          <div v-if="textTabs.length" class="editor-tabs">
+            <button v-for="(tab, i) in textTabs" :key="tab.item.path" class="editor-tab"
+              :class="{ active: i === activeTextIndex }" @click="activateTextTab(i)">
+              <span class="tab-name">{{ tab.item.name }}</span>
+              <span v-if="tab.dirty" class="tab-dirty">●</span>
+              <span class="tab-close" @click.stop="closeTextTab(i)">×</span>
+            </button>
+          </div>
+          <div v-if="textFindOpen" class="find-bar">
+            <input v-model="textFind" placeholder="查找内容" @keyup.enter="findNext" />
+            <input v-model="textReplace" placeholder="替换为" @keyup.enter="replaceOne" />
+            <span class="find-count">{{ textMatchCount }} 处</span>
+            <button class="btn-sm" @click="findNext">下一个</button>
+            <button class="btn-sm" @click="replaceOne">替换</button>
+            <button class="btn-sm" @click="replaceAll">全部替换</button>
+            <button class="btn-icon-soft" @click="textFindOpen = false"><X :size="15" /></button>
           </div>
           <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
             <div v-if="textLoading" class="preview-error">正在读取文件...</div>
             <div v-else-if="textError" class="preview-error">{{ textError }}</div>
-            <textarea v-else-if="textEditing" v-model="textContent" class="code-textarea" spellcheck="false"
-              @keydown.ctrl.s.prevent="saveText" @keydown.esc="closeText"></textarea>
-            <pre v-else class="code-view" v-html="highlightedText"></pre>
+            <template v-else>
+              <div v-if="textLineNumbers" ref="lineNumbers" class="line-numbers">{{ lineNumbersText }}</div>
+              <textarea v-if="textEditing" ref="codeTextarea" v-model="textContent" class="code-textarea" spellcheck="false"
+                :style="{ fontSize: textFontSize + 'px' }"
+                @input="textDirty = true" @scroll="syncTextScroll"
+                @keydown.ctrl.s.prevent="saveText" @keydown.ctrl.f.prevent="openTextFind"
+                @keydown.ctrl.h.prevent="openTextFind" @keydown.esc="closeTextTab(activeTextIndex)"></textarea>
+              <pre v-else ref="codeView" class="code-view" :style="{ fontSize: textFontSize + 'px' }"
+                @scroll="syncTextScroll" v-html="highlightedText"></pre>
+            </template>
           </div>
           <div class="preview-footer editor-footer">
-            <span class="editor-meta">{{ textEncoding }} · {{ formatSize(textContent.length) }}</span>
+            <span class="editor-meta">
+              <select v-model="textEncoding" class="encoding-select" title="保存编码">
+                <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ enc }}</option>
+              </select>
+              · {{ formatSize(textContent.length) }} · {{ textContent.split('\n').length }} 行
+            </span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
               <Save :size="14" /> {{ textSaving ? '保存中...' : '保存' }}
             </button>
-            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">取消编辑</button>
+            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">预览</button>
             <button v-else class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> 编辑</button>
             <button class="btn-sm" @click="closeText">关闭</button>
           </div>
@@ -443,7 +476,7 @@ import {
   File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
   FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
   ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
-  Play, Loader2, Wand2
+  Play, Loader2, Wand2, Search
 } from 'lucide-vue-next'
 import api from '../api.js'
 import 'highlight.js/styles/github.css'
@@ -496,7 +529,7 @@ export default {
     File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
     FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
     ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
-    Play, Loader2, Wand2
+    Play, Loader2, Wand2, Search
   },
   data: () => ({
     items: [], 
@@ -538,7 +571,10 @@ export default {
     // Text editor
     textItem: null, textContent: '', textEncoding: 'utf-8', textMtime: null,
     textLoading: false, textSaving: false, textWrap: true, textEditing: false,
-    textError: '',
+    textError: '', textDirty: false, textTabs: [], activeTextIndex: -1,
+    textFindOpen: false, textFind: '', textReplace: '',
+    textLineNumbers: false, textFontSize: 13,
+    textEncodings: ['utf-8', 'utf-8-sig', 'utf-16', 'gb18030', 'big5', 'shift_jis', 'latin-1', 'cp1252'],
     // Archive browser
     archiveItem: null, archiveEntries: [], archiveLoading: false, archiveError: '',
     archivePassword: '', archiveNeedsPassword: false, archiveNamesEncrypted: false,
@@ -598,6 +634,17 @@ export default {
         if (this.textLanguage) return hljs.highlight(code, { language: this.textLanguage }).value
       } catch (e) { /* 回退到纯文本 */ }
       return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    },
+    textMatchCount() {
+      if (!this.textFind) return 0
+      const hay = (this.textContent || '').toLowerCase()
+      const needle = this.textFind.toLowerCase()
+      let count = 0, pos = 0
+      while ((pos = hay.indexOf(needle, pos)) !== -1) { count++; pos += needle.length || 1 }
+      return count
+    },
+    lineNumbersText() {
+      return Array.from({ length: Math.max(1, (this.textContent || '').split('\n').length) }, (_, i) => i + 1).join('\n')
     },
     filteredArchiveEntries() {
       const q = this.archiveFilter.trim().toLowerCase()
@@ -888,23 +935,84 @@ export default {
     },
 
     // ── Text editor ──
-    async openText(item) {
-      this.textItem = item
-      this.textContent = ''
+    _syncTextTab() {
+      const tab = this.textTabs[this.activeTextIndex]
+      if (!tab) return
+      tab.content = this.textContent
+      tab.encoding = this.textEncoding
+      tab.mtime = this.textMtime
+      tab.editing = this.textEditing
+      tab.wrap = this.textWrap
+      tab.dirty = this.textDirty
+    },
+    _applyTextTab(tab) {
+      this.textItem = tab.item
+      this.textContent = tab.content || ''
+      this.textEncoding = tab.encoding || 'utf-8'
+      this.textMtime = tab.mtime
+      this.textEditing = !!tab.editing
+      this.textWrap = tab.wrap !== false
+      this.textDirty = !!tab.dirty
       this.textError = ''
-      this.textEditing = false
-      this.textWrap = true
+      this.textLoading = false
+    },
+    async openText(item) {
+      this._syncTextTab()
+      const existing = this.textTabs.findIndex(t => t.item.path === item.path)
+      if (existing >= 0) return this.activateTextTab(existing)
+      const tab = {
+        item, content: '', encoding: 'utf-8', mtime: null,
+        editing: false, wrap: true, dirty: false,
+      }
+      this.textTabs.push(tab)
+      this.activeTextIndex = this.textTabs.length - 1
+      this._applyTextTab(tab)
       this.textLoading = true
       try {
         const r = await api.readText(item.path)
-        this.textContent = r.content || ''
-        this.textEncoding = r.encoding || 'utf-8'
-        this.textMtime = r.mtime
+        tab.content = r.content || ''
+        tab.encoding = r.encoding || 'utf-8'
+        tab.mtime = r.mtime
+        this.textContent = tab.content
+        this.textEncoding = tab.encoding
+        this.textMtime = tab.mtime
       } catch (e) {
         this.textError = e.message || String(e)
       } finally {
         this.textLoading = false
       }
+    },
+    activateTextTab(index) {
+      if (index === this.activeTextIndex) return
+      this._syncTextTab()
+      this.activeTextIndex = index
+      this._applyTextTab(this.textTabs[index])
+    },
+    async closeTextTab(index) {
+      if (index !== this.activeTextIndex) {
+        this.textTabs.splice(index, 1)
+        if (index < this.activeTextIndex) this.activeTextIndex--
+        return
+      }
+      this._syncTextTab()
+      const tab = this.textTabs[index]
+      if (tab?.dirty) {
+        const ok = await window.showConfirm({ message: `“${tab.item.name}”有未保存的修改，确定关闭？`, type: 'danger' })
+        if (!ok) return
+      }
+      this.textTabs.splice(index, 1)
+      if (!this.textTabs.length) {
+        this.textItem = null
+        this.activeTextIndex = -1
+        this.textContent = ''
+        this.textDirty = false
+        return
+      }
+      this.activeTextIndex = Math.min(index, this.textTabs.length - 1)
+      this._applyTextTab(this.textTabs[this.activeTextIndex])
+    },
+    closeText() {
+      if (this.activeTextIndex >= 0) this.closeTextTab(this.activeTextIndex)
     },
     async saveText() {
       if (!this.textItem) return
@@ -916,6 +1024,8 @@ export default {
           try { const fresh = await api.readText(this.textItem.path); this.textMtime = fresh.mtime } catch (e) {}
         }
         this.textEditing = false
+        this.textDirty = false
+        this._syncTextTab()
         window.showToast('已保存', 'success')
         this.load()
       } catch (e) {
@@ -924,7 +1034,52 @@ export default {
         this.textSaving = false
       }
     },
-    closeText() { this.textItem = null; this.textContent = ''; this.textError = '' },
+    openTextFind() {
+      this.textFindOpen = true
+      if (!this.textEditing) this.textEditing = true
+      this.$nextTick(() => {
+        const input = this.$el.querySelector('.find-bar input')
+        if (input) input.focus()
+      })
+    },
+    findNext() {
+      if (!this.textFind) return
+      const box = this.$refs.codeTextarea
+      if (!box) return
+      const hay = (this.textContent || '').toLowerCase()
+      const needle = this.textFind.toLowerCase()
+      const from = Math.max(0, box.selectionEnd || 0)
+      let index = hay.indexOf(needle, from)
+      if (index < 0) index = hay.indexOf(needle)
+      if (index < 0) return
+      box.focus()
+      box.setSelectionRange(index, index + this.textFind.length)
+    },
+    replaceOne() {
+      if (!this.textFind) return
+      const box = this.$refs.codeTextarea
+      if (!box) return
+      const start = box.selectionStart
+      const selected = this.textContent.slice(start, box.selectionEnd)
+      if (selected.toLowerCase() === this.textFind.toLowerCase()) {
+        this.textContent = this.textContent.slice(0, start) + this.textReplace + this.textContent.slice(box.selectionEnd)
+        this.textDirty = true
+        this.$nextTick(() => box.setSelectionRange(start + this.textReplace.length, start + this.textReplace.length))
+      } else {
+        this.findNext()
+      }
+    },
+    replaceAll() {
+      if (!this.textFind) return
+      const escaped = this.textFind.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      this.textContent = this.textContent.replace(new RegExp(escaped, 'gi'), this.textReplace)
+      this.textDirty = true
+    },
+    syncTextScroll(event) {
+      if (this.textLineNumbers && this.$refs.lineNumbers) {
+        this.$refs.lineNumbers.scrollTop = event.target.scrollTop
+      }
+    },
 
     // ── Archive browser ──
     _archivePasswordCache() {
@@ -1593,12 +1748,24 @@ export default {
 
 /* Text editor */
 .editor-dialog { max-width: 1200px; }
+.dirty-dot { color: var(--warning, #f59e0b); margin-left: 6px; font-size: 10px; }
+.editor-tabs { display: flex; gap: 2px; padding: 0 16px; background: #f3f3f3; border-bottom: 1px solid var(--border-base); overflow-x: auto; }
+.editor-tab { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-bottom: none; background: transparent; padding: 8px 12px; cursor: pointer; font-size: 12px; color: var(--text-secondary); white-space: nowrap; border-radius: 8px 8px 0 0; }
+.editor-tab.active { background: #fff; border-color: var(--border-base); color: var(--text-primary); }
+.tab-dirty { color: var(--warning, #f59e0b); }
+.tab-close { opacity: .55; padding: 0 2px; }
+.tab-close:hover { opacity: 1; color: var(--danger); }
+.find-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #f8f8f8; border-bottom: 1px solid var(--border-base); flex-wrap: wrap; }
+.find-bar input { flex: 1; min-width: 120px; padding: 6px 10px; border: 1px solid var(--border-base); border-radius: 6px; outline: none; }
+.find-count { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
+.line-numbers { width: 52px; flex: 0 0 52px; padding: 20px 8px; text-align: right; background: #f6f6f6; border-right: 1px solid var(--border-base); color: #999; font: 13px/1.7 Consolas, "Cascadia Code", monospace; white-space: pre; overflow: hidden; user-select: none; }
+.encoding-select { border: 1px solid var(--border-base); border-radius: 4px; background: #fff; font-size: 12px; padding: 2px 4px; }
 .editor-header-actions { display: flex; align-items: center; gap: 6px; }
 .btn-icon-soft { border: 1px solid transparent; background: transparent; color: var(--text-secondary); width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .btn-icon-soft:hover, .btn-icon-soft.active { background: var(--bg-info); color: var(--brand); border-color: var(--border-base); }
-.editor-body { flex: 1; min-height: 0; background: #fff; overflow: auto; }
+.editor-body { flex: 1; min-height: 0; background: #fff; overflow: hidden; display: flex; }
 .editor-body.wrap-lines { overflow-x: hidden; }
-.code-view, .code-textarea { margin: 0; padding: 20px 24px; font: 13px/1.7 Consolas, "Cascadia Code", monospace; tab-size: 4; white-space: pre; overflow: auto; min-height: 100%; box-sizing: border-box; }
+.code-view, .code-textarea { flex: 1; min-width: 0; margin: 0; padding: 20px 24px; font: 13px/1.7 Consolas, "Cascadia Code", monospace; tab-size: 4; white-space: pre; overflow: auto; min-height: 100%; box-sizing: border-box; }
 .editor-body.wrap-lines .code-view, .editor-body.wrap-lines .code-textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-textarea { width: 100%; height: 100%; border: 0; outline: none; resize: none; background: #fff; color: var(--text-primary); }
 .editor-footer { align-items: center; }
