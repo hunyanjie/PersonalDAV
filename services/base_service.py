@@ -49,6 +49,12 @@ class BaseService:
             return [getattr(c, self._raw_field) for c in self.repo.get_by_dtstart_range(start, end)]
         return []
 
+    def get_raw_by_date_window(self, start: str, end: str) -> list[str]:
+        """返回与窗口重叠的事件原文，包含跨天和重复日程。"""
+        if hasattr(self.repo, 'get_by_date_window'):
+            return [getattr(c, self._raw_field) for c in self.repo.get_by_date_window(start, end)]
+        return self.get_raw_by_dtstart_range(start, end)
+
     def get_all_items(self) -> list[tuple[str, str]]:
         return [(getattr(c, 'uid'), getattr(c, self._raw_field)) for c in self.repo.get_all()]
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 
 import vobject
+from dateutil.rrule import rrulestr
 
 from services.event_service import EventService
 
@@ -21,6 +22,11 @@ def _as_datetime(value) -> datetime | None:
     return None
 
 
+def _naive(value: datetime) -> datetime:
+    """统一按本地墙上时间比较，避免带时区的事件和本地日期混用。"""
+    return value.replace(tzinfo=None) if value.tzinfo else value
+
+
 def _event_interval(raw: str) -> tuple[datetime, datetime] | None:
     try:
         comp = vobject.readOne(raw)
@@ -29,13 +35,81 @@ def _event_interval(raw: str) -> tuple[datetime, datetime] | None:
         start = _as_datetime(start_value)
         if start is None:
             return None
+        start = _naive(start)
         is_all_day = isinstance(start_value, date) and not isinstance(start_value, datetime)
         end = _as_datetime(ev.dtend.value) if hasattr(ev, "dtend") else None
+        end = _naive(end) if end is not None else None
         if end is None or end <= start:
             end = start + timedelta(days=1) if is_all_day else start + timedelta(hours=1)
         return start, end
     except Exception:
         return None
+
+
+def _exception_values(ev) -> set[datetime]:
+    values: set[datetime] = set()
+    for line in ev.contents.get("exdate", []):
+        raw = getattr(line, "value", [])
+        if not isinstance(raw, (list, tuple)):
+            raw = [raw]
+        for item in raw:
+            normalized = _as_datetime(item)
+            if normalized is not None:
+                values.add(_naive(normalized).replace(second=0, microsecond=0))
+    return values
+
+
+def _date_values(ev) -> list[datetime]:
+    values: list[datetime] = []
+    for line in ev.contents.get("rdate", []):
+        raw = getattr(line, "value", [])
+        if not isinstance(raw, (list, tuple)):
+            raw = [raw]
+        for item in raw:
+            normalized = _as_datetime(item)
+            if normalized is not None:
+                values.append(_naive(normalized))
+    return values
+
+
+def _event_occurrences(
+    raw: str, window_start: datetime, window_end: datetime
+) -> list[tuple[datetime, datetime]]:
+    """展开重复日程，返回窗口内所有占用区间；解析失败时退回原始时间。"""
+    interval = _event_interval(raw)
+    if interval is None:
+        return []
+    start, end = interval
+    try:
+        comp = vobject.readOne(raw)
+        ev = comp.vevent if hasattr(comp, "vevent") else comp
+        rule_line = ev.rrule.serialize().strip() if hasattr(ev, "rrule") else ""
+    except Exception:
+        return [interval]
+
+    if not rule_line:
+        # 跨天事件只要和窗口有交集，就返回完整区间，由调用方按天裁剪。
+        return [interval] if start < window_end and end > window_start else []
+
+    duration = end - start
+    try:
+        rule_text = rule_line.split(":", 1)[1] if ":" in rule_line else rule_line
+        rule = rrulestr(rule_text, dtstart=start)
+        occurrences = rule.between(window_start - duration, window_end, inc=True)
+    except Exception:
+        return [interval]
+
+    exdates = _exception_values(ev)
+    result: list[tuple[datetime, datetime]] = []
+    for occurrence in occurrences:
+        occurrence = _naive(occurrence)
+        if occurrence.replace(second=0, microsecond=0) in exdates:
+            continue
+        result.append((occurrence, occurrence + duration))
+    for extra in _date_values(ev):
+        if window_start <= extra <= window_end:
+            result.append((extra, extra + duration))
+    return result
 
 
 class SchedulingService:
@@ -63,27 +137,25 @@ class SchedulingService:
         if not 0 <= work_start < work_end <= 24:
             raise SchedulingError("工作时段设置无效")
 
-        # 查询范围向前多取一天，避免漏掉前一天开始、跨到当天的日程。
-        raw_events = EventService().get_raw_by_dtstart_range(
-            (first - timedelta(days=1)).isoformat(),
-            (last + timedelta(days=1)).isoformat(),
+        window_start = datetime.combine(first - timedelta(days=1), time.min)
+        window_end = datetime.combine(last + timedelta(days=1), time.min)
+        raw_events = EventService().get_raw_by_date_window(
+            window_start.isoformat(),
+            window_end.isoformat(),
         )
         busy_by_day: dict[date, list[tuple[datetime, datetime]]] = {}
         for raw in raw_events:
-            interval = _event_interval(raw)
-            if interval is None:
-                continue
-            start, end = interval
-            cursor = start.date()
-            while cursor <= end.date() and cursor <= last:
-                if cursor >= first:
-                    day_start = datetime.combine(cursor, time.min)
-                    day_end = datetime.combine(cursor + timedelta(days=1), time.min)
-                    clipped_start = max(start, day_start)
-                    clipped_end = min(end, day_end)
-                    if clipped_start < clipped_end:
-                        busy_by_day.setdefault(cursor, []).append((clipped_start, clipped_end))
-                cursor += timedelta(days=1)
+            for start, end in _event_occurrences(raw, window_start, window_end):
+                cursor = start.date()
+                while cursor <= end.date() and cursor <= last:
+                    if cursor >= first:
+                        day_start = datetime.combine(cursor, time.min)
+                        day_end = datetime.combine(cursor + timedelta(days=1), time.min)
+                        clipped_start = max(start, day_start)
+                        clipped_end = min(end, day_end)
+                        if clipped_start < clipped_end:
+                            busy_by_day.setdefault(cursor, []).append((clipped_start, clipped_end))
+                    cursor += timedelta(days=1)
 
         slots: list[dict] = []
         now = datetime.now()

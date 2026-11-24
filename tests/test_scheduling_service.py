@@ -7,11 +7,17 @@ from services.scheduling_service import SchedulingError, SchedulingService
 from tests._test_db import init_temp_db
 
 
-def _event(uid: str, summary: str, start: str, end: str) -> str:
+def _event(uid: str, summary: str, start: str, end: str,
+           rrule: str = "", exdate: str = "") -> str:
+    extra = ""
+    if rrule:
+        extra += f"RRULE:{rrule}\n"
+    if exdate:
+        extra += f"EXDATE:{exdate}\n"
     return (
         "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n"
         f"BEGIN:VEVENT\nUID:{uid}\nSUMMARY:{summary}\n"
-        f"DTSTART:{start}\nDTEND:{end}\nEND:VEVENT\nEND:VCALENDAR"
+        f"DTSTART:{start}\nDTEND:{end}\n{extra}END:VEVENT\nEND:VCALENDAR"
     )
 
 
@@ -36,6 +42,35 @@ class TestSchedulingService(unittest.TestCase):
             publish=False,
         )
         slots = SchedulingService().suggest("2026-12-03", "2026-12-03", 60, 9, 18)
+        self.assertEqual(slots, [])
+
+    def test_recurring_event_blocks_later_occurrence(self):
+        self.svc.add_event(
+            _event("weekly", "每周例会", "20261201T100000", "20261201T110000",
+                   "FREQ=WEEKLY;COUNT=4"),
+            publish=False,
+        )
+        slots = SchedulingService().suggest("2026-12-08", "2026-12-08", 60, 9, 18)
+        labels = [slot["label"] for slot in slots]
+        self.assertNotIn("10:00 - 11:00", labels)
+        self.assertIn("09:00 - 10:00", labels)
+
+    def test_exdate_skips_one_occurrence(self):
+        self.svc.add_event(
+            _event("weekly-ex", "每周例会", "20261201T100000", "20261201T110000",
+                   "FREQ=WEEKLY;COUNT=4", "20261208T100000"),
+            publish=False,
+        )
+        slots = SchedulingService().suggest("2026-12-08", "2026-12-08", 60, 10, 11)
+        labels = [slot["label"] for slot in slots]
+        self.assertIn("10:00 - 11:00", labels)
+
+    def test_long_event_started_before_range_blocks_day(self):
+        self.svc.add_event(
+            _event("long", "三天培训", "20261130T090000", "20261203T180000"),
+            publish=False,
+        )
+        slots = SchedulingService().suggest("2026-12-02", "2026-12-02", 60, 9, 18)
         self.assertEqual(slots, [])
 
     def test_skips_weekends_by_default(self):
