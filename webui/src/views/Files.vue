@@ -108,6 +108,7 @@
           <div class="preview-header">
             <h3><Code2 :size="18" /> {{ textItem.name }}<span v-if="textDirty" class="dirty-dot">●</span></h3>
             <div class="editor-header-actions">
+              <button class="btn-icon-soft" @click="textPickerOpen = !textPickerOpen" title="打开另一个文本文件">＋</button>
               <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" title="行号">123</button>
               <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" title="减小字号">A-</button>
               <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" title="增大字号">A+</button>
@@ -124,6 +125,10 @@
               <span v-if="tab.dirty" class="tab-dirty">●</span>
               <span class="tab-close" @click.stop="closeTextTab(i)">×</span>
             </button>
+            <select v-if="textPickerOpen" class="editor-open-select" @change="openTextFromPicker">
+              <option value="">打开文件...</option>
+              <option v-for="file in textOpenCandidates" :key="file.path" :value="file.path">{{ file.name }}</option>
+            </select>
           </div>
           <div v-if="textFindOpen" class="find-bar">
             <input v-model="textFind" placeholder="查找内容" @keyup.enter="findNext" />
@@ -579,7 +584,7 @@ export default {
     textLoading: false, textSaving: false, textWrap: true, textEditing: false,
     textError: '', textDirty: false, textTabs: [], activeTextIndex: -1,
     textFindOpen: false, textFind: '', textReplace: '',
-    textLineNumbers: false, textFontSize: 13,
+    textLineNumbers: false, textFontSize: 13, textPickerOpen: false,
     textEncodings: ['utf-8', 'utf-8-sig', 'utf-16', 'gb18030', 'big5', 'shift_jis', 'latin-1', 'cp1252'],
     // Archive browser
     archiveItem: null, archiveEntries: [], archiveLoading: false, archiveError: '',
@@ -644,6 +649,14 @@ export default {
         if (this.textLanguage) return hljs.highlight(code, { language: this.textLanguage }).value
       } catch (e) { /* 回退到纯文本 */ }
       return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    },
+    textOpenCandidates() {
+      const open = new Set(this.textTabs.map(t => t.item.path))
+      return this.items.filter(item => {
+        if (item.is_dir || open.has(item.path)) return false
+        const ext = item.name.includes('.') ? item.name.split('.').pop().toLowerCase() : ''
+        return TEXT_EXTS.includes(ext) || !ext
+      })
     },
     textMatchCount() {
       if (!this.textFind) return 0
@@ -1043,6 +1056,13 @@ export default {
       } finally {
         this.textSaving = false
       }
+    },
+    openTextFromPicker(event) {
+      const path = event.target.value
+      event.target.value = ''
+      this.textPickerOpen = false
+      const item = this.items.find(i => i.path === path)
+      if (item) this.openText(item)
     },
     openTextFind() {
       this.textFindOpen = true
@@ -1765,6 +1785,7 @@ export default {
 .tab-dirty { color: var(--warning, #f59e0b); }
 .tab-close { opacity: .55; padding: 0 2px; }
 .tab-close:hover { opacity: 1; color: var(--danger); }
+.editor-open-select { margin: 5px 8px; border: 1px solid var(--border-base); border-radius: 6px; font-size: 12px; background: #fff; }
 .find-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #f8f8f8; border-bottom: 1px solid var(--border-base); flex-wrap: wrap; }
 .find-bar input { flex: 1; min-width: 120px; padding: 6px 10px; border: 1px solid var(--border-base); border-radius: 6px; outline: none; }
 .find-count { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
