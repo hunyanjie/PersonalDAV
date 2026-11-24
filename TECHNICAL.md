@@ -37,7 +37,7 @@
 
 > v3.3 变动：WebUI 全端企业级交互升级（Toast/Modal/骨架屏/FLIP/Skeleton/EmptyState/Micro-interactions/圆环图/右滑操作）。新增 `utils/cert_helper.py`（SSL 一键证书生成）。新增 `webui/src/components/Toast.vue` / `ModalConfirm.vue` / `EmptyState.vue` / `SkeletonCard.vue`。`personaldavd/daemon.py` 支持双端口 HTTPS+HTTP。FTP 配置从服务器页迁移至设置页并使用 SettingDef。asyncio 日志噪音两处抑制。
 
-> v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查；新增 ASGI 请求指标中间件与系统指标服务，概览页展示 CPU、内存、活跃会话、网络速率和请求统计。后续 v3.5 功能继续补充。
+> v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查；新增 ASGI 请求指标中间件与系统指标服务，概览页展示 CPU、内存、活跃会话、网络速率和请求统计；新增可选 RapidOCR 名片识别，识别结果仅用于预填联系人表单。后续 v3.5 功能继续补充。
 
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
@@ -138,6 +138,7 @@ main.py --headless
 | Office 预览 | `personaldavd/files.py`、`webui/src/views/Files.vue` | 支持 LibreOffice / ONLYOFFICE / Microsoft Office Online |
 | 多挂载统计 | `services/stats_service.py` | 遍历所有挂载点 + 回收站；趋势按今天/昨天新增数量计算；磁盘容量按挂载点上限或真实卷容量计算 |
 | 健康面板资源 | `services/system_metrics.py`、`personaldavd/metrics.py` | ASGI 中间件统计请求量/失败数/延迟/最近 5 分钟活跃客户端；psutil 采集 CPU、内存和网络速率 |
+| 名片 OCR | `services/ocr_service.py`、`personaldavd/api.py`、`ContactsList.vue` | 可选 `.[ocr]` 安装 RapidOCR；`POST /api/contacts/ocr` 返回文本和预填字段，前端跳转新建联系人并预填，不自动保存 |
 | 概览圆环口径 | `webui/src/views/Dashboard.vue` | 圆环中心显示 PersonalDAV 数据 / 总容量；灰色弧表示同卷其他占用，浅色弧表示剩余空间，三者分开显示避免磁盘快满时误判为数据占满 |
 | 挂载空间上限 | `services/file_mount_service.py`、`StatsService` | 挂载点可设置 `quota_mb`；概览圆环分主题色（数据）、灰色（卷上其他占用）、浅色（剩余），超过上限时显示提示 |
 | 文本预览编辑 | `personaldavd/files.py`、`Files.vue` | `/api/files/text` 读取/保存；UTF-8/GB18030 等编码识别；前端使用 highlight.js 高亮、自动换行和 textarea 编辑 |
@@ -174,7 +175,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（56 项）
+1. pytest 单元测试（59 项）
 2. MCP 内部工具检查（41 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -225,6 +226,8 @@ v3.5 增加 `Dockerfile`、`docker-compose.yml` 和 `docker/entrypoint.sh`：
 - `PDAV_FORCE_PASSWORD` 可显式覆盖 `force_password` 设置
 - 健康检查请求容器内 `/api/health`，避免宿主机端口映射导致的本机免密判断差异
 - `docker compose down -v` 会删除数据卷；普通 `down` 保留数据
+
+Docker 默认不安装 OCR；需要名片识别时在 `.env` 设置 `PDAV_INSTALL_OCR=true` 后重新构建镜像。
 
 构建与启动验证命令：
 
@@ -618,6 +621,7 @@ PersonalDAV/
 │   ├── api_token_service.py   # 应用专用密码（v3.4）
 │   ├── stats_service.py       # 多挂载 + 回收站统计（v3.4）
 │   ├── system_metrics.py      # CPU/内存/网络/请求指标（v3.5）
+│   ├── ocr_service.py         # 可选名片 OCR（v3.5）
 │   ├── trash_service.py       # 文件回收站（v3.4）
 │   ├── ftp_service.py         # FTPService（FTP/FTPS/SFTP/TFTP）
 │   ├── ftp_client_service.py  # FTP/FTPS/SFTP 客户端
@@ -1854,7 +1858,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 56 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 59 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1873,6 +1877,7 @@ pytest tests/ -v -q
 | `test_file_mount_service.py` | 多挂载点根目录解析、单挂载点判断、`RLock` 重入回归 (v3.4)                                      |
 | `test_stats_service.py` | 多挂载点统计、配额与超限标记、容量/其他/剩余字段 (v3.4)                                        |
 | `test_system_metrics.py` | 请求计数/失败数/活跃会话、CPU/内存/网络快照字段 (v3.5)                                          |
+| `test_ocr_service.py` | 名片文本字段提取、姓名/公司/职位区分、缺失字段 (v3.5)                                           |
 | `_run_headless_check.py` | 无头模式 `--db-path/--data-dir/--dav-root`、回收站/附件目录、FTS5 新建与搜索 (v3.4)                |
 
 ### 运行全部测试

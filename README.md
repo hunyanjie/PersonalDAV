@@ -12,6 +12,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
+- 📇 **名片识别** — 上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；默认关闭，可按需安装 OCR 依赖（v3.5 新增）
 - 🌐 **Web 管理界面** — 打开浏览器就能管理所有数据！无需安装任何软件。支持离线访问、日程桌面通知、拖拽上传文件、导入 .vcf/.ics 联系人/日程、图片预览放大缩小（支持触摸拖拽和缩放）、农历显示、主题色自定义、侧栏收缩、骨架屏加载动画、列表 FLIP 动画（v3.2 新增，v3.3 大幅增强，v3.4 增加头像、双击编辑、回收站与全局搜索）
 - 🗑️ **文件回收站** — 删除的文件先放进回收站，可随时还原；支持设置保留天数，避免误删造成永久损失（v3.4 新增）
 - 🔍 **全局搜索** — 联系人和日程支持快速关键词搜索，输入即出结果（v3.4 新增）
@@ -80,6 +81,13 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    pip install -e ".[dev]"
    ```
 
+   如需名片识别，额外安装 OCR 可选依赖（约增加 60 MB）：
+   ```bash
+   pip install -e ".[ocr]"
+   ```
+
+   然后在设置 → 通用选项中开启“启用名片识别”。
+
 3. 运行程序（图形界面）：
    ```bash
    python main.py
@@ -146,7 +154,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（56 项）→ MCP 内部工具测试（41 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（59 项）→ MCP 内部工具测试（41 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -223,6 +231,7 @@ python tests/run_all.py
 | `GET/PUT /api/files/text` | 读取 / 保存文本文件（v3.4） |
 | `POST /api/files/archive/list` / `preview` / `extract` | 压缩包结构、内容预览与单文件提取（v3.4） |
 | `GET/PUT /api/files/card` | 联系人 / 日程文件解析与保存（v3.4） |
+| `POST /api/contacts/ocr` | 上传名片图片并返回识别字段（v3.5，需安装 OCR 可选依赖） |
 | `GET /api/settings` / `PUT /api/settings/:key` | 设置读取 / 修改（v3.2，密码等敏感项已脱敏） |
 | `GET /api/stats` | 服务器统计数据与较昨日趋势（v3.4） |
 | `GET /api/trash` / `POST /api/trash/restore` | 回收站列表 / 还原（v3.4） |
@@ -450,7 +459,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 56 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 59 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程
