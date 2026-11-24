@@ -184,6 +184,10 @@ export default {
     return this.withToken(`${BASE}/files/media?path=${encodeURIComponent(path)}`)
   },
   mediaInfo(path) { return request('GET', '/files/media/info', { params: { path } }) },
+  ffmpegStatus(path = null) {
+    return request('GET', '/files/media/ffmpeg', { params: path ? { path } : {} })
+  },
+  installFFmpeg() { return request('POST', '/files/media/ffmpeg/install') },
   startMediaHls(path) { return request('POST', '/files/media/hls', { body: { path } }) },
   mediaHlsStatus(path) { return request('GET', '/files/media/hls/status', { params: { path } }) },
   readText(path) { return request('GET', '/files/text', { params: { path } }) },

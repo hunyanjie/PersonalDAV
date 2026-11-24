@@ -188,6 +188,8 @@
               <Loader2 v-if="videoStatus === 'loading' || videoTranscoding" :size="26" class="spin" />
               <Wand2 v-else :size="26" />
               <p>{{ videoError || videoStatusText }}</p>
+              <button v-if="videoInfo && videoInfo.ffmpeg === false" class="btn-sm btn-primary"
+                @click="goMediaSettings">打开媒体工具设置</button>
             </div>
           </div>
           <div class="preview-footer">
@@ -855,6 +857,9 @@ export default {
         const video = this.$refs.videoEl
         if (video) video.play().catch(() => {})
       })
+    },
+    goMediaSettings() {
+      this.$router.push({ path: '/settings', query: { section: 'media' } })
     },
     async startVideoTranscode() {
       if (!this.videoItem || this.videoTranscoding) return
