@@ -44,6 +44,20 @@
             <input v-model="form.dtend" :type="form.allDay ? 'date' : 'datetime-local'" required @focus="focusedField='dtend'" @blur="focusedField=null" />
           </div>
 
+          <div v-if="!form.allDay" class="form-item full">
+            <div class="suggest-row">
+              <button type="button" class="btn-sm" :disabled="suggesting" @click="suggestTimes">
+                <Sparkles :size="14" /> {{ suggesting ? '正在查找...' : '推荐空闲时间' }}
+              </button>
+              <span class="suggest-hint">根据未来一周已有日程推荐，不会自动创建</span>
+            </div>
+            <div v-if="suggestions.length" class="suggest-list">
+              <button v-for="slot in suggestions" :key="slot.start" type="button" class="suggest-chip" @click="applySuggestion(slot)">
+                {{ slot.date }} · {{ slot.label }}
+              </button>
+            </div>
+          </div>
+
           <div class="form-item full" :class="{ focused: focusedField === 'description' }">
             <label>日程描述</label>
             <textarea v-model="form.description" rows="4" placeholder="添加更多关于此日程的详细备注..." @focus="focusedField='description'" @blur="focusedField=null"></textarea>
@@ -180,11 +194,11 @@
 </template>
 
 <script>
-import { Save, MapPin, Pencil, X } from 'lucide-vue-next'
+import { Save, MapPin, Pencil, X, Sparkles } from 'lucide-vue-next'
 import api from '../api.js'
 
 export default {
-  components: { Save, MapPin, Pencil, X },
+  components: { Save, MapPin, Pencil, X, Sparkles },
   props: ['visible', 'eventId', 'isModal'],
   data: () => ({
     form: { summary: '', description: '', categories: '', location: '', dtstart: '', dtend: '', allDay: false,
@@ -204,6 +218,8 @@ export default {
     urlInput: '',
     dragging: false,
     _dragCount: 0,
+    suggesting: false,
+    suggestions: [],
   }),
   computed: {
     availablePresets() {
@@ -342,6 +358,38 @@ export default {
       document.addEventListener('dragover', this._onGlobalDragOver)
       document.addEventListener('dragleave', this._onGlobalDragLeave)
       document.addEventListener('drop', this._onGlobalDrop)
+    },
+
+    async suggestTimes() {
+      const base = this.form.dtstart ? new Date(this.form.dtstart) : new Date()
+      if (isNaN(base.getTime())) return window.showToast('请先填写开始时间', 'warning')
+      const from = `${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,'0')}-${String(base.getDate()).padStart(2,'0')}`
+      const endDate = new Date(base)
+      endDate.setDate(endDate.getDate() + 6)
+      const to = `${endDate.getFullYear()}-${String(endDate.getMonth()+1).padStart(2,'0')}-${String(endDate.getDate()).padStart(2,'0')}`
+      const startTime = new Date(this.form.dtstart)
+      const endTime = new Date(this.form.dtend)
+      let duration = 60
+      if (!isNaN(startTime.getTime()) && !isNaN(endTime.getTime()) && endTime > startTime) {
+        duration = Math.round((endTime - startTime) / 60000)
+      }
+      duration = Math.max(15, Math.min(480, duration))
+      this.suggesting = true
+      try {
+        const res = await api.suggestEventTimes({ date_from: from, date_to: to, duration, limit: 6 })
+        this.suggestions = res.items || []
+        if (!this.suggestions.length) window.showToast('未来一周没有找到足够的空闲时间', 'info')
+      } catch (e) {
+        window.showToast(e.message || '获取推荐时间失败', 'error')
+      } finally {
+        this.suggesting = false
+      }
+    },
+    applySuggestion(slot) {
+      this.form.dtstart = slot.start.replace(' ', 'T')
+      this.form.dtend = slot.end.replace(' ', 'T')
+      this.suggestions = []
+      window.showToast('已填入推荐时间', 'success')
     },
 
     async save() {
@@ -673,4 +721,9 @@ input:focus, textarea:focus {
 .exdate-add { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .exdate-add input { padding:8px 10px; border:1px solid var(--border-input); border-radius:var(--radius-sm); font-size:13px; background:#fafafa; }
 .preset-select { padding:8px 10px; border:1px solid var(--border-input); border-radius:var(--radius-sm); font-size:13px; background:#fafafa; color:var(--text-primary); max-width:180px; }
+.suggest-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.suggest-hint { font-size:12px; color:var(--text-tertiary); }
+.suggest-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.suggest-chip { border:1px solid var(--brand-ring); background:var(--bg-info); color:var(--brand); border-radius:20px; padding:7px 12px; font-size:13px; cursor:pointer; transition:all .2s; }
+.suggest-chip:hover { background:var(--brand); color:white; }
 </style>

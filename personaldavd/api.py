@@ -549,6 +549,29 @@ async def list_events(
     return {"items": items, "total": total}
 
 
+@api_router.get("/events/suggest", summary="推荐空闲会议时间")
+async def suggest_event_times(
+    date_from: str = Query(..., description="起始日期 YYYY-MM-DD"),
+    date_to: str = Query(..., description="结束日期 YYYY-MM-DD"),
+    duration: int = Query(60, ge=15, le=480, description="会议时长（分钟）"),
+    work_start: int = Query(9, ge=0, le=23),
+    work_end: int = Query(18, ge=1, le=24),
+    include_weekends: bool = Query(False),
+    limit: int = Query(5, ge=1, le=20),
+    token: str = Depends(get_current_token),
+):
+    """根据已有日程推荐空闲时段，仅返回建议，不创建事件。"""
+    from services.scheduling_service import SchedulingError, SchedulingService
+    try:
+        slots = await asyncio.to_thread(
+            SchedulingService().suggest,
+            date_from, date_to, duration, work_start, work_end, include_weekends, limit,
+        )
+    except SchedulingError as exc:
+        raise HTTPException(400, str(exc))
+    return {"items": slots}
+
+
 @api_router.get("/events/{uid}", response_model=EventOut, summary="获取单个事件")
 async def get_event(uid: str, token: str = Depends(get_current_token)):
     """根据 UID 获取事件的完整 iCalendar 数据。"""

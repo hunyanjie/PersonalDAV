@@ -93,6 +93,7 @@ export default {
   searchEvents(q, dateFrom = '', dateTo = '', offset = 0, limit = 200) {
     return request('GET', '/events/search', { params: qs({ q, date_from: dateFrom, date_to: dateTo, offset, limit }) })
   },
+  suggestEventTimes(params) { return request('GET', '/events/suggest', { params: qs(params) }) },
 
   // Trash
   listTrash() { return request('GET', '/trash') },
