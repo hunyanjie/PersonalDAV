@@ -25,12 +25,14 @@ def _event_interval(raw: str) -> tuple[datetime, datetime] | None:
     try:
         comp = vobject.readOne(raw)
         ev = comp.vevent if hasattr(comp, "vevent") else comp
-        start = _as_datetime(ev.dtstart.value) if hasattr(ev, "dtstart") else None
+        start_value = ev.dtstart.value if hasattr(ev, "dtstart") else None
+        start = _as_datetime(start_value)
         if start is None:
             return None
+        is_all_day = isinstance(start_value, date) and not isinstance(start_value, datetime)
         end = _as_datetime(ev.dtend.value) if hasattr(ev, "dtend") else None
         if end is None or end <= start:
-            end = start + timedelta(hours=1)
+            end = start + timedelta(days=1) if is_all_day else start + timedelta(hours=1)
         return start, end
     except Exception:
         return None

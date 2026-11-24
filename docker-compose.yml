@@ -12,6 +12,7 @@ services:
     environment:
       TZ: "${TZ:-Asia/Shanghai}"
       PDAV_ADMIN_PASSWORD: "${PDAV_ADMIN_PASSWORD:-}"
+      PDAV_FORCE_PASSWORD: "${PDAV_FORCE_PASSWORD:-}"
     volumes:
       - personaldav-data:/data
       - personaldav-files:/dav

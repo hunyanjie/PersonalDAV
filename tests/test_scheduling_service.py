@@ -30,6 +30,14 @@ class TestSchedulingService(unittest.TestCase):
         self.assertIn("11:00 - 12:00", labels)
         self.assertNotIn("10:00 - 11:00", labels)
 
+    def test_all_day_event_blocks_whole_day(self):
+        self.svc.add_event(
+            _event("all-day", "全天培训", "20261203", "20261204"),
+            publish=False,
+        )
+        slots = SchedulingService().suggest("2026-12-03", "2026-12-03", 60, 9, 18)
+        self.assertEqual(slots, [])
+
     def test_skips_weekends_by_default(self):
         slots = SchedulingService().suggest("2026-12-05", "2026-12-05", 60, 9, 18)
         self.assertEqual(slots, [])

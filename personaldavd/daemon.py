@@ -100,8 +100,8 @@ def _init_environment(cfg: "DaemonConfig"):
     admin_password = os.environ.get("PDAV_ADMIN_PASSWORD", "")
     if admin_password and not AuthService().is_enabled():
         AuthService().set_password(admin_password)
-    force_password = os.environ.get("PDAV_FORCE_PASSWORD")
-    if force_password is not None:
+    force_password = os.environ.get("PDAV_FORCE_PASSWORD", "").strip()
+    if force_password:
         SettingsService().set_setting(
             "force_password",
             "True" if force_password.lower() in {"1", "true", "yes", "on"} else "False",

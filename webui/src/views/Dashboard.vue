@@ -110,7 +110,8 @@ import Skeleton from '../components/Skeleton.vue'
 export default {
   components: { 
     Users, CalendarDays, FileText, HardDrive, 
-    Server, ChevronRight, ShieldCheck, Zap, Skeleton
+    Server, ChevronRight, ShieldCheck, Zap, Skeleton,
+    Cpu, MemoryStick, Activity, Wifi
   },
   data: () => ({
     stats: {
