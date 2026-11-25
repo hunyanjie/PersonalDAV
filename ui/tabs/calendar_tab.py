@@ -263,6 +263,7 @@ class CalendarTab(BaseTreeTab):
     def _month_edit_event(self, event=None):
         sel = self._month_events_listbox.curselection()
         if not sel:
+            messagebox.showinfo("提示", "请先选择当天的事件", parent=self)
             return
         idx = sel[0]
         if idx < len(self._month_event_uids):
@@ -350,9 +351,14 @@ class CalendarTab(BaseTreeTab):
 
     def edit_event(self):
         uids = list(self._selected_uids)
-        if not uids: return
+        if not uids:
+            messagebox.showinfo("提示", "请先选择要编辑的事件", parent=self)
+            return
         uid = uids[0]
         data = self.db.get_by_uid(uid)
+        if not data:
+            messagebox.showinfo("提示", "未找到该事件的数据，请刷新列表后重试", parent=self)
+            return
         if data:
             init = {'uid': uid, 'ical': data}
             dialog = EventDialog(self.app_root, initial=init, db=self.settings)
@@ -362,7 +368,9 @@ class CalendarTab(BaseTreeTab):
 
     def delete_event(self):
         uids = list(self._selected_uids)
-        if not uids: return
+        if not uids:
+            messagebox.showinfo("提示", "请先选择要删除的事件", parent=self)
+            return
         from ui.dialogs.confirm_dialog import ConfirmDialog
         if ConfirmDialog.ask(self, "确认", f"确定删除选中的 {len(uids)} 个事件吗？"):
             for uid in uids:
@@ -379,9 +387,12 @@ class CalendarTab(BaseTreeTab):
             return
         events = self.db.get_selected_raw(uids)
         if len(uids) == 1:
-            data = events[0]
+            data = events[0] if events else ""
         else:
             data = self.db.combine_raw_events(events)
+        if not data:
+            messagebox.showinfo("提示", "未找到所选事件的原始数据", parent=self)
+            return
         if data:
             win = tk.Toplevel(self); win.title("原始数据")
             from utils.window_utils import center_window; center_window(win, self)

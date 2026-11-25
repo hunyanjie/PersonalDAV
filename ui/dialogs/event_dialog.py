@@ -941,7 +941,9 @@ class EventDialog:
 
     def apply_preset_reminder(self, is_allday=False):
         lb = self.preset_allday_reminders_listbox if is_allday else self.preset_reminders_listbox; s = lb.curselection()
-        if not s: return
+        if not s:
+            Toast.warning(self.root, "请先选择预设提醒")
+            return
         p_text = lb.get(s[0])
         trigger = self.parse_reminder_string(p_text)
         if trigger is not None:

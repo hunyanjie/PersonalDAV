@@ -20,7 +20,13 @@ class RemoteMountManager:
             return
         server_raw = self.tab.server_var.get().strip()
         default_port = "80" if self.tab._current_protocol == "WebDAV" else "21"
-        port_raw = int(self.tab.port_var.get().strip() or default_port)
+        try:
+            port_raw = int(self.tab.port_var.get().strip() or default_port)
+            if not 1 <= port_raw <= 65535:
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning("提示", "请输入有效的端口（1-65535）", parent=self.tab)
+            return
         username = self.tab.username_var.get().strip() or "anonymous"
         password = self.tab.password_var.get()
         encoding = self.tab.encoding_var.get()

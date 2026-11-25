@@ -409,6 +409,7 @@ class ContactDialog(tk.Toplevel):
     def _other_duplicate(self):
         sel = self.other_tree.selection()
         if not sel:
+            Toast.warning(self, "请选择要复制的字段")
             return
         new_items = []
         for iid in sel:

@@ -109,6 +109,7 @@ class ReminderPresetSection:
                        command=lambda v=t: [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
 
     def _add_preset_reminder(self):
+        self._tmp_val = None
         dialog = tk.Toplevel(self.dialog); dialog.title('添加预设提醒'); dialog.transient(self.dialog); dialog.grab_set()
         from utils.window_utils import center_window; center_window(dialog, self.dialog)
         ttk.Label(dialog, text="添加预设提醒", font=('Arial', 12, 'bold')).pack(anchor='w', padx=10, pady=(10, 0))

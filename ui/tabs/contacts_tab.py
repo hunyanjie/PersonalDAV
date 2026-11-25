@@ -242,9 +242,14 @@ class ContactsTab(BaseTreeTab):
 
     def edit_contact(self):
         uids = list(self._selected_uids)
-        if not uids: return
+        if not uids:
+            messagebox.showinfo("提示", "请先选择要编辑的联系人", parent=self)
+            return
         uid = uids[0]
         data = self.db.get_by_uid(uid)
+        if not data:
+            messagebox.showinfo("提示", "未找到该联系人的数据，请刷新列表后重试", parent=self)
+            return
         if data:
             try:
                 v = vobject.readOne(data)
@@ -275,7 +280,9 @@ class ContactsTab(BaseTreeTab):
 
     def delete_contact(self):
         uids = list(self._selected_uids)
-        if not uids: return
+        if not uids:
+            messagebox.showinfo("提示", "请先选择要删除的联系人", parent=self)
+            return
         from ui.dialogs.confirm_dialog import ConfirmDialog
         if ConfirmDialog.ask(self, "确认", f"确定删除选中的 {len(uids)} 个联系人吗？"):
             for uid in uids:
@@ -292,7 +299,10 @@ class ContactsTab(BaseTreeTab):
             messagebox.showinfo("提示", "请先选中要查看原始数据的联系人", parent=self)
             return
         raws = self.db.get_selected_raw(uids)
-        data = ''.join(raws) if len(uids) > 1 else raws[0]
+        data = ''.join(raws) if len(uids) > 1 else (raws[0] if raws else "")
+        if not data:
+            messagebox.showinfo("提示", "未找到所选联系人的原始数据", parent=self)
+            return
         if data:
             win = tk.Toplevel(self); win.title("原始数据")
             from utils.window_utils import center_window; center_window(win, self)

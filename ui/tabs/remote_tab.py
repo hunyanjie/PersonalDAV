@@ -225,10 +225,18 @@ class RemoteTab(ttk.Frame):
         if server == "0.0.0.0":
             server = "127.0.0.1"
 
+        port = self.port_var.get().strip() or str(self.PROTOCOLS.get(self._current_protocol, "21"))
+        try:
+            port_num = int(port)
+            if not 1 <= port_num <= 65535:
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning("提示", "请输入有效的端口（1-65535）", parent=self)
+            return
+
         self.connect_btn.config(state=tk.DISABLED, text="连接中...")
         username = self.username_var.get().strip() or "anonymous"
         password = self.password_var.get()
-        port = self.port_var.get().strip() or str(self.PROTOCOLS.get(self._current_protocol, "21"))
 
         threading.Thread(
             target=self._connect_thread,
