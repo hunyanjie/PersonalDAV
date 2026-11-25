@@ -12,6 +12,21 @@ _COMPOUND_SURNAMES = {
     "欧阳", "司马", "上官", "诸葛", "东方", "皇甫", "尉迟", "公孙",
     "慕容", "长孙", "宇文", "司徒", "司空", "令狐", "夏侯", "轩辕",
     "独孤", "南宫", "西门", "东郭", "呼延", "端木", "百里", "钟离",
+    "万俟", "澹台", "公冶", "宗政", "濮阳", "淳于", "单于", "太叔",
+    "申屠", "公羊", "公良", "漆雕", "乐正", "宰父", "谷梁", "拓跋",
+    "夹谷", "段干", "南门", "归海", "羊舌", "微生", "梁丘", "左丘",
+    "东门", "第五",
+}
+
+# 多音字姓氏按姓氏读音单独修正，避免「曾」被读成 ceng、「单」被读成 dan。
+_SURNAME_PINYIN = {
+    "曾": "zeng", "单": "shan", "解": "xie", "仇": "qiu", "区": "ou",
+    "查": "zha", "朴": "piao", "乐": "yue", "覃": "qin", "盖": "ge",
+    "种": "chong", "重": "chong", "祭": "zhai", "繁": "po", "员": "yun",
+    "能": "nai", "阚": "kan", "都": "du", "隗": "wei", "郗": "xi",
+    "秘": "bi", "洗": "xian", "折": "she", "尉": "yu",
+    "万俟": "moqi", "尉迟": "yuchi", "澹台": "tantai", "单于": "chanyu",
+    "乐正": "yuezheng",
 }
 
 
@@ -43,7 +58,8 @@ def name_to_phonetic(name: str) -> tuple[str, str]:
         chinese = "".join(_CJK_RE.findall(compact))
         surname = chinese[:2] if chinese[:2] in _COMPOUND_SURNAMES else chinese[:1]
         given = chinese[len(surname):]
-        return _pinyin(given), _pinyin(surname)
+        last = _SURNAME_PINYIN.get(surname) or _pinyin(surname)
+        return _pinyin(given), last
 
     parts = raw.split()
     if len(parts) == 1:
