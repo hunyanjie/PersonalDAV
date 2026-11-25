@@ -148,6 +148,7 @@ main.py --headless
 | 压缩包预览 | `personaldavd/files.py`、`Files.vue` | zip/tar/7z 直接浏览；rar 依赖 rarfile（单文件提取需 unrar）；加密结构/内容分步提示密码，密码缓存在 sessionStorage |
 | 联系人/日程文件卡片 | `personaldavd/files.py`、`Files.vue` | `.vcf`/`.ics` 解析为卡片并支持结构化保存，也保留原始文本编辑入口 |
 | 视频在线播放 | `services/media_service.py`、`personaldavd/files.py`、`Files.vue` | `/api/files/media` 支持 Range 206；不兼容格式异步生成 HLS 缓存，播放列表按 4 秒切片，hls.js 动态加载 |
+| Flash/SWF 互动入口 | `Files.vue`、`services/media_service.py` | SWF 提供 `object` 互动模式和带令牌的原始地址新窗口入口，供 Flash 插件/Ruffle 运行；HLS 仅输出画面，不能保留 Flash 游戏操作 |
 | 图片/PDF 流式预览 | `webui/src/views/Files.vue`、`personaldavd/files.py` | 图片和 PDF 使用带令牌的预览地址直接加载，避免大文件 Blob 内存翻倍；ICO/AVIF 原生显示，TIFF/TGA 转 PNG |
 | 文件响应头编码 | `utils/http_helpers.py`、`personaldavd/files.py`、`personaldavd/dav.py` | 中文文件名使用 RFC 5987 的 `filename*=UTF-8''...`，避免 latin-1 响应头异常导致 Failed to fetch / 500 |
 | ffmpeg 环境助手 | `services/ffmpeg_manager.py`、`Settings.vue`、`settings_dialog.py` | 优先使用 `ffmpeg_path`，其次系统 PATH；支持 Windows/Linux 下载安装到 `data/tools/ffmpeg`，前端显示检测状态、路径、下载进度和平台安装指引；`ffmpeg_auto_download=True` 时缺失才后台下载 |
