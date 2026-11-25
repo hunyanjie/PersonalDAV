@@ -182,7 +182,20 @@
             <button class="btn-icon-soft" @click="closeVideo" title="关闭"><X :size="18" /></button>
           </div>
           <div class="preview-body video-body">
-            <video v-if="videoMode" ref="videoEl" class="media-player" controls autoplay playsinline
+            <template v-if="videoMode === 'flash'">
+              <div class="flash-wrap">
+                <object :data="videoSrc" type="application/x-shockwave-flash" class="flash-object">
+                  <div class="flash-fallback">
+                    <p>浏览器没有启用 Flash 插件，无法运行这个 SWF 的互动内容。</p>
+                    <p>需要安装支持 Flash 的浏览器插件或使用 Ruffle 等 Flash 运行器。</p>
+                  </div>
+                </object>
+                <p class="flash-note">
+                  互动模式会运行原始 Flash 内容，按钮和游戏操作由插件处理；请只打开你信任的 SWF。
+                </p>
+              </div>
+            </template>
+            <video v-else-if="videoMode === 'native' || videoMode === 'hls'" ref="videoEl" class="media-player" controls autoplay playsinline
               :src="videoMode === 'native' ? videoSrc : undefined" @error="onVideoError"></video>
             <div v-else class="video-status">
               <Loader2 v-if="videoStatus === 'loading' || videoTranscoding" :size="26" class="spin" />
@@ -194,9 +207,17 @@
           </div>
           <div class="preview-footer">
             <span class="video-meta">{{ videoInfo ? formatSize(videoInfo.size) : '' }}<template v-if="videoInfo"> · {{ videoInfo.mime }}</template></span>
-            <button v-if="!videoMode && videoInfo && !videoInfo.native && videoInfo.ffmpeg" class="btn-sm btn-primary"
+            <button v-if="videoInfo && videoInfo.ext === '.swf' && videoMode !== 'flash'" class="btn-sm"
+              @click="playFlashInteractive">
+              <ExternalLink :size="14" /> Flash 互动模式
+            </button>
+            <button v-if="videoMode === 'flash'" class="btn-sm"
+              @click="openFlashWindow">
+              <ExternalLink :size="14" /> 新窗口打开
+            </button>
+            <button v-if="videoMode !== 'native' && videoMode !== 'hls' && videoInfo && !videoInfo.native && videoInfo.ffmpeg" class="btn-sm btn-primary"
               @click="startVideoTranscode" :disabled="videoTranscoding">
-              <Wand2 :size="14" /> {{ videoTranscoding ? '准备中...' : '转码播放' }}
+              <Wand2 :size="14" /> {{ videoTranscoding ? '准备中...' : (videoInfo?.ext === '.swf' ? '转码画面' : '转码播放') }}
             </button>
             <button class="btn-sm" @click="api().downloadFile(videoItem.path)">下载</button>
             <button class="btn-sm" @click="closeVideo">关闭</button>
@@ -633,7 +654,12 @@ export default {
     },
     videoStatusText() {
       if (this.videoStatus === 'loading') return '正在读取媒体信息...'
-      if (this.videoStatus === 'transcode-available') return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'
+      if (this.videoStatus === 'transcode-available') {
+        if (this.videoInfo?.ext === '.swf') {
+          return '这是 Flash 文件：安装 Flash 插件或 Ruffle 后可用“Flash 互动模式”运行游戏；转码只输出画面，不能操作。'
+        }
+        return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'
+      }
       if (this.videoTranscoding) return '正在转码，完成后会自动开始播放。首次播放需要一些时间。'
       if (this.videoStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该格式。'
       return this.videoStatus || '准备播放...'
@@ -955,6 +981,22 @@ export default {
         this.videoError = '当前浏览器不支持 HLS 播放，请使用 Chrome/Edge/Safari 或下载文件。'
         this.videoStatus = 'error'
       }
+    },
+    playFlashInteractive() {
+      if (!this.videoItem) return
+      if (this._videoPoll) { clearInterval(this._videoPoll); this._videoPoll = null }
+      if (this._hls) { this._hls.destroy(); this._hls = null }
+      const video = this.$refs.videoEl
+      if (video) { try { video.pause() } catch (e) {} }
+      this.videoMode = 'flash'
+      this.videoSrc = api.mediaUrl(this.videoItem.path)
+      this.videoStatus = ''
+      this.videoError = ''
+      this.videoTranscoding = false
+    },
+    openFlashWindow() {
+      if (!this.videoItem) return
+      window.open(api.mediaUrl(this.videoItem.path), '_blank', 'noopener')
     },
     onVideoError() {
       if (this.videoMode === 'native' && !this.videoTranscoding) {
@@ -1793,6 +1835,11 @@ export default {
 .media-player { width: 100%; height: 100%; max-height: 75vh; background: #000; outline: none; }
 .video-status { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #d7d7d7; padding: 32px; text-align: center; }
 .video-status p { max-width: 620px; line-height: 1.7; margin: 0; }
+.flash-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; box-sizing: border-box; }
+.flash-object { width: 100%; height: calc(100% - 42px); min-height: 260px; border: 1px solid #333; background: #000; }
+.flash-fallback { color: #bbb; padding: 24px; line-height: 1.7; text-align: center; }
+.flash-fallback p { margin: 6px 0; }
+.flash-note { color: #999; font-size: 12px; text-align: center; line-height: 1.6; margin: 0; }
 .video-meta { margin-right: auto; color: var(--text-tertiary); font-size: 12px; }
 .video-dialog .preview-footer { background: #1b1b1b; border-top-color: #333; }
 .spin { animation: spin 1s linear infinite; }
