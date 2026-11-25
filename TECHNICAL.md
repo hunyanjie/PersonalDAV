@@ -139,6 +139,8 @@ main.py --headless
 | 多挂载统计 | `services/stats_service.py` | 遍历所有挂载点 + 回收站；趋势按今天/昨天新增数量计算；磁盘容量按挂载点上限或真实卷容量计算 |
 | 健康面板资源 | `services/system_metrics.py`、`personaldavd/metrics.py` | ASGI 中间件统计请求量/失败数/延迟/最近 5 分钟活跃客户端；psutil 采集 CPU、内存和网络速率 |
 | 名片 OCR | `services/ocr_service.py`、`personaldavd/api.py`、`ContactsList.vue`、`ui/tabs/contacts_tab.py`、`ui/dialogs/contact_dialog.py` | 可选 `.[ocr]` 安装 RapidOCR；网页通过 `POST /api/contacts/ocr`，桌面端直接调用同一个服务；识别结果只预填新建联系人表单，确认后才保存 |
+| 姓名拼音转换 | `utils/pinyin_helper.py`、`ui/dialogs/contact_dialog.py` | 使用 `pypinyin` 将中文姓名转换为 `X-PHONETIC-FIRST-NAME` / `X-PHONETIC-LAST-NAME`；支持常见复姓和西文姓名，转换后仍可手动修改 |
+| 按钮反馈 | `ui/dialogs/contact_dialog.py`、`ui/dialogs/event_dialog.py`、`ui/tabs/trash_tab.py`、`ui/tabs/files_tab.py`、`ui/dialogs/settings_reminders.py` | “原始数据”在新建联系人时预览当前表单；无选中项/未进入挂载点时统一提示，不再静默无反应 |
 | 空闲时间推荐 | `services/scheduling_service.py`、`CalendarEventEdit.vue` | 按工作日 9:00–18:00 扫描窗口内事件，展开 RRULE/RDATE、应用 EXDATE，并处理跨天/全天事件；仅建议，不自动创建 |
 | 概览圆环口径 | `webui/src/views/Dashboard.vue` | 圆环中心显示 PersonalDAV 数据 / 总容量；灰色弧表示同卷其他占用，浅色弧表示剩余空间，三者分开显示避免磁盘快满时误判为数据占满 |
 | 挂载空间上限 | `services/file_mount_service.py`、`StatsService` | 挂载点可设置 `quota_mb`；概览圆环分主题色（数据）、灰色（卷上其他占用）、浅色（剩余），超过上限时显示提示 |
@@ -182,7 +184,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（87 项）
+1. pytest 单元测试（94 项）
 2. MCP 内部工具检查（45 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -1884,7 +1886,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 87 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 94 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1897,6 +1899,8 @@ pytest tests/ -v -q
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
 | `test_ffmpeg_manager.py` | 自定义路径优先、系统 PATH 回退、zip/tar.xz 提取、平台下载地址、禁用自动下载时不启动 (v3.5) |
 | `test_path_helper.py` | 项目搬家后旧 FTP/SFTP/TFTP 路径按项目名映射到新目录，目标不存在时保持原值 (v3.5) |
+| `test_pinyin_helper.py` | 中文姓名单姓/复姓/空格分隔/西文姓名转名字与姓氏拼音 (v3.5) |
+| `test_contact_dialog_raw.py` | 新建联系人可预览实时生成的 vCard，OCR 字段预填，一键拼音写入两个拼音框 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
