@@ -32,6 +32,16 @@ class TestTextFile(unittest.TestCase):
         self.assertEqual(result["content"], "print('你好')\n")
         self.assertEqual(result["encoding"], "utf-8")
 
+    def test_line_ending_is_preserved(self):
+        path = os.path.join(self.tmp, "crlf.txt")
+        with open(path, "wb") as f:
+            f.write(b"a\r\nb\r\n")
+        result = _read_text_file(path)
+        self.assertEqual(result["line_ending"], "CRLF")
+        _write_text_file(path, "a\nb\n")
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), b"a\r\nb\r\n")
+
     def test_binary_rejected(self):
         path = os.path.join(self.tmp, "a.bin")
         with open(path, "wb") as f:

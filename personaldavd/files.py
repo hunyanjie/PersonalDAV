@@ -6,6 +6,7 @@ import io
 import os
 import shutil
 import mimetypes
+import re
 import tarfile
 import tempfile
 import zipfile
@@ -82,6 +83,29 @@ def _decode_text_bytes(raw: bytes) -> tuple[str, str]:
     raise HTTPException(415, "无法识别文本编码")
 
 
+def _detect_line_ending(abs_path: str) -> str:
+    """读取文件开头判断换行风格，避免保存时把 CRLF 文件改成 LF。"""
+    try:
+        with open(abs_path, "rb") as f:
+            sample = f.read(16384)
+    except OSError:
+        return "LF"
+    if b"\r\n" in sample:
+        return "CRLF"
+    if b"\r" in sample:
+        return "CR"
+    return "LF"
+
+
+def _normalize_line_ending(content: str, line_ending: str) -> str:
+    """把编辑器里统一成 \\n 的内容还原成原文件的换行风格。"""
+    if line_ending == "CRLF":
+        return re.sub(r"\r\n|\r|\n", "\r\n", content)
+    if line_ending == "CR":
+        return re.sub(r"\r\n|\r|\n", "\r", content)
+    return re.sub(r"\r\n|\r", "\n", content)
+
+
 def _read_text_file(abs_path: str, max_bytes: int = _MAX_TEXT_BYTES) -> dict:
     size = os.path.getsize(abs_path)
     if size > max_bytes:
@@ -95,10 +119,14 @@ def _read_text_file(abs_path: str, max_bytes: int = _MAX_TEXT_BYTES) -> dict:
         "encoding": encoding,
         "size": size,
         "mtime": stat.st_mtime,
+        "line_ending": _detect_line_ending(abs_path),
     }
 
 
-def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8") -> None:
+def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8", line_ending: str | None = None) -> None:
+    if line_ending is None:
+        line_ending = _detect_line_ending(abs_path) if os.path.exists(abs_path) else "LF"
+    content = _normalize_line_ending(content, line_ending)
     data = content.encode(encoding)
     if len(data) > _MAX_TEXT_BYTES:
         raise HTTPException(413, f"文本内容超过 {_MAX_TEXT_BYTES // (1024 * 1024)} MB，未保存")
