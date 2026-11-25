@@ -328,7 +328,7 @@
                 @wheel.prevent="onImgWheel"
                 @mousedown="onImgDown" @mousemove="onImgMove" @mouseup="onImgUp" @mouseleave="onImgUp"
                 @touchstart="onImgTouchStart" @touchmove="onImgTouchMove" @touchend="onImgTouchEnd">
-                <img :src="previewSrc" :style="imgStyle" class="preview-img" :class="{ dragging: _isPanning }" draggable="false" />
+                <img :src="previewSrc" :style="imgStyle" class="preview-img" :class="{ dragging: _isPanning }" draggable="false" @error="onPreviewImageError" />
                 <div class="img-zoom-bar">
                   <button @click="zoomOut" class="zoom-btn" title="缩小">−</button>
                   <span class="zoom-label">{{ Math.round(_zoom * 100) }}%</span>
@@ -517,13 +517,14 @@ for (const [name, lang] of Object.entries({
   bash, yaml, ini, cpp, csharp, go, rust, php,
 })) hljs.registerLanguage(name, lang)
 
-const TEXT_EXTS = ['txt', 'md', 'markdown', 'json', 'xml', 'yaml', 'yml', 'csv', 'log', 'ini', 'conf', 'cfg', 'py', 'java', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'vue', 'html', 'htm', 'css', 'scss', 'less', 'sql', 'sh', 'ps1', 'bat', 'cmd', 'c', 'h', 'cpp', 'hpp', 'cs', 'go', 'rs', 'php', 'rb', 'toml', 'properties', 'gitignore', 'env', 'text']
+const TEXT_EXTS = ['txt', 'md', 'markdown', 'json', 'xml', 'yaml', 'yml', 'csv', 'log', 'ini', 'conf', 'cfg', 'py', 'java', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'vue', 'html', 'htm', 'css', 'scss', 'less', 'sql', 'sh', 'ps1', 'bat', 'cmd', 'c', 'h', 'cpp', 'hpp', 'cs', 'go', 'rs', 'php', 'rb', 'toml', 'properties', 'gitignore', 'env', 'text', 'mobileconfig', 'plist']
 const ARCHIVE_EXTS = ['zip', 'tar', 'gz', 'tgz', 'bz2', 'tbz2', 'xz', 'txz', '7z', 'rar']
 const CARD_EXTS = ['vcf', 'vcs', 'ics', 'ical']
-const VIDEO_EXTS = ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', '3g2', 'vob', 'rm', 'rmvb']
-const AUDIO_EXTS = ['mp3', 'm4a', 'aac', 'wav', 'flac', 'opus', 'oga', 'wma']
+const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'ico', 'tif', 'tiff', 'tga', 'avif']
+const VIDEO_EXTS = ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', '3g2', 'vob', 'rm', 'rmvb', 'swf']
+const AUDIO_EXTS = ['mp3', 'm4a', 'm4r', 'aac', 'wav', 'flac', 'opus', 'oga', 'wma', 'ac3', 'dts', 'mp2', 'mmf', 'wv', 'amr', 'aif', 'aiff', 'ape']
 const MEDIA_EXTS = [...VIDEO_EXTS, ...AUDIO_EXTS]
-const PREVIEW_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', ...TEXT_EXTS, ...ARCHIVE_EXTS, ...CARD_EXTS, ...MEDIA_EXTS]
+const PREVIEW_EXTS = [...IMAGE_EXTS, 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', ...TEXT_EXTS, ...ARCHIVE_EXTS, ...CARD_EXTS, ...MEDIA_EXTS]
 const OFFICE_EXTS = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']
 const LANG_MAP = {
   js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
@@ -756,7 +757,18 @@ export default {
 
       this._previewSrc = null
       this._previewError = ''
-      this._isImage = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'].includes(ext)
+      this._isImage = IMAGE_EXTS.includes(ext)
+
+      // 图片和 PDF 直接交给浏览器流式加载，避免把大文件先读成 Blob。
+      if (this._isImage || ext === 'pdf') {
+        this._zoom = 1
+        this._panX = 0
+        this._panY = 0
+        this._isPanning = false
+        this._previewSrc = api.withToken(api.previewUrl(item.path))
+        this.previewItem = item
+        return
+      }
 
       // Office files
       if (OFFICE_EXTS.includes(ext)) {
@@ -794,6 +806,10 @@ export default {
         this._previewError = '预览失败: ' + (e.message || e)
       }
       this.previewItem = item
+    },
+    onPreviewImageError() {
+      this._previewSrc = null
+      this._previewError = '预览失败：浏览器无法显示该图片格式，请下载后查看'
     },
     async selectPreviewMode(mode) {
       const item = this.previewSelectorItem

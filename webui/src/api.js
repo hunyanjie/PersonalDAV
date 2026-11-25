@@ -158,21 +158,15 @@ export default {
     const t = token()
     return `${BASE}/files/preview?path=${encodeURIComponent(path)}`
   },
-  async downloadFile(path) {
-    const t = token()
-    const url = `${BASE}/files/download?path=${encodeURIComponent(path)}`
-    const headers = t ? { Authorization: `Bearer ${t}` } : {}
-    const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('下载失败')
-    const blob = await res.blob()
-    const dlUrl = URL.createObjectURL(blob)
+  downloadFile(path) {
+    // 直接交给浏览器下载，避免把大文件先读成 Blob（大 GIF/视频会内存翻倍）。
+    const url = this.withToken(`${BASE}/files/download?path=${encodeURIComponent(path)}`)
     const a = document.createElement('a')
-    a.href = dlUrl
+    a.href = url
     a.download = path.split('/').pop() || 'download'
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    setTimeout(() => URL.revokeObjectURL(dlUrl), 1000)
   },
   withToken(path) {
     if (!path) return path
