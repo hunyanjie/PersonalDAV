@@ -109,6 +109,7 @@
             <h3><Code2 :size="18" /> {{ textItem.name }}<span v-if="textDirty" class="dirty-dot">●</span></h3>
             <div class="editor-header-actions">
               <button class="btn-icon-soft" @click="textPickerOpen = !textPickerOpen" title="打开另一个文本文件">＋</button>
+              <button class="btn-icon-soft" :class="{ active: textSidebarOpen }" @click="toggleTextSidebar" title="文档结构 / 函数列表"><ListTree :size="17" /></button>
               <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" title="行号">123</button>
               <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" title="减小字号">A-</button>
               <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" title="增大字号">A+</button>
@@ -154,40 +155,88 @@
               <option v-for="file in textOpenCandidates" :key="file.path" :value="file.path">{{ file.name }}</option>
             </select>
           </div>
-          <div v-if="textFindOpen" class="find-bar">
-            <input v-model="textFind" placeholder="查找内容" @keyup.enter="findNext" />
-            <input v-model="textReplace" placeholder="替换为" @keyup.enter="replaceOne" />
-            <span class="find-count">{{ textMatchCount }} 处</span>
-            <label class="find-option"><input v-model="textFindCase" type="checkbox" /> 区分大小写</label>
-            <label class="find-option"><input v-model="textFindWhole" type="checkbox" /> 全字匹配</label>
-            <button class="btn-sm" @click="findPrev">上一个</button>
-            <button class="btn-sm" @click="findNext">下一个</button>
-            <button class="btn-sm" @click="replaceOne">替换</button>
-            <button class="btn-sm" @click="replaceAll">全部替换</button>
-            <button class="btn-icon-soft" @click="textFindOpen = false"><X :size="15" /></button>
-          </div>
-          <div v-if="textGotoOpen" class="goto-bar">
-            <span>定位到行</span>
-            <input v-model="textGotoLine" type="number" min="1" placeholder="行号" @keyup.enter="gotoLine" />
-            <button class="btn-sm btn-primary" @click="gotoLine">定位</button>
-            <button class="btn-icon-soft" @click="textGotoOpen = false"><X :size="15" /></button>
-          </div>
-          <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
-            <div v-if="textLoading" class="preview-error">正在读取文件...</div>
-            <div v-else-if="textError" class="preview-error">{{ textError }}</div>
-            <template v-else>
-              <div v-if="textLineNumbers" ref="lineNumbers" class="line-numbers"
-                :style="{ fontSize: textFontSize + 'px' }">{{ lineNumbersText }}</div>
-              <textarea v-if="textEditing" ref="codeTextarea" v-model="textContent" class="code-textarea" spellcheck="false"
-                :style="{ fontSize: textFontSize + 'px' }"
-                @input="onTextInput" @select="onTextSelect" @keyup="onTextSelect"
-                @mouseup="onTextSelect" @click="onTextSelect" @scroll="syncTextScroll"
-                @keydown="onTextKeydown"
-                @keydown.ctrl.s.prevent="saveText" @keydown.ctrl.f.prevent="openTextFind"
-                @keydown.ctrl.h.prevent="openTextFind" @keydown.esc="closeTextTab(activeTextIndex)"></textarea>
-              <pre v-else ref="codeView" class="code-view" :style="{ fontSize: textFontSize + 'px' }"
-                @scroll="syncTextScroll" v-html="highlightedText"></pre>
-            </template>
+          <div class="editor-workspace">
+            <div class="editor-main">
+              <div v-if="textFindOpen" class="find-bar">
+                <div class="find-row">
+                  <input v-model="textFind" class="find-input find-input-main" placeholder="查找内容" @keyup.enter="findNext" />
+                  <input v-model="textReplace" class="find-input" placeholder="替换为" @keyup.enter="replaceOne" />
+                  <span class="find-count">{{ textMatchCount }} 处</span>
+                  <button class="btn-icon-soft" @click="textFindOpen = false"><X :size="15" /></button>
+                </div>
+                <div class="find-row find-options-row">
+                  <label class="find-option"><input v-model="textFindCase" type="checkbox" /> 区分大小写</label>
+                  <label class="find-option"><input v-model="textFindWhole" type="checkbox" :disabled="textFindRegex" /> 全字匹配</label>
+                  <label class="find-option"><input v-model="textFindRegex" type="checkbox" /> 正则</label>
+                  <button class="btn-sm" @click="findPrev">上一个</button>
+                  <button class="btn-sm" @click="findNext">下一个</button>
+                  <button class="btn-sm" @click="replaceOne">替换</button>
+                  <button class="btn-sm" @click="replaceAll">全部替换</button>
+                </div>
+              </div>
+              <div v-if="textGotoOpen" class="goto-bar">
+                <span>定位到行</span>
+                <input v-model="textGotoLine" type="number" min="1" placeholder="行号" @keyup.enter="gotoLine" />
+                <button class="btn-sm btn-primary" @click="gotoLine">定位</button>
+                <button class="btn-icon-soft" @click="textGotoOpen = false"><X :size="15" /></button>
+              </div>
+              <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
+                <div v-if="textLoading" class="preview-error">正在读取文件...</div>
+                <div v-else-if="textError" class="preview-error">{{ textError }}</div>
+                <template v-else>
+                  <div v-if="textEditing && textLineNumbers" ref="lineNumbers" class="line-numbers"
+                    :style="{ fontSize: textFontSize + 'px' }">{{ lineNumbersText }}</div>
+                  <textarea v-if="textEditing" ref="codeTextarea" v-model="textContent" class="code-textarea" spellcheck="false"
+                    :style="{ fontSize: textFontSize + 'px' }"
+                    @input="onTextInput" @select="onTextSelect" @keyup="onTextSelect"
+                    @mouseup="onTextSelect" @click="onTextSelect" @scroll="syncTextScroll"
+                    @keydown="onTextKeydown"
+                    @keydown.ctrl.s.prevent="saveText" @keydown.ctrl.f.prevent="openTextFind"
+                    @keydown.ctrl.h.prevent="openTextFind" @keydown.esc="closeTextTab(activeTextIndex)"></textarea>
+                  <div v-else class="code-lines" :style="{ fontSize: textFontSize + 'px' }">
+                    <div v-for="line in textVisibleCodeLines" :key="line.index" class="code-line"
+                      :class="{ folded: line.folded }" :data-line="line.index">
+                      <span v-if="textLineNumbers" class="code-line-number">{{ line.number }}</span>
+                      <button v-if="line.foldable" class="code-fold-toggle" @click.stop="toggleFold(line.index)"
+                        :title="line.folded ? '展开' : '折叠'">
+                        <ChevronRight v-if="line.folded" :size="13" />
+                        <ChevronDown v-else :size="13" />
+                      </button>
+                      <span v-else class="code-fold-spacer"></span>
+                      <code class="code-line-text" v-html="highlightLine(line.text)"></code>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+            <aside v-if="textSidebarOpen" class="editor-sidebar">
+              <div class="editor-sidebar-head">
+                <button class="sidebar-tab" :class="{ active: textSidebarTab === 'outline' }"
+                  @click="textSidebarTab = 'outline'"><ListTree :size="14" /> 大纲</button>
+                <button class="sidebar-tab" :class="{ active: textSidebarTab === 'functions' }"
+                  @click="textSidebarTab = 'functions'"><Braces :size="14" /> 函数</button>
+                <button class="btn-icon-soft sidebar-close" @click="textSidebarOpen = false" title="关闭侧栏"><X :size="14" /></button>
+              </div>
+              <div class="editor-sidebar-body">
+                <template v-if="textSidebarTab === 'outline'">
+                  <button v-for="item in textOutline" :key="'h' + item.line" class="sidebar-item sidebar-outline-item"
+                    :style="{ paddingLeft: (8 + (item.level - 1) * 14) + 'px' }" @click="jumpToTextLine(item.line)">
+                    <span class="sidebar-item-name">{{ item.title }}</span>
+                    <span class="sidebar-item-line">{{ item.line }}</span>
+                  </button>
+                  <p v-if="!textOutline.length" class="sidebar-empty">当前文件没有 Markdown 标题</p>
+                </template>
+                <template v-else>
+                  <button v-for="item in textFunctions" :key="'f' + item.line" class="sidebar-item"
+                    @click="jumpToTextLine(item.line)">
+                    <Braces :size="12" class="sidebar-item-icon" />
+                    <span class="sidebar-item-name">{{ item.name }}</span>
+                    <span class="sidebar-item-line">{{ item.line }}</span>
+                  </button>
+                  <p v-if="!textFunctions.length" class="sidebar-empty">当前文件没有识别到函数</p>
+                </template>
+              </div>
+            </aside>
           </div>
           <div class="preview-footer editor-footer">
             <span class="editor-meta">
@@ -642,7 +691,7 @@ import {
   FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
   ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
   Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
-  Repeat, Repeat1, Volume2, VolumeX, ListMusic
+  Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
 } from 'lucide-vue-next'
 import api from '../api.js'
 import { hashText as digestText } from '../utils/hash.js'
@@ -739,7 +788,7 @@ export default {
     FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
     ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
     Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
-    Repeat, Repeat1, Volume2, VolumeX, ListMusic
+    Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
   },
   data: () => ({
     items: [], 
@@ -789,7 +838,9 @@ export default {
     textLoading: false, textSaving: false, textWrap: true, textEditing: false,
     textError: '', textDirty: false, textTabs: [], activeTextIndex: -1,
     textFindOpen: false, textFind: '', textReplace: '',
-    textFindCase: false, textFindWhole: false,
+    textFindCase: false, textFindWhole: false, textFindRegex: false,
+    textSidebarOpen: false, textSidebarTab: 'outline',
+    textFoldedStarts: [],
     textGotoOpen: false, textGotoLine: '',
     textLineNumbers: false, textFontSize: 13, textPickerOpen: false,
     editorMenu: '', textSelectionStart: 0, textSelectionEnd: 0,
@@ -831,6 +882,7 @@ export default {
         { type: 'sep' },
         { label: '区分大小写', action: 'toggleFindCase', checkedKey: 'textFindCase' },
         { label: '全字匹配', action: 'toggleFindWhole', checkedKey: 'textFindWhole' },
+        { label: '正则表达式', action: 'toggleFindRegex', checkedKey: 'textFindRegex' },
         { label: '清除查找', action: 'clearFind' },
         { type: 'sep' },
         { label: '定位到行', shortcut: 'Ctrl+G', action: 'openGoto' },
@@ -838,6 +890,7 @@ export default {
       view: [
         { label: '自动换行', action: 'toggleTextWrap', checkedKey: 'textWrap' },
         { label: '显示行号', action: 'toggleLineNumbers', checkedKey: 'textLineNumbers' },
+        { label: '显示大纲 / 函数列表', action: 'toggleTextSidebar', checkedKey: 'textSidebarOpen' },
         { type: 'sep' },
         { label: '放大字号', shortcut: 'Ctrl++', action: 'zoomIn' },
         { label: '缩小字号', shortcut: 'Ctrl+-', action: 'zoomOut' },
@@ -957,6 +1010,143 @@ export default {
         if (this.textLanguage) return hljs.highlight(code, { language: this.textLanguage }).value
       } catch (e) { /* 回退到纯文本 */ }
       return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    },
+    textCodeLines() {
+      return (this.textContent || '').split('\n').map((text, index) => ({
+        index,
+        number: index + 1,
+        text,
+      }))
+    },
+    textFoldRanges() {
+      const lines = this.textCodeLines
+      const ranges = new Map()
+      const indentWidth = (line) => {
+        let width = 0
+        for (const ch of line) {
+          if (ch === ' ') width++
+          else if (ch === '\t') width += 4
+          else break
+        }
+        return width
+      }
+      const nextNonEmpty = (start) => {
+        for (let j = start; j < lines.length; j++) {
+          if (lines[j].text.trim()) return j
+        }
+        return -1
+      }
+      for (let i = 0; i < lines.length; i++) {
+        const text = lines[i].text
+        if (!text.trim()) continue
+        let end = i
+
+        // Markdown：标题折叠到下一个同级或更高级标题之前
+        const heading = /^(#{1,6})\s+/.exec(text)
+        if (heading) {
+          const level = heading[1].length
+          let last = i
+          for (let j = i + 1; j < lines.length; j++) {
+            const next = /^(#{1,6})\s+/.exec(lines[j].text)
+            if (next && next[1].length <= level) break
+            last = j
+          }
+          end = Math.max(end, last)
+        }
+
+        // 缩进块（Python、YAML 等）
+        const firstChild = nextNonEmpty(i + 1)
+        if (firstChild >= 0 && indentWidth(lines[firstChild].text) > indentWidth(text)) {
+          let last = firstChild
+          for (let j = firstChild; j < lines.length; j++) {
+            if (lines[j].text.trim() && indentWidth(lines[j].text) <= indentWidth(text)) break
+            last = j
+          }
+          end = Math.max(end, last)
+        }
+
+        // 花括号/方括号/圆括号块
+        const openCount = (text.match(/[\[{(]/g) || []).length
+        const closeCount = (text.match(/[\]})]/g) || []).length
+        if (openCount > closeCount) {
+          let depth = openCount - closeCount
+          let last = i
+          for (let j = i + 1; j < lines.length; j++) {
+            const opens = (lines[j].text.match(/[\[{(]/g) || []).length
+            const closes = (lines[j].text.match(/[\]})]/g) || []).length
+            depth += opens - closes
+            last = j
+            if (depth <= 0) break
+          }
+          end = Math.max(end, last)
+        }
+
+        if (end > i) {
+          const old = ranges.get(i)
+          if (!old || end > old) ranges.set(i, end)
+        }
+      }
+      return Array.from(ranges, ([start, end]) => ({ start, end })).sort((a, b) => a.start - b.start)
+    },
+    textVisibleCodeLines() {
+      const lines = this.textCodeLines
+      const ranges = new Map(this.textFoldRanges.map(r => [r.start, r]))
+      const hidden = new Set()
+      const starts = new Set(this.textFoldedStarts)
+      for (const start of this.textFoldedStarts) {
+        const range = ranges.get(start)
+        if (!range) continue
+        for (let i = range.start + 1; i <= range.end; i++) hidden.add(i)
+      }
+      return lines
+        .filter(line => !hidden.has(line.index))
+        .map(line => {
+          const range = ranges.get(line.index)
+          return {
+            ...line,
+            foldable: !!range,
+            folded: starts.has(line.index),
+            foldEnd: range?.end,
+          }
+        })
+    },
+    textOutline() {
+      const items = []
+      for (const line of this.textCodeLines) {
+        const match = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line.text)
+        if (!match) continue
+        items.push({
+          line: line.number,
+          level: match[1].length,
+          title: match[2].trim(),
+        })
+      }
+      return items
+    },
+    textFunctions() {
+      if (this.textLanguage === 'markdown') return []
+      const patterns = [
+        /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/,
+        /^\s*(?:export\s+)?class\s+([A-Za-z_$][\w$]*)/,
+        /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/,
+        /^\s*def\s+([A-Za-z_]\w*)/,
+        /^\s*class\s+([A-Za-z_]\w*)/,
+        /^\s*(?:func|fn)\s+([A-Za-z_]\w*)/,
+        /^\s*(?:public|private|protected|internal|static|final|synchronized|abstract|override|virtual|async|inline|constexpr|extern|unsafe|new)\s+(?:[\w<>\[\],.?]+\s+)+([A-Za-z_]\w*)\s*\(/,
+        /^\s*([A-Za-z_]\w*)\s*\([^;]*\)\s*\{?\s*$/,
+      ]
+      const ignored = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'class', 'constructor', 'else', 'do', 'try', 'with'])
+      const items = []
+      for (const line of this.textCodeLines) {
+        for (const pattern of patterns) {
+          const match = pattern.exec(line.text)
+          if (!match || !match[1] || ignored.has(match[1])) continue
+          items.push({ line: line.number, name: match[1], source: line.text.trim() })
+          break
+        }
+        if (items.length >= 300) break
+      }
+      return items
     },
     textOpenCandidates() {
       const open = new Set(this.textTabs.map(t => t.item.path))
@@ -1626,10 +1816,53 @@ export default {
     _textarea() {
       return this.$refs.codeTextarea || null
     },
+    highlightLine(text) {
+      const line = text || ' '
+      try {
+        if (this.textLanguage) return hljs.highlight(line, { language: this.textLanguage }).value
+      } catch (e) { /* 回退到纯文本 */ }
+      return line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    },
+    toggleFold(index) {
+      const position = this.textFoldedStarts.indexOf(index)
+      if (position >= 0) this.textFoldedStarts.splice(position, 1)
+      else this.textFoldedStarts.push(index)
+    },
+    toggleTextSidebar() { this.textSidebarOpen = !this.textSidebarOpen },
+    showTextSidebarTab(tab) {
+      this.textSidebarTab = tab
+      this.textSidebarOpen = true
+    },
+    jumpToTextLine(lineNumber) {
+      const targetLine = Math.max(1, Number(lineNumber) || 1)
+      if (this.textEditing) {
+        const el = this._textarea()
+        if (!el) return
+        const content = this.textContent || ''
+        const lines = content.split('\n')
+        let offset = 0
+        for (let i = 0; i < Math.min(targetLine - 1, lines.length); i++) offset += lines[i].length + 1
+        el.focus()
+        el.setSelectionRange(offset, offset)
+        el.scrollTop = Math.max(0, (targetLine - 3) * this.textFontSize * 1.7)
+        this._captureSelection()
+        return
+      }
+      const targetIndex = targetLine - 1
+      this.textFoldedStarts = this.textFoldedStarts.filter(start => {
+        const range = this.textFoldRanges.find(r => r.start === start)
+        return !range || !(targetIndex > range.start && targetIndex <= range.end)
+      })
+      this.$nextTick(() => {
+        const line = this.$el.querySelector(`.code-line[data-line="${targetIndex}"]`)
+        if (line) line.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      })
+    },
     onTextInput() {
       // 手动输入交给浏览器原生撤销；清掉菜单操作的自定义历史，避免两类历史混在一起。
       this.textUndoStack = []
       this.textRedoStack = []
+      this.textFoldedStarts = []
       this._markTextDirty()
       this._captureSelection()
     },
@@ -1716,6 +1949,7 @@ export default {
     },
     _setContentDirect(content, start, end) {
       this.textContent = content
+      this.textFoldedStarts = []
       this._markTextDirty()
       this.textEditing = true
       const el = this._textarea()
@@ -1765,8 +1999,22 @@ export default {
     _wordChar(ch) {
       return !!ch && /[A-Za-z0-9_$\u4e00-\u9fff]/.test(ch)
     },
-    _findIndices(text, needle, caseSensitive = this.textFindCase, whole = this.textFindWhole) {
+    _findIndices(text, needle, caseSensitive = this.textFindCase, whole = this.textFindWhole, regex = this.textFindRegex) {
       if (!needle) return []
+      if (regex) {
+        let re
+        try { re = new RegExp(needle, caseSensitive ? 'g' : 'gi') } catch (e) { return [] }
+        const result = []
+        let match
+        while ((match = re.exec(text)) !== null) {
+          if (match[0] === '') {
+            re.lastIndex++
+            continue
+          }
+          result.push({ index: match.index, start: match.index, end: match.index + match[0].length })
+        }
+        return result
+      }
       const hay = caseSensitive ? text : text.toLowerCase()
       const target = caseSensitive ? needle : needle.toLowerCase()
       const result = []
@@ -1782,6 +2030,19 @@ export default {
         pos = index + Math.max(1, target.length)
       }
       return result
+    },
+    _regexFlags(extra = '') {
+      return (this.textFindCase ? '' : 'i') + extra
+    },
+    _validateRegex() {
+      if (!this.textFindRegex) return true
+      try {
+        new RegExp(this.textFind)
+        return true
+      } catch (e) {
+        window.showToast('正则表达式无效：' + (e.message || e), 'error')
+        return false
+      }
     },
     _focusTextarea() {
       this.textEditing = true
@@ -1987,7 +2248,7 @@ export default {
       }
       try {
         const r = await api.readText(this.textItem.path)
-        this.textContent = r.content || ''
+        this.textContent = (r.content || '').replace(/\r\n?/g, '\n')
         this.textEncoding = r.encoding || 'utf-8'
         this.textMtime = r.mtime
         this.textLineEnding = r.line_ending || 'LF'
@@ -2002,6 +2263,8 @@ export default {
     // ── Text editor search / view ──
     toggleFindCase() { this.textFindCase = !this.textFindCase },
     toggleFindWhole() { this.textFindWhole = !this.textFindWhole },
+    toggleFindRegex() { this.textFindRegex = !this.textFindRegex },
+    toggleTextSidebar() { this.textSidebarOpen = !this.textSidebarOpen },
     toggleTextWrap() { this.textWrap = !this.textWrap },
     toggleLineNumbers() { this.textLineNumbers = !this.textLineNumbers },
     zoomIn() { this.textFontSize = Math.min(28, this.textFontSize + 1) },
@@ -2019,6 +2282,7 @@ export default {
     async findNext() {
       this._ensureEditingAndFind()
       if (!this.textFind) return
+      if (!this._validateRegex()) return
       if (!this._textarea()) await this.$nextTick()
       const el = this._textarea()
       if (!el) return
@@ -2033,6 +2297,7 @@ export default {
     async findPrev() {
       this._ensureEditingAndFind()
       if (!this.textFind) return
+      if (!this._validateRegex()) return
       if (!this._textarea()) await this.$nextTick()
       const el = this._textarea()
       if (!el) return
@@ -2142,6 +2407,7 @@ export default {
       this.textSelectionEnd = 0
       this.textUndoStack = []
       this.textRedoStack = []
+      this.textFoldedStarts = []
       this.textError = ''
       this.textLoading = false
     },
@@ -2160,7 +2426,8 @@ export default {
       this.textLoading = true
       try {
         const r = await api.readText(item.path)
-        tab.content = r.content || ''
+        // textarea 会把 CRLF 规范成 LF；编辑器内部统一用 LF，保存时后端再还原原换行格式。
+        tab.content = (r.content || '').replace(/\r\n?/g, '\n')
         tab.encoding = r.encoding || 'utf-8'
         tab.mtime = r.mtime
         tab.lineEnding = r.line_ending || 'LF'
@@ -2168,6 +2435,10 @@ export default {
         this.textEncoding = tab.encoding
         this.textMtime = tab.mtime
         this.textLineEnding = tab.lineEnding
+        if (/\.md$/i.test(item.name) && this.textOutline.length) {
+          this.textSidebarOpen = true
+          this.textSidebarTab = 'outline'
+        }
       } catch (e) {
         this.textError = e.message || String(e)
       } finally {
@@ -2257,10 +2528,22 @@ export default {
       if (!box) return
       const start = box.selectionStart
       const selected = this.textContent.slice(start, box.selectionEnd)
-      const target = this.textFindCase ? selected : selected.toLowerCase()
-      const needle = this.textFindCase ? this.textFind : this.textFind.toLowerCase()
-      if (target === needle) {
-        this._replaceSelection(this.textReplace)
+      if (!this._validateRegex()) return
+      let matched = false
+      let replacement = this.textReplace
+      if (this.textFindRegex) {
+        try {
+          const re = new RegExp('^(?:' + this.textFind + ')$', this._regexFlags())
+          matched = re.test(selected)
+          if (matched) replacement = selected.replace(re, this.textReplace)
+        } catch (e) { matched = false }
+      } else {
+        const target = this.textFindCase ? selected : selected.toLowerCase()
+        const needle = this.textFindCase ? this.textFind : this.textFind.toLowerCase()
+        matched = target === needle
+      }
+      if (matched) {
+        this._replaceSelection(replacement)
         this.$nextTick(() => this.findNext())
       } else {
         this.findNext()
@@ -2268,16 +2551,24 @@ export default {
     },
     replaceAll() {
       if (!this.textFind) return
-      const matches = this._findIndices(this.textContent || '', this.textFind)
-      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      if (!this._validateRegex()) return
       const content = this.textContent || ''
-      let cursor = 0
-      let result = ''
-      for (const match of matches) {
-        result += content.slice(cursor, match.start) + this.textReplace
-        cursor = match.end
+      const matches = this._findIndices(content, this.textFind)
+      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      let result
+      if (this.textFindRegex) {
+        try {
+          result = content.replace(new RegExp(this.textFind, this._regexFlags('g')), this.textReplace)
+        } catch (e) { return window.showToast('正则表达式无效', 'error') }
+      } else {
+        let cursor = 0
+        result = ''
+        for (const match of matches) {
+          result += content.slice(cursor, match.start) + this.textReplace
+          cursor = match.end
+        }
+        result += content.slice(cursor)
       }
-      result += content.slice(cursor)
       this._applyContent(result, 0, 0)
       window.showToast(`已替换 ${matches.length} 处`, 'success')
     },
@@ -3043,8 +3334,11 @@ export default {
 .tab-close { opacity: .55; padding: 0 2px; }
 .tab-close:hover { opacity: 1; color: var(--danger); }
 .editor-open-select { margin: 5px 8px; border: 1px solid var(--border-base); border-radius: 6px; font-size: 12px; background: #fff; }
-.find-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #f8f8f8; border-bottom: 1px solid var(--border-base); flex-wrap: wrap; }
-.find-bar input { flex: 1; min-width: 120px; padding: 6px 10px; border: 1px solid var(--border-base); border-radius: 6px; outline: none; }
+.find-bar { display: flex; flex-direction: column; gap: 6px; padding: 7px 14px; background: #f8f8f8; border-bottom: 1px solid var(--border-base); }
+.find-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.find-input { flex: 1; min-width: 120px; padding: 6px 10px; border: 1px solid var(--border-base); border-radius: 6px; outline: none; font-size: 12px; }
+.find-input-main { min-width: 150px; }
+.find-options-row { gap: 10px; }
 .find-count { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
 .line-numbers { width: 52px; flex: 0 0 52px; padding: 20px 8px; text-align: right; background: #f6f6f6; border-right: 1px solid var(--border-base); color: #999; font: 13px/1.7 Consolas, "Cascadia Code", monospace; white-space: pre; overflow: hidden; user-select: none; }
 .encoding-select { border: 1px solid var(--border-base); border-radius: 4px; background: #fff; font-size: 12px; padding: 2px 4px; }
@@ -3052,9 +3346,35 @@ export default {
 .editor-header-actions { display: flex; align-items: center; gap: 6px; }
 .btn-icon-soft { border: 1px solid transparent; background: transparent; color: var(--text-secondary); width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .btn-icon-soft:hover, .btn-icon-soft.active { background: var(--bg-info); color: var(--brand); border-color: var(--border-base); }
+.editor-workspace { flex: 1; min-height: 0; display: flex; }
+.editor-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .editor-body { flex: 1; min-height: 0; background: #fff; overflow: hidden; display: flex; }
 .editor-body.wrap-lines { overflow-x: hidden; }
 .code-view, .code-textarea { flex: 1; min-width: 0; margin: 0; padding: 20px 24px; font: 13px/1.7 Consolas, "Cascadia Code", monospace; tab-size: 4; white-space: pre; overflow: auto; min-height: 100%; box-sizing: border-box; }
+.code-lines { flex: 1; min-width: 0; overflow: auto; padding: 14px 0; background: #fff; font-family: Consolas, "Cascadia Code", monospace; line-height: 1.7; }
+.code-line { display: flex; align-items: flex-start; min-height: 1.7em; white-space: pre; }
+.code-line:hover { background: #f7f8fb; }
+.code-line.folded { background: #f1f3ff; }
+.code-line-number { width: 46px; flex: 0 0 46px; padding-right: 9px; text-align: right; color: #a0a4ae; font-size: 11px; line-height: 1.7; user-select: none; }
+.code-fold-toggle { width: 18px; height: 18px; flex: 0 0 18px; margin-top: 1px; border: 0; border-radius: 4px; background: transparent; color: #8b93a5; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.code-fold-toggle:hover { color: var(--brand); background: var(--bg-info); }
+.code-fold-spacer { width: 18px; flex: 0 0 18px; }
+.code-line-text { flex: 1; min-width: 0; padding-right: 22px; font: inherit; white-space: pre; tab-size: 4; }
+.code-line-text .hljs { padding: 0; background: transparent; }
+.editor-body.wrap-lines .code-line { white-space: normal; }
+.editor-body.wrap-lines .code-line-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.editor-sidebar { width: 252px; flex: 0 0 252px; min-height: 0; border-left: 1px solid var(--border-base); background: #fbfbfc; display: flex; flex-direction: column; }
+.editor-sidebar-head { display: flex; align-items: center; gap: 2px; padding: 5px 6px; border-bottom: 1px solid var(--border-base); background: #f7f7f9; }
+.sidebar-tab { display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 11px; padding: 4px 7px; border-radius: 5px; cursor: pointer; }
+.sidebar-tab:hover, .sidebar-tab.active { color: var(--brand); background: var(--bg-info); border-color: rgba(99,102,241,.18); }
+.sidebar-close { margin-left: auto; width: 26px; height: 26px; }
+.editor-sidebar-body { flex: 1; min-height: 0; overflow: auto; padding: 5px; }
+.sidebar-item { width: 100%; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 5px; background: transparent; color: var(--text-secondary); padding: 6px 8px; text-align: left; font-size: 11px; cursor: pointer; }
+.sidebar-item:hover { background: var(--bg-info); color: var(--text-primary); }
+.sidebar-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-item-line { color: var(--text-tertiary); font-size: 10px; font-variant-numeric: tabular-nums; }
+.sidebar-item-icon { flex: 0 0 auto; color: var(--brand); }
+.sidebar-empty { color: var(--text-tertiary); font-size: 11px; line-height: 1.6; padding: 14px 10px; margin: 0; text-align: center; }
 .editor-body.wrap-lines .code-view, .editor-body.wrap-lines .code-textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-textarea { width: 100%; height: 100%; border: 0; outline: none; resize: none; background: #fff; color: var(--text-primary); }
 .editor-footer { align-items: center; }
