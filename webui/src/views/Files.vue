@@ -159,7 +159,7 @@
               <select v-model="textEncoding" class="encoding-select" title="保存编码">
                 <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ enc }}</option>
               </select>
-              · {{ formatSize(textContent.length) }} · {{ textContent.split('\n').length }} 行
+              · {{ textContent.length }} 字符 · {{ textContent.split('\n').length }} 行 · {{ textLineEnding }}
             </span>
             <span v-if="textItem.remote" class="editor-meta">远程文件为只读预览</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
@@ -221,6 +221,102 @@
             </button>
             <button class="btn-sm" @click="api().downloadFile(videoItem.path)">下载</button>
             <button class="btn-sm" @click="closeVideo">关闭</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- Audio player with playlist -->
+    <transition name="modal">
+      <div v-if="audioItem" class="preview-overlay audio-overlay" @click.self="closeAudio">
+        <div class="preview-dialog glass no-transition audio-dialog">
+          <div class="preview-header audio-header">
+            <h3><FileMusic :size="18" /> {{ audioItem.name }}</h3>
+            <button class="btn-icon-soft audio-close" @click="closeAudio" title="关闭"><X :size="18" /></button>
+          </div>
+          <div class="audio-body">
+            <div class="audio-main">
+              <div class="audio-art" :class="{ playing: audioPlaying }">
+                <FileMusic :size="54" />
+                <div class="audio-wave" aria-hidden="true">
+                  <span v-for="n in 18" :key="n" :style="{ height: (12 + (n * 13) % 34) + 'px' }"></span>
+                </div>
+              </div>
+              <h2 class="audio-title">{{ audioItem.name }}</h2>
+              <div class="audio-sub">
+                {{ audioInfo?.mime || '音频' }} · {{ formatSize(audioItem.size) }}
+                <span v-if="audioInfo?.ext"> · {{ audioInfo.ext.replace('.', '').toUpperCase() }}</span>
+              </div>
+
+              <audio ref="audioEl" preload="metadata" class="audio-el"
+                :src="audioMode === 'native' ? audioSrc : undefined"
+                @timeupdate="onAudioTimeUpdate" @loadedmetadata="onAudioLoaded"
+                @play="audioPlaying = true" @pause="audioPlaying = false"
+                @ended="onAudioEnded" @error="onAudioError"></audio>
+
+              <input class="audio-seek" type="range" min="0" max="100" step="0.1"
+                :value="audioProgress" @input="seekAudio" aria-label="播放进度" />
+              <div class="audio-times">
+                <span>{{ formatTime(audioCurrentTime) }}</span>
+                <span>{{ audioDuration > 0 ? formatTime(audioDuration) : '--:--' }}</span>
+              </div>
+
+              <div class="audio-controls">
+                <button class="audio-ctrl" :class="{ active: audioShuffle }" @click="toggleAudioShuffle"
+                  :title="audioShuffle ? '关闭随机播放' : '随机播放'"><Shuffle :size="17" /></button>
+                <button class="audio-ctrl" @click="prevAudio" title="上一首"><SkipBack :size="20" /></button>
+                <button class="audio-play-main" @click="toggleAudioPlay"
+                  :title="audioPlaying ? '暂停' : '播放'">
+                  <Pause v-if="audioPlaying" :size="24" />
+                  <Play v-else :size="24" />
+                </button>
+                <button class="audio-ctrl" @click="nextAudio" title="下一首"><SkipForward :size="20" /></button>
+                <button class="audio-ctrl" :class="{ active: audioRepeat !== 'off' }" @click="cycleAudioRepeat"
+                  :title="audioRepeat === 'off' ? '循环关闭' : (audioRepeat === 'all' ? '列表循环' : '单曲循环')">
+                  <Repeat1 v-if="audioRepeat === 'one'" :size="18" />
+                  <Repeat v-else :size="18" />
+                </button>
+                <span class="audio-repeat-label">{{ audioRepeat === 'off' ? '' : (audioRepeat === 'all' ? '循环' : '单曲') }}</span>
+                <div class="audio-volume">
+                  <button class="audio-ctrl" @click="toggleAudioMute" :title="audioVolume ? '静音' : '取消静音'">
+                    <VolumeX v-if="!audioVolume" :size="17" />
+                    <Volume2 v-else :size="17" />
+                  </button>
+                  <input type="range" min="0" max="1" step="0.05" :value="audioVolume"
+                    @input="setAudioVolume" aria-label="音量" />
+                </div>
+              </div>
+
+              <div v-if="audioLoading" class="audio-status"><Loader2 :size="20" class="spin" /> 正在读取音频...</div>
+              <div v-else-if="audioError || audioStatus === 'transcode-available' || audioStatus === 'processing' || audioStatus === 'unavailable'" class="audio-status">
+                <p>{{ audioError || audioStatusText }}</p>
+                <button v-if="audioInfo?.ffmpeg && !audioTranscoding" class="btn-sm btn-primary"
+                  @click="startAudioTranscode"><Wand2 :size="14" /> 转码播放</button>
+                <button v-if="audioInfo?.ffmpeg === false" class="btn-sm btn-primary"
+                  @click="goMediaSettings">打开媒体工具设置</button>
+              </div>
+            </div>
+
+            <aside class="audio-playlist">
+              <div class="audio-playlist-head">
+                <span><ListMusic :size="15" /> 播放列表</span>
+                <span>{{ audioPlaylist.length }} 首</span>
+              </div>
+              <div class="audio-playlist-body">
+                <button v-for="(track, index) in audioPlaylist" :key="track.path"
+                  class="audio-track" :class="{ active: index === audioIndex }"
+                  @click="playAudioAt(index)">
+                  <span class="audio-track-index">{{ index === audioIndex && audioPlaying ? '▶' : index + 1 }}</span>
+                  <span class="audio-track-name">{{ track.name }}</span>
+                  <span class="audio-track-size">{{ formatSize(track.size) }}</span>
+                </button>
+              </div>
+            </aside>
+          </div>
+          <div class="preview-footer audio-footer">
+            <span class="audio-footer-hint">支持随机、列表循环和单曲循环</span>
+            <button class="btn-sm" @click="api().downloadFile(audioItem.path)">下载</button>
+            <button class="btn-sm" @click="closeAudio">关闭</button>
           </div>
         </div>
       </div>
@@ -510,7 +606,8 @@ import {
   File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
   FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
   ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
-  Play, Loader2, Wand2, Search
+  Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
+  Repeat, Repeat1, Volume2, VolumeX, ListMusic
 } from 'lucide-vue-next'
 import api from '../api.js'
 import 'highlight.js/styles/github.css'
@@ -542,8 +639,8 @@ const TEXT_EXTS = ['txt', 'md', 'markdown', 'json', 'xml', 'yaml', 'yml', 'csv',
 const ARCHIVE_EXTS = ['zip', 'tar', 'gz', 'tgz', 'bz2', 'tbz2', 'xz', 'txz', '7z', 'rar']
 const CARD_EXTS = ['vcf', 'vcs', 'ics', 'ical']
 const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'ico', 'tif', 'tiff', 'tga', 'avif']
-const VIDEO_EXTS = ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', '3g2', 'vob', 'rm', 'rmvb', 'swf']
-const AUDIO_EXTS = ['mp3', 'm4a', 'm4r', 'aac', 'wav', 'flac', 'opus', 'oga', 'wma', 'ac3', 'dts', 'mp2', 'mmf', 'wv', 'amr', 'aif', 'aiff', 'ape']
+const VIDEO_EXTS = ['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', '3g2', 'vob', 'rm', 'rmvb', 'swf']
+const AUDIO_EXTS = ['mp3', 'm4a', 'm4r', 'aac', 'wav', 'flac', 'opus', 'oga', 'ogg', 'wma', 'ac3', 'dts', 'mp2', 'mmf', 'wv', 'amr', 'aif', 'aiff', 'ape']
 const MEDIA_EXTS = [...VIDEO_EXTS, ...AUDIO_EXTS]
 const PREVIEW_EXTS = [...IMAGE_EXTS, 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', ...TEXT_EXTS, ...ARCHIVE_EXTS, ...CARD_EXTS, ...MEDIA_EXTS]
 const OFFICE_EXTS = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']
@@ -564,7 +661,8 @@ export default {
     File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
     FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
     ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
-    Play, Loader2, Wand2, Search
+    Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
+    Repeat, Repeat1, Volume2, VolumeX, ListMusic
   },
   data: () => ({
     items: [], 
@@ -600,11 +698,17 @@ export default {
     _officeMode: 'off',
     showPreviewSelector: false,
     previewSelectorItem: null,
-    // Video / audio player
+    // Video player
     videoItem: null, videoInfo: null, videoSrc: '', videoMode: '', videoStatus: '',
     videoError: '', videoTranscoding: false, _hls: null, _videoPoll: null,
+    // Audio player
+    audioItem: null, audioInfo: null, audioSrc: '', audioMode: '', audioStatus: '',
+    audioError: '', audioLoading: false, audioTranscoding: false,
+    audioPlaying: false, audioCurrentTime: 0, audioDuration: 0, audioVolume: 0.8,
+    audioPlaylist: [], audioIndex: -1, audioShuffle: false, audioRepeat: 'off',
+    _audioHls: null, _audioPoll: null, _audioLastVolume: 0.8,
     // Text editor
-    textItem: null, textContent: '', textEncoding: 'utf-8', textMtime: null,
+    textItem: null, textContent: '', textEncoding: 'utf-8', textMtime: null, textLineEnding: 'LF',
     textLoading: false, textSaving: false, textWrap: true, textEditing: false,
     textError: '', textDirty: false, textTabs: [], activeTextIndex: -1,
     textFindOpen: false, textFind: '', textReplace: '',
@@ -663,6 +767,16 @@ export default {
       if (this.videoTranscoding) return '正在转码，完成后会自动开始播放。首次播放需要一些时间。'
       if (this.videoStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该格式。'
       return this.videoStatus || '准备播放...'
+    },
+    audioProgress() {
+      if (!this.audioDuration || !Number.isFinite(this.audioDuration)) return 0
+      return Math.min(100, Math.max(0, (this.audioCurrentTime / this.audioDuration) * 100))
+    },
+    audioStatusText() {
+      if (this.audioStatus === 'processing' || this.audioTranscoding) return '正在准备音频，完成后会自动开始播放...'
+      if (this.audioStatus === 'transcode-available') return '这个音频格式浏览器无法直接播放，可以转码后播放。'
+      if (this.audioStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该音频。'
+      return ''
     },
     imgStyle() {
       if (!this._isImage) return {}
@@ -778,7 +892,8 @@ export default {
       const ext = item.name.includes('.') ? item.name.split('.').pop().toLowerCase() : ''
       if (ARCHIVE_EXTS.includes(ext)) return this.openArchive(item)
       if (CARD_EXTS.includes(ext)) return this.openCard(item)
-      if (MEDIA_EXTS.includes(ext)) return this.openVideo(item)
+      if (AUDIO_EXTS.includes(ext)) return this.openAudio(item)
+      if (VIDEO_EXTS.includes(ext)) return this.openVideo(item)
       if (TEXT_EXTS.includes(ext) || !ext) return this.openText(item)
 
       this._previewSrc = null
@@ -1020,6 +1135,299 @@ export default {
       this.videoTranscoding = false
     },
 
+    // ── Audio player ──
+    isAudioFile(name) {
+      const ext = (name || '').split('.').pop().toLowerCase()
+      return AUDIO_EXTS.includes(ext)
+    },
+    formatTime(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+      const total = Math.floor(seconds)
+      const h = Math.floor(total / 3600)
+      const m = Math.floor((total % 3600) / 60)
+      const s = total % 60
+      return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        : `${m}:${String(s).padStart(2, '0')}`
+    },
+    _destroyAudioHls() {
+      if (this._audioHls) {
+        try { this._audioHls.destroy() } catch (e) {}
+        this._audioHls = null
+      }
+    },
+    _stopAudioPlayback() {
+      if (this._audioPoll) { clearInterval(this._audioPoll); this._audioPoll = null }
+      this._destroyAudioHls()
+      const el = this.$refs.audioEl
+      if (el) {
+        try { el.pause() } catch (e) {}
+        try { el.removeAttribute('src'); el.load() } catch (e) {}
+      }
+    },
+    openAudio(item) {
+      this.closeVideo()
+      this._stopAudioPlayback()
+      const playlist = (this.items || [])
+        .filter(f => !f.is_dir && this.isAudioFile(f.name))
+        .slice()
+      if (!playlist.some(f => f.path === item.path)) playlist.push(item)
+      const index = playlist.findIndex(f => f.path === item.path)
+      this.audioPlaylist = playlist
+      this.audioIndex = Math.max(0, index)
+      this.audioItem = item
+      this.loadAudio(item, true)
+    },
+    async loadAudio(item, autoplay = true) {
+      const path = item.path
+      this._stopAudioPlayback()
+      this.audioItem = item
+      this.audioInfo = null
+      this.audioSrc = ''
+      this.audioMode = ''
+      this.audioStatus = 'loading'
+      this.audioError = ''
+      this.audioLoading = true
+      this.audioPlaying = false
+      this.audioCurrentTime = 0
+      this.audioDuration = 0
+      try {
+        const info = await api.mediaInfo(path)
+        if (this.audioItem?.path !== path) return
+        this.audioInfo = info
+        if (info.native) {
+          await this.playAudioNative(autoplay)
+        } else if (info.hls_ready && info.hls_url) {
+          await this.playAudioHls(info.hls_url, autoplay)
+        } else {
+          this.audioStatus = 'transcode-available'
+        }
+      } catch (e) {
+        if (this.audioItem?.path === path) {
+          this.audioError = '无法读取音频信息：' + (e.message || e)
+          this.audioStatus = 'error'
+        }
+      } finally {
+        if (this.audioItem?.path === path) this.audioLoading = false
+      }
+    },
+    async playAudioNative(autoplay = true) {
+      if (!this.audioItem) return
+      this._destroyAudioHls()
+      this.audioMode = 'native'
+      this.audioSrc = api.mediaUrl(this.audioItem.path)
+      this.audioStatus = ''
+      this.audioError = ''
+      await this.$nextTick()
+      const el = this.$refs.audioEl
+      if (!el) return
+      el.volume = this.audioVolume
+      if (autoplay) el.play().catch(() => {})
+    },
+    async playAudioHls(hlsUrl, autoplay = true) {
+      if (!this.audioItem) return
+      this.audioMode = 'hls'
+      this.audioSrc = ''
+      this.audioStatus = ''
+      this.audioError = ''
+      await this.$nextTick()
+      const el = this.$refs.audioEl
+      if (!el) return
+      this._destroyAudioHls()
+      const url = api.withToken(hlsUrl)
+      if (el.canPlayType('application/vnd.apple.mpegurl')) {
+        el.src = url
+        if (autoplay) el.play().catch(() => {})
+        return
+      }
+      try {
+        const { default: Hls } = await import('hls.js')
+        if (!Hls.isSupported()) throw new Error('unsupported')
+        const hls = new Hls({ enableWorker: true, lowLatencyMode: false })
+        hls.loadSource(url)
+        hls.attachMedia(el)
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (autoplay) el.play().catch(() => {})
+        })
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            this.audioError = '音频播放失败：' + (data.details || '未知错误')
+            this.audioStatus = 'error'
+          }
+        })
+        this._audioHls = hls
+      } catch (e) {
+        this.audioError = '当前浏览器不支持 HLS 音频播放，请下载后播放。'
+        this.audioStatus = 'error'
+      }
+    },
+    async startAudioTranscode() {
+      if (!this.audioItem || this.audioTranscoding) return
+      this.audioTranscoding = true
+      this.audioError = ''
+      this.audioStatus = 'processing'
+      try {
+        const result = await api.startMediaHls(this.audioItem.path)
+        if (result.status === 'ready' && result.hls_url) {
+          this.audioTranscoding = false
+          await this.playAudioHls(result.hls_url, true)
+        } else if (result.status === 'processing') {
+          this.pollAudioHls()
+        } else {
+          this.audioTranscoding = false
+          this.audioStatus = result.status || 'error'
+          this.audioError = result.error || '音频转码失败'
+        }
+      } catch (e) {
+        this.audioTranscoding = false
+        this.audioError = '音频转码失败：' + (e.message || e)
+        this.audioStatus = 'error'
+      }
+    },
+    pollAudioHls() {
+      if (this._audioPoll) clearInterval(this._audioPoll)
+      const path = this.audioItem?.path
+      this._audioPoll = setInterval(async () => {
+        if (!this.audioItem || this.audioItem.path !== path) {
+          clearInterval(this._audioPoll)
+          this._audioPoll = null
+          return
+        }
+        try {
+          const result = await api.mediaHlsStatus(path)
+          if (result.status === 'ready' && result.hls_url) {
+            clearInterval(this._audioPoll)
+            this._audioPoll = null
+            this.audioTranscoding = false
+            await this.playAudioHls(result.hls_url, true)
+          } else if (['error', 'unavailable', 'busy'].includes(result.status)) {
+            clearInterval(this._audioPoll)
+            this._audioPoll = null
+            this.audioTranscoding = false
+            this.audioStatus = result.status
+            this.audioError = result.error || '音频转码失败'
+          }
+        } catch (e) { /* 网络抖动时继续轮询 */ }
+      }, 1000)
+    },
+    toggleAudioPlay() {
+      const el = this.$refs.audioEl
+      if (this.audioMode && el) {
+        if (el.paused) el.play().catch(() => {})
+        else el.pause()
+        return
+      }
+      if (this.audioStatus === 'transcode-available') this.startAudioTranscode()
+    },
+    seekAudio(event) {
+      const el = this.$refs.audioEl
+      const pct = Number(event.target.value)
+      if (!el || !this.audioDuration) return
+      el.currentTime = (pct / 100) * this.audioDuration
+      this.audioCurrentTime = el.currentTime
+    },
+    onAudioTimeUpdate() {
+      const el = this.$refs.audioEl
+      if (!el) return
+      this.audioCurrentTime = el.currentTime || 0
+      if (Number.isFinite(el.duration)) this.audioDuration = el.duration
+    },
+    onAudioLoaded() {
+      const el = this.$refs.audioEl
+      if (el && Number.isFinite(el.duration)) this.audioDuration = el.duration
+    },
+    onAudioError() {
+      if (this.audioMode === 'native' && this.audioInfo?.ffmpeg && !this.audioTranscoding) {
+        this.audioMode = ''
+        this.audioStatus = 'transcode-available'
+        this.audioError = '浏览器无法直接播放该音频，正在切换到转码播放。'
+        this.startAudioTranscode()
+      } else if (!this.audioError) {
+        this.audioError = '音频播放失败，请尝试下载后播放。'
+      }
+    },
+    setAudioVolume(event) {
+      const value = Math.min(1, Math.max(0, Number(event.target.value)))
+      this.audioVolume = value
+      const el = this.$refs.audioEl
+      if (el) el.volume = value
+    },
+    toggleAudioMute() {
+      if (this.audioVolume > 0) {
+        this._audioLastVolume = this.audioVolume
+        this.audioVolume = 0
+      } else {
+        this.audioVolume = this._audioLastVolume || 0.8
+      }
+      const el = this.$refs.audioEl
+      if (el) el.volume = this.audioVolume
+    },
+    toggleAudioShuffle() {
+      this.audioShuffle = !this.audioShuffle
+    },
+    cycleAudioRepeat() {
+      this.audioRepeat = this.audioRepeat === 'off' ? 'all' : (this.audioRepeat === 'all' ? 'one' : 'off')
+    },
+    _nextAudioIndex(manual = false) {
+      const n = this.audioPlaylist.length
+      if (!n) return -1
+      if (this.audioShuffle) {
+        if (n === 1) return 0
+        let next = this.audioIndex
+        while (next === this.audioIndex) next = Math.floor(Math.random() * n)
+        return next
+      }
+      if (this.audioIndex + 1 < n) return this.audioIndex + 1
+      return (manual || this.audioRepeat === 'all') ? 0 : -1
+    },
+    playAudioAt(index) {
+      const item = this.audioPlaylist[index]
+      if (!item) return
+      this.audioIndex = index
+      this.loadAudio(item, true)
+    },
+    nextAudio() {
+      const next = this._nextAudioIndex(true)
+      if (next >= 0) this.playAudioAt(next)
+    },
+    prevAudio() {
+      const el = this.$refs.audioEl
+      if (el && el.currentTime > 3) {
+        el.currentTime = 0
+        this.audioCurrentTime = 0
+        return
+      }
+      const n = this.audioPlaylist.length
+      if (!n) return
+      const prev = this.audioIndex <= 0 ? n - 1 : this.audioIndex - 1
+      this.playAudioAt(prev)
+    },
+    onAudioEnded() {
+      if (this.audioRepeat === 'one') {
+        const el = this.$refs.audioEl
+        if (el) {
+          el.currentTime = 0
+          el.play().catch(() => {})
+        }
+        return
+      }
+      const next = this._nextAudioIndex(false)
+      if (next >= 0) this.playAudioAt(next)
+      else this.audioPlaying = false
+    },
+    closeAudio() {
+      this._stopAudioPlayback()
+      this.audioItem = null
+      this.audioInfo = null
+      this.audioSrc = ''
+      this.audioMode = ''
+      this.audioStatus = ''
+      this.audioError = ''
+      this.audioLoading = false
+      this.audioPlaying = false
+      this.audioCurrentTime = 0
+      this.audioDuration = 0
+    },
+
     // ── Text editor ──
     _syncTextTab() {
       const tab = this.textTabs[this.activeTextIndex]
@@ -1027,6 +1435,7 @@ export default {
       tab.content = this.textContent
       tab.encoding = this.textEncoding
       tab.mtime = this.textMtime
+      tab.lineEnding = this.textLineEnding
       tab.editing = this.textEditing
       tab.wrap = this.textWrap
       tab.dirty = this.textDirty
@@ -1036,6 +1445,7 @@ export default {
       this.textContent = tab.content || ''
       this.textEncoding = tab.encoding || 'utf-8'
       this.textMtime = tab.mtime
+      this.textLineEnding = tab.lineEnding || 'LF'
       this.textEditing = !!tab.editing
       this.textWrap = tab.wrap !== false
       this.textDirty = !!tab.dirty
@@ -1047,7 +1457,7 @@ export default {
       const existing = this.textTabs.findIndex(t => t.item.path === item.path)
       if (existing >= 0) return this.activateTextTab(existing)
       const tab = {
-        item, content: '', encoding: 'utf-8', mtime: null,
+        item, content: '', encoding: 'utf-8', mtime: null, lineEnding: 'LF',
         editing: false, wrap: true, dirty: false,
       }
       this.textTabs.push(tab)
@@ -1059,9 +1469,11 @@ export default {
         tab.content = r.content || ''
         tab.encoding = r.encoding || 'utf-8'
         tab.mtime = r.mtime
+        tab.lineEnding = r.line_ending || 'LF'
         this.textContent = tab.content
         this.textEncoding = tab.encoding
         this.textMtime = tab.mtime
+        this.textLineEnding = tab.lineEnding
       } catch (e) {
         this.textError = e.message || String(e)
       } finally {
@@ -1843,6 +2255,62 @@ export default {
 .video-meta { margin-right: auto; color: var(--text-tertiary); font-size: 12px; }
 .video-dialog .preview-footer { background: #1b1b1b; border-top-color: #333; }
 .spin { animation: spin 1s linear infinite; }
+
+/* Audio player */
+.audio-dialog { max-width: 980px; height: 78vh; max-height: 680px; min-height: 440px; background: #14161c; border-color: #2b303b; }
+.audio-header { background: #1b1e26; color: #fff; border-bottom-color: #2b303b; }
+.audio-header h3 { display: flex; align-items: center; gap: 8px; color: #fff; }
+.audio-close { color: #aaa; }
+.audio-close:hover { color: #fff; background: #2a2f3a; }
+.audio-body { flex: 1; min-height: 0; display: flex; overflow: hidden; background: radial-gradient(circle at 25% 20%, #25202c 0, #14161c 46%, #101217 100%); }
+.audio-main { flex: 1; min-width: 0; padding: 22px 26px; display: flex; flex-direction: column; align-items: center; overflow: auto; }
+.audio-art { width: 148px; height: 148px; flex: 0 0 148px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #e7c6ff; background: radial-gradient(circle at 35% 25%, #8b5cf6 0, #4c1d95 42%, #241033 100%); box-shadow: 0 20px 50px rgba(124, 58, 237, .28), inset 0 1px 0 rgba(255,255,255,.18); }
+.audio-art.playing { box-shadow: 0 20px 60px rgba(124, 58, 237, .5), inset 0 1px 0 rgba(255,255,255,.22); }
+.audio-wave { display: flex; align-items: flex-end; gap: 3px; height: 42px; margin-top: 4px; }
+.audio-wave span { width: 4px; border-radius: 3px; background: rgba(255,255,255,.6); transform-origin: bottom; }
+.audio-art.playing .audio-wave span { animation: audio-wave-pulse .75s ease-in-out infinite alternate; }
+.audio-wave span:nth-child(3n) { animation-delay: .15s; }
+.audio-wave span:nth-child(4n) { animation-delay: .3s; }
+@keyframes audio-wave-pulse { from { transform: scaleY(.35); opacity: .55; } to { transform: scaleY(1); opacity: 1; } }
+.audio-title { color: #f7f3ff; font-size: 18px; font-weight: 650; line-height: 1.4; text-align: center; margin: 18px 0 4px; max-width: 100%; overflow-wrap: anywhere; }
+.audio-sub { color: #858b9b; font-size: 12px; text-align: center; }
+.audio-el { display: none; }
+.audio-seek { width: 100%; max-width: 620px; margin-top: 20px; accent-color: #a78bfa; cursor: pointer; }
+.audio-times { width: 100%; max-width: 620px; display: flex; justify-content: space-between; color: #858b9b; font-size: 11px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.audio-controls { width: 100%; max-width: 620px; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; }
+.audio-ctrl { width: 38px; height: 38px; border: 1px solid transparent; border-radius: 50%; background: transparent; color: #c8cbd5; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: .18s; }
+.audio-ctrl:hover, .audio-ctrl.active { color: #ddd0ff; background: rgba(167,139,250,.16); border-color: rgba(167,139,250,.28); }
+.audio-play-main { width: 56px; height: 56px; border: 0; border-radius: 50%; background: linear-gradient(135deg, #a78bfa, #7c3aed); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 24px rgba(124,58,237,.4); transition: transform .18s, filter .18s; }
+.audio-play-main:hover { transform: scale(1.06); filter: brightness(1.1); }
+.audio-repeat-label { color: #a78bfa; font-size: 10px; width: 22px; }
+.audio-volume { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.audio-volume input { width: 74px; accent-color: #a78bfa; cursor: pointer; }
+.audio-status { margin-top: 12px; color: #c8cbd5; text-align: center; font-size: 12px; line-height: 1.6; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.audio-status p { margin: 0; max-width: 500px; }
+.audio-playlist { width: 290px; flex: 0 0 290px; border-left: 1px solid #2b303b; background: rgba(17,19,25,.82); display: flex; flex-direction: column; min-height: 0; }
+.audio-playlist-head { padding: 16px 16px 10px; display: flex; justify-content: space-between; align-items: center; color: #d9dce5; font-size: 12px; font-weight: 600; }
+.audio-playlist-head span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.audio-playlist-head span:last-child { color: #858b9b; font-weight: 400; }
+.audio-playlist-body { flex: 1; overflow: auto; padding: 0 8px 10px; }
+.audio-track { width: 100%; display: flex; align-items: center; gap: 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #aeb3c0; padding: 9px 8px; text-align: left; cursor: pointer; font-size: 12px; }
+.audio-track:hover { background: rgba(255,255,255,.05); color: #fff; }
+.audio-track.active { background: rgba(167,139,250,.14); border-color: rgba(167,139,250,.25); color: #e9e3ff; }
+.audio-track-index { width: 18px; flex: 0 0 18px; text-align: center; color: #777f91; font-variant-numeric: tabular-nums; }
+.audio-track.active .audio-track-index { color: #b9a6ff; }
+.audio-track-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-track-size { color: #6f7584; font-size: 10px; white-space: nowrap; }
+.audio-footer { background: #1b1e26; border-top-color: #2b303b; align-items: center; }
+.audio-footer .btn-sm { background: #2a2f3a; color: #e6e8ef; border-color: #3a4050; }
+.audio-footer .btn-sm:hover { background: #353b49; }
+.audio-footer-hint { margin-right: auto; color: #7c8292; font-size: 11px; }
+@media (max-width: 760px) {
+  .audio-dialog { width: 100vw; height: 92vh; max-height: none; border-radius: 0; }
+  .audio-body { flex-direction: column; }
+  .audio-main { padding: 18px 16px; }
+  .audio-art { width: 110px; height: 110px; flex-basis: 110px; border-radius: 20px; }
+  .audio-playlist { width: 100%; flex: 0 0 190px; border-left: none; border-top: 1px solid #2b303b; }
+  .audio-footer-hint { display: none; }
+}
 
 /* Text editor */
 .editor-dialog { max-width: 1200px; }

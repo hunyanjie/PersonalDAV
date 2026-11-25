@@ -1,5 +1,5 @@
 // 前端资源哈希变化时递增此版本，清理旧版缓存的 index/JS，避免旧页面继续调用旧 API。
-const CACHE = 'personaldav-v3.5-20261125c'
+const CACHE = 'personaldav-v3.5-20261125e'
 
 const PRECACHE_URLS = [
   '/',
