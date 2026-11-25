@@ -55,12 +55,21 @@ class ContactDialog(tk.Toplevel):
 
         # 拼音字段
         ttk.Label(f, text="名字拼音:").grid(row=2, column=0, sticky="w", pady=3)
-        self.first_phonetic_entry = ttk.Entry(f, width=20, exportselection=False); self.first_phonetic_entry.grid(row=2, column=1, sticky="w", pady=3)
+        pinyin_f = ttk.Frame(f)
+        pinyin_f.grid(row=2, column=1, columnspan=3, sticky="we", pady=3)
+        self.first_phonetic_entry = ttk.Entry(pinyin_f, width=20, exportselection=False)
+        self.first_phonetic_entry.pack(side=tk.LEFT)
         RightClickMenu(self.first_phonetic_entry)
 
-        ttk.Label(f, text="姓氏拼音:").grid(row=2, column=2, sticky="w", padx=(10,0), pady=3)
-        self.last_phonetic_entry = ttk.Entry(f, width=20, exportselection=False); self.last_phonetic_entry.grid(row=2, column=3, sticky="we", pady=3)
+        ttk.Label(pinyin_f, text="姓氏拼音:").pack(side=tk.LEFT, padx=(10, 0))
+        self.last_phonetic_entry = ttk.Entry(pinyin_f, width=20, exportselection=False)
+        self.last_phonetic_entry.pack(side=tk.LEFT)
         RightClickMenu(self.last_phonetic_entry)
+
+        pinyin_btn = ttk.Button(pinyin_f, text="一键转拼音", width=10,
+                                command=self.fill_phonetic_from_name)
+        pinyin_btn.pack(side=tk.LEFT, padx=(10, 0))
+        EnhancedTooltip(pinyin_btn, "根据姓名自动填写名字拼音和姓氏拼音，可再手动修改")
 
         ttk.Label(f, text="邮箱:").grid(row=3, column=0, sticky="w", pady=3)
         self.email_entry = ttk.Entry(f, width=40, exportselection=False); self.email_entry.grid(row=3, column=1, columnspan=3, pady=3, sticky="we")
@@ -289,9 +298,60 @@ class ContactDialog(tk.Toplevel):
             self.adr_text.insert("1.0", self.initial.get('address', ''))
             self.note_text.insert("1.0", self.initial.get('note', ''))
 
+    def fill_phonetic_from_name(self):
+        """根据姓名自动填写名字拼音和姓氏拼音。"""
+        name = self.name_entry.get().strip()
+        if not name:
+            Toast.warning(self, "请先填写姓名")
+            return
+        try:
+            from utils.pinyin_helper import name_to_phonetic
+            first, last = name_to_phonetic(name)
+        except ImportError:
+            messagebox.showinfo(
+                "需要拼音组件",
+                "拼音转换需要 pypinyin。请执行：\n\npip install pypinyin",
+                parent=self,
+            )
+            return
+        except Exception as exc:
+            messagebox.showerror("拼音转换失败", str(exc), parent=self)
+            return
+
+        if not first and not last:
+            Toast.warning(self, "未能从姓名中识别出可转换的内容")
+            return
+        self.first_phonetic_entry.delete(0, tk.END)
+        self.last_phonetic_entry.delete(0, tk.END)
+        self.first_phonetic_entry.insert(0, first)
+        self.last_phonetic_entry.insert(0, last)
+        Toast.success(self, "已生成拼音，请核对")
+
+    def _serialize_vcard(self, vcard_obj) -> str:
+        vobject.vcard.wacky_apple_photo_serialize = False
+        try:
+            return vcard_obj.serialize()
+        finally:
+            vobject.vcard.wacky_apple_photo_serialize = True
+
     def show_raw(self):
-        if not self.vcard and not self.raw_vcard_data: return
-        w = tk.Toplevel(self); w.title("vCard 源码")
+        if self.raw_vcard_data:
+            content = self.raw_vcard_data
+            title = "vCard 源码"
+        elif self.vcard:
+            content = self._serialize_vcard(self.vcard)
+            title = "vCard 源码"
+        else:
+            # 新建联系人尚未落库：展示当前表单实时生成的 vCard，
+            # 而不是静默返回，方便核对将写入的内容。
+            try:
+                content = self._serialize_vcard(self._build_vcard())
+            except Exception as exc:
+                messagebox.showerror("无法生成原始数据", str(exc), parent=self)
+                return
+            title = "vCard 源码（当前表单）"
+
+        w = tk.Toplevel(self); w.title(title)
         from utils.window_utils import center_window; center_window(w, self)
         scroll_v = ttk.Scrollbar(w, orient=tk.VERTICAL)
         t = tk.Text(w, wrap=tk.CHAR, yscrollcommand=scroll_v.set)
@@ -299,12 +359,6 @@ class ContactDialog(tk.Toplevel):
         scroll_v.config(command=t.yview)
         scroll_v.pack(side=tk.RIGHT, fill=tk.Y)
         t.pack(fill=tk.BOTH, expand=True)
-        if self.raw_vcard_data:
-            content = self.raw_vcard_data
-        else:
-            vobject.vcard.wacky_apple_photo_serialize = False
-            content = self.vcard.serialize()
-            vobject.vcard.wacky_apple_photo_serialize = True
         t.insert(tk.END, content)
         t.config(state=tk.DISABLED)
 
@@ -390,9 +444,8 @@ class ContactDialog(tk.Toplevel):
         if not should_encode(text): return text
         return f"ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:{quopri.encodestring(text.encode('utf-8')).decode('utf-8')}"
 
-    def ok(self):
-        if not self.name_entry.get(): messagebox.showerror("错误", "姓名不能为空"); return
-
+    def _build_vcard(self):
+        """按当前表单内容构造 vCard（不校验姓名，供保存和预览复用）。"""
         v = vobject.vCard()
         v.add('fn').value = self.name_entry.get()
         v.add('uid').value = self.uid_entry.get()
@@ -452,9 +505,15 @@ class ContactDialog(tk.Toplevel):
                     from utils.logger import logger
                     logger.debug("忽略异常")
 
-        vobject.vcard.wacky_apple_photo_serialize = False
-        self.result = {'vcard': v.serialize(), 'name': v.fn.value}
-        vobject.vcard.wacky_apple_photo_serialize = True
+        return v
+
+    def ok(self):
+        if not self.name_entry.get():
+            messagebox.showerror("错误", "姓名不能为空")
+            return
+
+        v = self._build_vcard()
+        self.result = {'vcard': self._serialize_vcard(v), 'name': v.fn.value}
         self.destroy()
 
     def cancel(self): self.result = None; self.destroy()
