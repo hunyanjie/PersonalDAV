@@ -148,6 +148,8 @@ main.py --headless
 | 压缩包预览 | `personaldavd/files.py`、`Files.vue` | zip/tar/7z 直接浏览；rar 依赖 rarfile（单文件提取需 unrar）；加密结构/内容分步提示密码，密码缓存在 sessionStorage |
 | 联系人/日程文件卡片 | `personaldavd/files.py`、`Files.vue` | `.vcf`/`.ics` 解析为卡片并支持结构化保存，也保留原始文本编辑入口 |
 | 视频在线播放 | `services/media_service.py`、`personaldavd/files.py`、`Files.vue` | `/api/files/media` 支持 Range 206；不兼容格式异步生成 HLS 缓存，播放列表按 4 秒切片，hls.js 动态加载 |
+| 图片/PDF 流式预览 | `webui/src/views/Files.vue`、`personaldavd/files.py` | 图片和 PDF 使用带令牌的预览地址直接加载，避免大文件 Blob 内存翻倍；ICO/AVIF 原生显示，TIFF/TGA 转 PNG |
+| 文件响应头编码 | `utils/http_helpers.py`、`personaldavd/files.py`、`personaldavd/dav.py` | 中文文件名使用 RFC 5987 的 `filename*=UTF-8''...`，避免 latin-1 响应头异常导致 Failed to fetch / 500 |
 | ffmpeg 环境助手 | `services/ffmpeg_manager.py`、`Settings.vue`、`settings_dialog.py` | 优先使用 `ffmpeg_path`，其次系统 PATH；支持 Windows/Linux 下载安装到 `data/tools/ffmpeg`，前端显示检测状态、路径、下载进度和平台安装指引；`ffmpeg_auto_download=True` 时缺失才后台下载 |
 | 统一远程浏览 | `services/remote_browse_service.py`、`personaldavd/files.py` | 保存的 FTP/FTPS/SFTP/WebDAV 连接与 SMB 共享映射到 `/@remote/*`；远程文件按需缓存后复用文本/卡片/媒体预览，网页端只读 |
 | 统计缓存 | `services/stats_service.py` | 概览统计 TTL 10 秒，避免 15 秒轮询反复遍历全部文件；`invalidate()` 可主动失效 |
@@ -184,7 +186,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（95 项）
+1. pytest 单元测试（101 项）
 2. MCP 内部工具检查（45 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -1886,7 +1888,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 95 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 101 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1901,6 +1903,8 @@ pytest tests/ -v -q
 | `test_path_helper.py` | 项目搬家后旧 FTP/SFTP/TFTP 路径按项目名映射到新目录，目标不存在时保持原值 (v3.5) |
 | `test_pinyin_helper.py` | 中文姓名单姓/复姓/多音字姓氏/空格分隔/西文姓名转名字与姓氏拼音 (v3.5) |
 | `test_contact_dialog_raw.py` | 新建联系人可预览实时生成的 vCard，OCR 字段预填，一键拼音写入两个拼音框 (v3.5) |
+| `test_http_helpers.py` | 中文文件名 Content-Disposition 使用 RFC 5987，响应头可 latin-1 编码 (v3.5) |
+| `test_preview_formats.py` | TIFF/TGA 预览转 PNG，AC3/DTS/MP2/M4R/WV/SWF 识别为媒体 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
