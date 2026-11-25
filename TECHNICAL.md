@@ -144,7 +144,8 @@ main.py --headless
 | 空闲时间推荐 | `services/scheduling_service.py`、`CalendarEventEdit.vue` | 按工作日 9:00–18:00 扫描窗口内事件，展开 RRULE/RDATE、应用 EXDATE，并处理跨天/全天事件；仅建议，不自动创建 |
 | 概览圆环口径 | `webui/src/views/Dashboard.vue` | 圆环中心显示 PersonalDAV 数据 / 总容量；灰色弧表示同卷其他占用，浅色弧表示剩余空间，三者分开显示避免磁盘快满时误判为数据占满 |
 | 挂载空间上限 | `services/file_mount_service.py`、`StatsService` | 挂载点可设置 `quota_mb`；概览圆环分主题色（数据）、灰色（卷上其他占用）、浅色（剩余），超过上限时显示提示 |
-| 文本预览编辑 | `personaldavd/files.py`、`Files.vue` | `/api/files/text` 读取/保存；UTF-8/GB18030 等编码识别；前端支持多标签、查找替换、行号、字号、保存编码选择，highlight.js 按需加载 |
+| 文本预览编辑 | `personaldavd/files.py`、`Files.vue` | `/api/files/text` 读取/保存；UTF-8/GB18030 等编码识别；前端支持多标签、查找替换、行号、字号、保存编码选择；保存时自动保留原文件 CRLF/LF/CR 换行格式，highlight.js 按需加载 |
+| 音频播放器 | `Files.vue`、`services/media_service.py` | 自定义深色播放界面，当前目录播放列表、随机/列表循环/单曲循环、进度与音量；原生格式直接播放，AC3/DTS 等走 HLS 转码 |
 | 压缩包预览 | `personaldavd/files.py`、`Files.vue` | zip/tar/7z 直接浏览；rar 依赖 rarfile（单文件提取需 unrar）；加密结构/内容分步提示密码，密码缓存在 sessionStorage |
 | 联系人/日程文件卡片 | `personaldavd/files.py`、`Files.vue` | `.vcf`/`.ics` 解析为卡片并支持结构化保存，也保留原始文本编辑入口 |
 | 视频在线播放 | `services/media_service.py`、`personaldavd/files.py`、`Files.vue` | `/api/files/media` 支持 Range 206；不兼容格式异步生成 HLS 缓存，播放列表按 4 秒切片，hls.js 动态加载 |
@@ -187,7 +188,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（101 项）
+1. pytest 单元测试（102 项）
 2. MCP 内部工具检查（45 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -1889,7 +1890,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 101 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 102 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1913,7 +1914,7 @@ pytest tests/ -v -q
 | `test_api_scopes.py` | 令牌作用域映射、未分类 API fail-closed、MCP 路径隔离、敏感设置脱敏 (v3.4)                        |
 | `test_trash_retention.py` | 回收站固定/自定义保留天数、非法值回退、按自定义天数清理 (v3.4)                                |
 | `test_webui_parity.py` | 联系人分组筛选、重复日程 `EXDATE` 往返、Apple 配置实际端口与二维码生成 (v3.4)                        |
-| `test_file_content.py` | 文本读写往返、二进制文件拒绝、zip 内部结构浏览与文本预览 (v3.4)                                |
+| `test_file_content.py` | 文本读写往返、CRLF 换行保留、二进制文件拒绝、zip 内部结构浏览与文本预览 (v3.5) |
 | `test_file_mount_service.py` | 多挂载点根目录解析、单挂载点判断、`RLock` 重入回归 (v3.4)                                      |
 | `test_stats_service.py` | 多挂载点统计、配额与超限标记、容量/其他/剩余字段 (v3.4)                                        |
 | `test_system_metrics.py` | 请求计数/失败数/活跃会话、CPU/内存/网络快照字段 (v3.5)                                          |
