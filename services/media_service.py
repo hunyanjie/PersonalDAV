@@ -35,6 +35,7 @@ VIDEO_MIME: dict[str, str] = {
     ".vob": "video/dvd",
     ".rm": "application/vnd.rn-realmedia",
     ".rmvb": "application/vnd.rn-realmedia-vbr",
+    ".swf": "application/x-shockwave-flash",
 }
 
 AUDIO_MIME: dict[str, str] = {
@@ -46,6 +47,16 @@ AUDIO_MIME: dict[str, str] = {
     ".opus": "audio/ogg",
     ".oga": "audio/ogg",
     ".wma": "audio/x-ms-wma",
+    ".m4r": "audio/mp4",
+    ".ac3": "audio/ac3",
+    ".dts": "audio/vnd.dts",
+    ".mp2": "audio/mpeg",
+    ".mmf": "application/x-smaf",
+    ".wv": "audio/x-wavpack",
+    ".amr": "audio/amr",
+    ".aif": "audio/aiff",
+    ".aiff": "audio/aiff",
+    ".ape": "audio/x-ape",
 }
 
 MEDIA_MIME: dict[str, str] = {**VIDEO_MIME, **AUDIO_MIME}
@@ -53,7 +64,7 @@ MEDIA_MIME: dict[str, str] = {**VIDEO_MIME, **AUDIO_MIME}
 # 浏览器通常能直接播放的容器；mkv/avi/wmv/flv 等交给 HLS 转码。
 NATIVE_EXTS = {
     ".mp4", ".m4v", ".webm", ".ogv", ".ogg", ".mov",
-    ".mp3", ".m4a", ".aac", ".wav", ".flac", ".opus", ".oga",
+    ".mp3", ".m4a", ".m4r", ".aac", ".wav", ".flac", ".opus", ".oga",
 }
 
 _HLS_NAME_RE = re.compile(r"^(index\.m3u8|seg_\d+\.ts)$")

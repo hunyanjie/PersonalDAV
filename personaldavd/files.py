@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFil
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from .auth import get_current_token
 from .config import DaemonConfig
+from utils.http_helpers import content_disposition
 
 _MAX_TEXT_BYTES = 5 * 1024 * 1024
 _ARCHIVE_EXTS = {".zip", ".tar", ".gz", ".tgz", ".bz2", ".tbz2", ".xz", ".txz", ".7z", ".rar"}
@@ -538,7 +539,7 @@ async def media_stream(
         "Accept-Ranges": "bytes",
         "Content-Length": str(length),
         "Cache-Control": "private, max-age=0",
-        "Content-Disposition": f'inline; filename="{os.path.basename(abs_path)}"',
+        "Content-Disposition": content_disposition(os.path.basename(abs_path), "inline"),
     }
     if selected:
         headers["Content-Range"] = f"bytes {start}-{end}/{size}"
@@ -585,7 +586,7 @@ async def download_file(
     abs_path = await asyncio.to_thread(_resolve)
     from fastapi.responses import FileResponse
     filename = os.path.basename(path.rstrip("/")) or os.path.basename(abs_path)
-    return FileResponse(abs_path, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    return FileResponse(abs_path, headers={"Content-Disposition": content_disposition(filename)}, media_type=mimetypes.guess_type(abs_path)[0])
 
 
 # MIME fallback for extensions mimetypes may miss on Windows
@@ -601,7 +602,27 @@ _MIME_OVERRIDES = {
     '.txt': 'text/plain',
     '.bmp': 'image/bmp',
     '.webp': 'image/webp',
+    '.avif': 'image/avif',
+    '.mobileconfig': 'text/plain',
+    '.plist': 'text/plain',
 }
+
+
+def _convert_preview_image(abs_path: str) -> Response:
+    """把浏览器不能直接显示的 TIFF/TGA 预览转成 PNG。"""
+    from PIL import Image
+
+    with Image.open(abs_path) as image:
+        image.seek(0)
+        if image.mode not in ("RGB", "RGBA"):
+            image = image.convert("RGBA")
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+    return Response(
+        content=buffer.getvalue(),
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=60"},
+    )
 
 
 @files_router.get("/files/preview", summary="预览文件内容")
@@ -615,13 +636,15 @@ async def preview_file(
         return (abs_path, _SS().get_setting("office_preview_mode", "off"))
 
     abs_path, office_mode = await asyncio.to_thread(_preview)
-    _, ext = os.path.splitext(abs_path)
-    ctype = mimetypes.guess_type(abs_path)[0] or _MIME_OVERRIDES.get(ext.lower())
+    ext = os.path.splitext(abs_path)[1].lower()
+    if ext in {".tif", ".tiff", ".tga"}:
+        return await asyncio.to_thread(_convert_preview_image, abs_path)
+    ctype = mimetypes.guess_type(abs_path)[0] or _MIME_OVERRIDES.get(ext)
     if ctype and ctype.startswith(("text/", "image/", "application/pdf")):
         return FileResponse(abs_path, media_type=ctype)
 
     # Office document preview
-    if ext.lower() in _OFFICE_EXTS:
+    if ext in _OFFICE_EXTS:
         if office_mode == "libreoffice":
             if not shutil.which("soffice"):
                 raise HTTPException(415, "需要 LibreOffice: soffice 未安装")
