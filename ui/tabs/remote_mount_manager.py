@@ -49,11 +49,13 @@ class RemoteMountManager:
         result = self.smb_service.get_mounted_shares()
         if result["success"]:
             for m in result["data"]:
-                tree.insert("", tk.END, values=("SMB", m["server"], m["share"], m["mount_point"]))
+                tree.insert("", tk.END, values=(
+                    "SMB", m["server"], m.get("username", "guest"), m["share"], m["mount_point"]
+                ))
         for row in Database().query(
                 "SELECT protocol, server, port, username, label FROM remote_connections ORDER BY id DESC"):
             proto, srv, port, user, label = row
-            tree.insert("", tk.END, values=(proto, f"{srv}:{port}", user, label))
+            tree.insert("", tk.END, values=(proto, f"{srv}:{port}", user, label, "已保存连接"))
 
     def on_double_click(self):
         tree = self.tab.mounts_tree
@@ -206,7 +208,7 @@ class RemoteMountManager:
             if not values:
                 continue
             if values[0] == "SMB":
-                mount_point = values[3] if len(values) > 3 else ""
+                mount_point = values[4] if len(values) > 4 else ""
                 if mount_point:
                     self.smb_service.unmount(mount_point)
             else:
