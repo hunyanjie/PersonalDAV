@@ -144,7 +144,7 @@ main.py --headless
 | 空闲时间推荐 | `services/scheduling_service.py`、`CalendarEventEdit.vue` | 按工作日 9:00–18:00 扫描窗口内事件，展开 RRULE/RDATE、应用 EXDATE，并处理跨天/全天事件；仅建议，不自动创建 |
 | 概览圆环口径 | `webui/src/views/Dashboard.vue` | 圆环中心显示 PersonalDAV 数据 / 总容量；灰色弧表示同卷其他占用，浅色弧表示剩余空间，三者分开显示避免磁盘快满时误判为数据占满 |
 | 挂载空间上限 | `services/file_mount_service.py`、`StatsService` | 挂载点可设置 `quota_mb`；概览圆环分主题色（数据）、灰色（卷上其他占用）、浅色（剩余），超过上限时显示提示 |
-| 文本预览编辑 | `personaldavd/files.py`、`Files.vue` | `/api/files/text` 读取/保存；UTF-8/GB18030 等编码识别；前端有编辑/搜索/视图/编码/语言/工具菜单，支持多标签、查找上下与大小写/全字、定位行、行操作、注释、语法语言切换、撤销/恢复和 MD5/SHA 摘要；保存时自动保留原文件 CRLF/LF/CR 换行格式；无法用目标编码表示的字符会返回 400 而不是破坏文件 |
+| 文本预览编辑 | `personaldavd/files.py`、`Files.vue`、`utils/hash.js` | `/api/files/text` 读取/保存；UTF-8/GB18030 等编码识别；前端有编辑/搜索/视图/编码/语言/工具菜单，支持多标签、普通/正则查找替换、大小写/全字、定位行、行操作、注释、语法语言切换、撤销/恢复、代码折叠、Markdown 大纲、函数列表和 MD5/SHA 摘要；保存时自动保留原文件 CRLF/LF/CR 换行格式；无法用目标编码表示的字符会返回 400 而不是破坏文件 |
 | 音频播放器 | `Files.vue`、`services/media_service.py` | 自定义深色播放界面，当前目录播放列表、随机/列表循环/单曲循环、进度与音量；原生格式直接播放，AC3/DTS 等走 HLS 转码 |
 | 压缩包预览 | `personaldavd/files.py`、`Files.vue` | zip/tar/7z 直接浏览；rar 依赖 rarfile（单文件提取需 unrar）；加密结构/内容分步提示密码，密码缓存在 sessionStorage |
 | 联系人/日程文件卡片 | `personaldavd/files.py`、`Files.vue` | `.vcf`/`.ics` 解析为卡片并支持结构化保存，也保留原始文本编辑入口 |
