@@ -118,6 +118,30 @@
               <button class="btn-icon-soft" @click="closeText" title="关闭标签页"><X :size="18" /></button>
             </div>
           </div>
+          <div class="editor-menubar" @click.stop>
+            <div v-for="(label, key) in editorMenuLabels" :key="key" class="editor-menu"
+              :class="{ open: editorMenu === key }">
+              <button class="editor-menu-trigger" :class="{ active: editorMenu === key }"
+                @click.stop="toggleEditorMenu(key)">{{ label }}</button>
+              <div v-if="editorMenu === key" class="editor-menu-dropdown">
+                <template v-for="(item, index) in menuItems(key)" :key="key + '-' + index">
+                  <div v-if="item.type === 'sep'" class="editor-menu-sep"></div>
+                  <button v-else class="editor-menu-entry" :class="{ disabled: menuItemDisabled(item) }"
+                    @click.stop="runEditorMenu(item)">
+                    <span class="editor-menu-check">{{ menuItemChecked(item) ? '✓' : '' }}</span>
+                    <span class="editor-menu-label">{{ item.label }}</span>
+                    <span class="editor-menu-shortcut">{{ item.shortcut || '' }}</span>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div v-if="hashResult" class="hash-bar">
+            <span class="hash-label">{{ hashResult.label }}</span>
+            <code class="hash-value">{{ hashResult.value }}</code>
+            <button class="btn-sm" @click="copyHashResult">复制</button>
+            <button class="btn-icon-soft" @click="hashResult = null" title="关闭"><X :size="14" /></button>
+          </div>
           <div v-if="textTabs.length" class="editor-tabs">
             <button v-for="(tab, i) in textTabs" :key="tab.item.path" class="editor-tab"
               :class="{ active: i === activeTextIndex }" @click="activateTextTab(i)">
@@ -134,10 +158,19 @@
             <input v-model="textFind" placeholder="查找内容" @keyup.enter="findNext" />
             <input v-model="textReplace" placeholder="替换为" @keyup.enter="replaceOne" />
             <span class="find-count">{{ textMatchCount }} 处</span>
+            <label class="find-option"><input v-model="textFindCase" type="checkbox" /> 区分大小写</label>
+            <label class="find-option"><input v-model="textFindWhole" type="checkbox" /> 全字匹配</label>
+            <button class="btn-sm" @click="findPrev">上一个</button>
             <button class="btn-sm" @click="findNext">下一个</button>
             <button class="btn-sm" @click="replaceOne">替换</button>
             <button class="btn-sm" @click="replaceAll">全部替换</button>
             <button class="btn-icon-soft" @click="textFindOpen = false"><X :size="15" /></button>
+          </div>
+          <div v-if="textGotoOpen" class="goto-bar">
+            <span>定位到行</span>
+            <input v-model="textGotoLine" type="number" min="1" placeholder="行号" @keyup.enter="gotoLine" />
+            <button class="btn-sm btn-primary" @click="gotoLine">定位</button>
+            <button class="btn-icon-soft" @click="textGotoOpen = false"><X :size="15" /></button>
           </div>
           <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
             <div v-if="textLoading" class="preview-error">正在读取文件...</div>
@@ -147,7 +180,9 @@
                 :style="{ fontSize: textFontSize + 'px' }">{{ lineNumbersText }}</div>
               <textarea v-if="textEditing" ref="codeTextarea" v-model="textContent" class="code-textarea" spellcheck="false"
                 :style="{ fontSize: textFontSize + 'px' }"
-                @input="textDirty = true" @scroll="syncTextScroll"
+                @input="onTextInput" @select="onTextSelect" @keyup="onTextSelect"
+                @mouseup="onTextSelect" @click="onTextSelect" @scroll="syncTextScroll"
+                @keydown="onTextKeydown"
                 @keydown.ctrl.s.prevent="saveText" @keydown.ctrl.f.prevent="openTextFind"
                 @keydown.ctrl.h.prevent="openTextFind" @keydown.esc="closeTextTab(activeTextIndex)"></textarea>
               <pre v-else ref="codeView" class="code-view" :style="{ fontSize: textFontSize + 'px' }"
@@ -157,9 +192,9 @@
           <div class="preview-footer editor-footer">
             <span class="editor-meta">
               <select v-model="textEncoding" class="encoding-select" title="保存编码">
-                <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ enc }}</option>
+                <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ encodingLabel(enc) }}</option>
               </select>
-              · {{ textContent.length }} 字符 · {{ textContent.split('\n').length }} 行 · {{ textLineEnding }}
+              · {{ textLanguageLabel }} · {{ textContent.length }} 字符 · {{ textContent.split('\n').length }} 行 · {{ textLineEnding }}
             </span>
             <span v-if="textItem.remote" class="editor-meta">远程文件为只读预览</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
@@ -610,6 +645,7 @@ import {
   Repeat, Repeat1, Volume2, VolumeX, ListMusic
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { hashText as digestText } from '../utils/hash.js'
 import 'highlight.js/styles/github.css'
 import hljs from 'highlight.js/lib/core'
 import javascript from 'highlight.js/lib/languages/javascript'
@@ -652,6 +688,47 @@ const LANG_MAP = {
   sql: 'sql', sh: 'bash', ps1: 'bash', bat: 'bash', cmd: 'bash',
   yaml: 'yaml', yml: 'yaml', ini: 'ini', conf: 'ini', cfg: 'ini', toml: 'ini',
   c: 'cpp', h: 'cpp', cpp: 'cpp', hpp: 'cpp', cs: 'csharp', go: 'go', rs: 'rust', php: 'php',
+}
+const EDITOR_LANGUAGES = [
+  { value: 'auto', label: '自动（按扩展名）' },
+  { value: 'plain', label: '普通文本' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'python', label: 'Python' },
+  { value: 'java', label: 'Java' },
+  { value: 'json', label: 'JSON' },
+  { value: 'xml', label: 'XML / HTML' },
+  { value: 'css', label: 'CSS / SCSS / LESS' },
+  { value: 'markdown', label: 'Markdown' },
+  { value: 'yaml', label: 'YAML' },
+  { value: 'ini', label: 'INI / TOML' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'bash', label: 'Shell / PowerShell' },
+  { value: 'cpp', label: 'C / C++' },
+  { value: 'csharp', label: 'C#' },
+  { value: 'go', label: 'Go' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'php', label: 'PHP' },
+]
+const ENCODING_LABELS = {
+  'utf-8': 'UTF-8',
+  'utf-8-sig': 'UTF-8 BOM',
+  'utf-16': 'UTF-16（自动字节序）',
+  'utf-16-le': 'UTF-16 LE',
+  'utf-16-be': 'UTF-16 BE',
+  'gb18030': 'ANSI（GB18030）',
+  'big5': 'Big5',
+  'shift_jis': 'Shift-JIS',
+  'latin-1': 'Latin-1',
+  'cp1252': 'Windows-1252',
+}
+const EDITOR_MENU_LABELS = {
+  edit: '编辑',
+  search: '搜索',
+  view: '视图',
+  encoding: '编码',
+  language: '语言',
+  tools: '工具',
 }
 
 export default {
@@ -712,8 +789,70 @@ export default {
     textLoading: false, textSaving: false, textWrap: true, textEditing: false,
     textError: '', textDirty: false, textTabs: [], activeTextIndex: -1,
     textFindOpen: false, textFind: '', textReplace: '',
+    textFindCase: false, textFindWhole: false,
+    textGotoOpen: false, textGotoLine: '',
     textLineNumbers: false, textFontSize: 13, textPickerOpen: false,
-    textEncodings: ['utf-8', 'utf-8-sig', 'utf-16', 'gb18030', 'big5', 'shift_jis', 'latin-1', 'cp1252'],
+    editorMenu: '', textSelectionStart: 0, textSelectionEnd: 0,
+    textLanguageOverride: null, hashResult: null,
+    textUndoStack: [], textRedoStack: [],
+    textEncodings: ['utf-8', 'utf-8-sig', 'utf-16', 'utf-16-le', 'utf-16-be', 'gb18030', 'big5', 'shift_jis', 'latin-1', 'cp1252'],
+    editorMenuLabels: EDITOR_MENU_LABELS,
+    editorMenuDefs: {
+      edit: [
+        { label: '撤销', shortcut: 'Ctrl+Z', action: 'undoText', needEdit: true },
+        { label: '恢复', shortcut: 'Ctrl+Y', action: 'redoText', needEdit: true },
+        { type: 'sep' },
+        { label: '剪切', shortcut: 'Ctrl+X', action: 'cutText', needEdit: true },
+        { label: '复制', shortcut: 'Ctrl+C', action: 'copyText', needEdit: true },
+        { label: '粘贴', shortcut: 'Ctrl+V', action: 'pasteText', needEdit: true },
+        { label: '删除选中内容', shortcut: 'Del', action: 'deleteSelection', needEdit: true },
+        { label: '全选', shortcut: 'Ctrl+A', action: 'selectAllText', needEdit: true },
+        { type: 'sep' },
+        { label: '增加缩进', shortcut: 'Tab', action: 'indentText', needEdit: true },
+        { label: '减少缩进', shortcut: 'Shift+Tab', action: 'outdentText', needEdit: true },
+        { label: '转为大写', action: 'upperText', needSelection: true },
+        { label: '转为小写', action: 'lowerText', needSelection: true },
+        { type: 'sep' },
+        { label: '复制当前行', action: 'duplicateLine', needEdit: true },
+        { label: '删除当前行', action: 'deleteLine', needEdit: true },
+        { label: '当前行上移', action: 'moveLineUp', needEdit: true },
+        { label: '当前行下移', action: 'moveLineDown', needEdit: true },
+        { label: '选中行升序排序', action: 'sortLinesAsc', needSelection: true },
+        { label: '选中行降序排序', action: 'sortLinesDesc', needSelection: true },
+        { type: 'sep' },
+        { label: '注释 / 取消注释', shortcut: 'Ctrl+/', action: 'toggleComment', needEdit: true },
+        { type: 'sep' },
+        { label: '重新读取文件', action: 'reloadText', needEdit: true },
+      ],
+      search: [
+        { label: '查找 / 替换', shortcut: 'Ctrl+F', action: 'openTextFind' },
+        { label: '查找下一个', shortcut: 'F3', action: 'findNext' },
+        { label: '查找上一个', shortcut: 'Shift+F3', action: 'findPrev' },
+        { type: 'sep' },
+        { label: '区分大小写', action: 'toggleFindCase', checkedKey: 'textFindCase' },
+        { label: '全字匹配', action: 'toggleFindWhole', checkedKey: 'textFindWhole' },
+        { label: '清除查找', action: 'clearFind' },
+        { type: 'sep' },
+        { label: '定位到行', shortcut: 'Ctrl+G', action: 'openGoto' },
+      ],
+      view: [
+        { label: '自动换行', action: 'toggleTextWrap', checkedKey: 'textWrap' },
+        { label: '显示行号', action: 'toggleLineNumbers', checkedKey: 'textLineNumbers' },
+        { type: 'sep' },
+        { label: '放大字号', shortcut: 'Ctrl++', action: 'zoomIn' },
+        { label: '缩小字号', shortcut: 'Ctrl+-', action: 'zoomOut' },
+        { label: '恢复默认字号', action: 'zoomReset' },
+      ],
+      tools: [
+        { label: 'MD5 · 当前内容', action: 'hashContent', hashAlgo: 'MD5' },
+        { label: 'SHA-1 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-1' },
+        { label: 'SHA-256 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-256' },
+        { label: 'SHA-512 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-512' },
+        { type: 'sep' },
+        { label: 'MD5 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'MD5', needSelection: true },
+        { label: 'SHA-256 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'SHA-256', needSelection: true },
+      ],
+    },
     // Archive browser
     archiveItem: null, archiveEntries: [], archiveLoading: false, archiveError: '',
     archivePassword: '', archiveNeedsPassword: false, archiveNamesEncrypted: false,
@@ -783,8 +922,34 @@ export default {
       return { transform: `translate(${this._panX}px, ${this._panY}px) scale(${this._zoom})` }
     },
     textLanguage() {
+      if (this.textLanguageOverride && this.textLanguageOverride !== 'auto') {
+        return this.textLanguageOverride === 'plain' ? null : this.textLanguageOverride
+      }
       const ext = this.textItem?.name?.split('.').pop()?.toLowerCase() || ''
       return LANG_MAP[ext] || null
+    },
+    textLanguageLabel() {
+      const selected = this.textLanguageOverride || 'auto'
+      return EDITOR_LANGUAGES.find(l => l.value === selected)?.label || '自动'
+    },
+    textHasSelection() {
+      return this.textSelectionEnd > this.textSelectionStart
+    },
+    encodingMenuItems() {
+      return this.textEncodings.map(enc => ({
+        label: this.encodingLabel(enc),
+        action: 'setTextEncoding',
+        encoding: enc,
+        checked: this.textEncoding === enc,
+      }))
+    },
+    languageMenuItems() {
+      return EDITOR_LANGUAGES.map(item => ({
+        label: item.label,
+        action: 'setTextLanguage',
+        language: item.value,
+        checked: (this.textLanguageOverride || 'auto') === item.value,
+      }))
     },
     highlightedText() {
       const code = this.textContent || ''
@@ -803,11 +968,7 @@ export default {
     },
     textMatchCount() {
       if (!this.textFind) return 0
-      const hay = (this.textContent || '').toLowerCase()
-      const needle = this.textFind.toLowerCase()
-      let count = 0, pos = 0
-      while ((pos = hay.indexOf(needle, pos)) !== -1) { count++; pos += needle.length || 1 }
-      return count
+      return this._findIndices(this.textContent || '', this.textFind).length
     },
     lineNumbersText() {
       return Array.from({ length: Math.max(1, (this.textContent || '').split('\n').length) }, (_, i) => i + 1).join('\n')
@@ -1428,6 +1589,532 @@ export default {
       this.audioDuration = 0
     },
 
+    // ── Text editor menus ──
+    toggleEditorMenu(key) {
+      this.editorMenu = this.editorMenu === key ? '' : key
+    },
+    menuItems(key) {
+      if (key === 'encoding') return this.encodingMenuItems
+      if (key === 'language') return this.languageMenuItems
+      return this.editorMenuDefs[key] || []
+    },
+    menuItemDisabled(item) {
+      if (item.type === 'sep') return false
+      if (item.needEdit && !this.textEditing) return true
+      if (item.needSelection && (!this.textEditing || !this.textHasSelection)) return true
+      return false
+    },
+    menuItemChecked(item) {
+      if (!item.checkedKey) return !!item.checked
+      return !!this[item.checkedKey]
+    },
+    runEditorMenu(item) {
+      if (!item || item.type === 'sep' || this.menuItemDisabled(item)) return
+      this.editorMenu = ''
+      const fn = this[item.action]
+      if (!fn) return
+      if (item.encoding) return fn(item.encoding)
+      if (item.language) return fn(item.language)
+      if (item.hashAlgo) return fn(item.hashAlgo)
+      return fn()
+    },
+    encodingLabel(enc) {
+      return ENCODING_LABELS[enc] || enc
+    },
+
+    // ── Text editor helpers ──
+    _textarea() {
+      return this.$refs.codeTextarea || null
+    },
+    onTextInput() {
+      // 手动输入交给浏览器原生撤销；清掉菜单操作的自定义历史，避免两类历史混在一起。
+      this.textUndoStack = []
+      this.textRedoStack = []
+      this._markTextDirty()
+      this._captureSelection()
+    },
+    _markTextDirty() {
+      this.textDirty = true
+      const tab = this.textTabs[this.activeTextIndex]
+      if (tab) tab.dirty = true
+    },
+    onTextSelect() {
+      this._captureSelection()
+    },
+    onTextKeydown(event) {
+      const mod = event.ctrlKey || event.metaKey
+      if (mod && event.key.toLowerCase() === 'z' && !event.shiftKey && this.textUndoStack.length) {
+        event.preventDefault()
+        return this.undoText()
+      }
+      if (mod && event.key.toLowerCase() === 'z' && event.shiftKey && this.textRedoStack.length) {
+        event.preventDefault()
+        return this.redoText()
+      }
+      if (mod && event.key.toLowerCase() === 'y' && this.textRedoStack.length) {
+        event.preventDefault()
+        return this.redoText()
+      }
+      if (event.key === 'F3') {
+        event.preventDefault()
+        return event.shiftKey ? this.findPrev() : this.findNext()
+      }
+      if (mod && event.key.toLowerCase() === 'g') {
+        event.preventDefault()
+        return this.openGoto()
+      }
+      if (mod && event.key === '/') {
+        event.preventDefault()
+        return this.toggleComment()
+      }
+      if (mod && event.key.toLowerCase() === 'd') {
+        event.preventDefault()
+        return this.duplicateLine()
+      }
+      if (event.altKey && event.key === 'ArrowUp') {
+        event.preventDefault()
+        return this.moveLineUp()
+      }
+      if (event.altKey && event.key === 'ArrowDown') {
+        event.preventDefault()
+        return this.moveLineDown()
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        return this._changeIndent(!event.shiftKey)
+      }
+    },
+    _captureSelection() {
+      const el = this._textarea()
+      if (!el) return
+      this.textSelectionStart = el.selectionStart || 0
+      this.textSelectionEnd = el.selectionEnd || 0
+    },
+    _syncTextValue() {
+      const el = this._textarea()
+      if (el) this.textContent = el.value
+    },
+    _selectedText() {
+      const el = this._textarea()
+      if (el && el.selectionEnd > el.selectionStart) {
+        return el.value.slice(el.selectionStart, el.selectionEnd)
+      }
+      return this.textContent.slice(this.textSelectionStart, this.textSelectionEnd)
+    },
+    _applyContent(content, start, end) {
+      const old = this.textContent || ''
+      if (old !== content) {
+        this.textUndoStack.push({
+          content: old,
+          start: this.textSelectionStart,
+          end: this.textSelectionEnd,
+        })
+        if (this.textUndoStack.length > 50) this.textUndoStack.shift()
+        this.textRedoStack = []
+      }
+      this._setContentDirect(content, start, end)
+    },
+    _setContentDirect(content, start, end) {
+      this.textContent = content
+      this._markTextDirty()
+      this.textEditing = true
+      const el = this._textarea()
+      if (el) {
+        el.value = content
+        el.focus()
+      }
+      this.$nextTick(() => {
+        const box = this._textarea()
+        if (!box) return
+        const s = Math.max(0, Math.min(start ?? 0, content.length))
+        const e = Math.max(s, Math.min(end ?? s, content.length))
+        box.setSelectionRange(s, e)
+        box.focus()
+        this._captureSelection()
+      })
+    },
+    _replaceSelection(replacement) {
+      const el = this._textarea()
+      if (!el) return
+      const start = el.selectionStart || 0
+      const end = el.selectionEnd || 0
+      this._applyContent(
+        this.textContent.slice(0, start) + replacement + this.textContent.slice(end),
+        start + replacement.length,
+        start + replacement.length,
+      )
+    },
+    _lineBlock() {
+      const content = this.textContent || ''
+      const el = this._textarea()
+      const start = el ? el.selectionStart : this.textSelectionStart
+      const end = el ? el.selectionEnd : this.textSelectionEnd
+      let lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1
+      let blockEnd = content.indexOf('\n', end)
+      if (blockEnd === -1) blockEnd = content.length
+      const firstLine = content.slice(0, lineStart).split('\n').length - 1
+      const lastLine = content.slice(0, blockEnd).split('\n').length - 1
+      return { content, start, end, lineStart, blockEnd, firstLine, lastLine }
+    },
+    _lineOffset(content, lineIndex) {
+      const lines = content.split('\n')
+      let offset = 0
+      for (let i = 0; i < lineIndex && i < lines.length; i++) offset += lines[i].length + 1
+      return offset
+    },
+    _wordChar(ch) {
+      return !!ch && /[A-Za-z0-9_$\u4e00-\u9fff]/.test(ch)
+    },
+    _findIndices(text, needle, caseSensitive = this.textFindCase, whole = this.textFindWhole) {
+      if (!needle) return []
+      const hay = caseSensitive ? text : text.toLowerCase()
+      const target = caseSensitive ? needle : needle.toLowerCase()
+      const result = []
+      let pos = 0
+      while (pos <= hay.length) {
+        const index = hay.indexOf(target, pos)
+        if (index < 0) break
+        const before = index > 0 ? hay[index - 1] : ''
+        const after = hay[index + target.length] || ''
+        if (!whole || (!this._wordChar(before) && !this._wordChar(after))) {
+          result.push({ index, start: index, end: index + target.length })
+        }
+        pos = index + Math.max(1, target.length)
+      }
+      return result
+    },
+    _focusTextarea() {
+      this.textEditing = true
+      this.$nextTick(() => {
+        const el = this._textarea()
+        if (el) {
+          el.focus()
+          this._captureSelection()
+        }
+      })
+    },
+    focusTextarea() { this._focusTextarea() },
+    undoText() {
+      if (this.textUndoStack.length) {
+        this.textRedoStack.push({
+          content: this.textContent || '',
+          start: this.textSelectionStart,
+          end: this.textSelectionEnd,
+        })
+        const snapshot = this.textUndoStack.pop()
+        this._setContentDirect(snapshot.content, snapshot.start, snapshot.end)
+        return
+      }
+      this._focusTextarea()
+      try {
+        document.execCommand('undo')
+        this._syncTextValue()
+        this._markTextDirty()
+        this._captureSelection()
+      } catch (e) { window.showToast('浏览器不支持撤销操作', 'error') }
+    },
+    redoText() {
+      if (this.textRedoStack.length) {
+        const current = {
+          content: this.textContent || '',
+          start: this.textSelectionStart,
+          end: this.textSelectionEnd,
+        }
+        const snapshot = this.textRedoStack.pop()
+        this.textUndoStack.push(current)
+        this._setContentDirect(snapshot.content, snapshot.start, snapshot.end)
+        return
+      }
+      this._focusTextarea()
+      try {
+        document.execCommand('redo')
+        this._syncTextValue()
+        this._markTextDirty()
+        this._captureSelection()
+      } catch (e) { window.showToast('浏览器不支持恢复操作', 'error') }
+    },
+    async copyText() {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要复制的内容', 'info')
+      try {
+        await navigator.clipboard.writeText(text)
+        window.showToast('已复制', 'success')
+      } catch (e) { window.showToast('复制失败，请使用 Ctrl+C', 'error') }
+    },
+    async cutText() {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要剪切的内容', 'info')
+      try {
+        await navigator.clipboard.writeText(text)
+        this._replaceSelection('')
+        window.showToast('已剪切', 'success')
+      } catch (e) { window.showToast('剪切失败，请使用 Ctrl+X', 'error') }
+    },
+    async pasteText() {
+      try {
+        const text = await navigator.clipboard.readText()
+        this._replaceSelection(text)
+      } catch (e) { window.showToast('无法读取剪贴板，请使用 Ctrl+V', 'error') }
+    },
+    deleteSelection() {
+      const el = this._textarea()
+      if (!el || el.selectionEnd === el.selectionStart) {
+        return window.showToast('请先选中要删除的内容', 'info')
+      }
+      this._replaceSelection('')
+    },
+    selectAllText() {
+      this._focusTextarea()
+      this.$nextTick(() => {
+        const el = this._textarea()
+        if (el) {
+          el.select()
+          this._captureSelection()
+        }
+      })
+    },
+    indentText() { this._changeIndent(true) },
+    outdentText() { this._changeIndent(false) },
+    _changeIndent(add) {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const lines = segment.split('\n')
+      const changed = lines.map(line => {
+        if (add) return '  ' + line
+        return line.replace(/^(\t| {1,2})/, '')
+      })
+      const next = changed.join('\n')
+      const delta = next.length - segment.length
+      this._applyContent(
+        block.content.slice(0, block.lineStart) + next + block.content.slice(block.blockEnd),
+        block.lineStart,
+        Math.max(block.lineStart, block.blockEnd + delta),
+      )
+    },
+    upperText() { this._changeCase(true) },
+    lowerText() { this._changeCase(false) },
+    _changeCase(upper) {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要转换的内容', 'info')
+      this._replaceSelection(upper ? text.toUpperCase() : text.toLowerCase())
+    },
+    duplicateLine() {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const insert = block.content.slice(block.lineStart, block.blockEnd) + '\n'
+      const next = block.content.slice(0, block.blockEnd) + '\n' + segment + block.content.slice(block.blockEnd)
+      this._applyContent(next, block.blockEnd + 1, block.blockEnd + 1 + segment.length)
+    },
+    deleteLine() {
+      const block = this._lineBlock()
+      let end = block.blockEnd
+      if (block.content[end] === '\n') end += 1
+      const length = end - block.lineStart
+      this._applyContent(block.content.slice(0, block.lineStart) + block.content.slice(end), block.lineStart, block.lineStart)
+      if (length <= 0) window.showToast('当前行为空', 'info')
+    },
+    _moveLine(direction) {
+      const block = this._lineBlock()
+      const lines = block.content.split('\n')
+      if (direction < 0 && block.firstLine === 0) return
+      if (direction > 0 && block.lastLine >= lines.length - 1) return
+      const segment = lines.splice(block.firstLine, block.lastLine - block.firstLine + 1)
+      lines.splice(block.firstLine + direction, 0, ...segment)
+      const next = lines.join('\n')
+      const start = this._lineOffset(next, block.firstLine + direction)
+      const end = this._lineOffset(next, block.lastLine + direction) + (lines[block.lastLine + direction] || '').length
+      this._applyContent(next, start, end)
+    },
+    moveLineUp() { this._moveLine(-1) },
+    moveLineDown() { this._moveLine(1) },
+    _sortLines(descending) {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const sorted = segment.split('\n').sort((a, b) => descending ? b.localeCompare(a) : a.localeCompare(b))
+      const next = sorted.join('\n')
+      this._applyContent(
+        block.content.slice(0, block.lineStart) + next + block.content.slice(block.blockEnd),
+        block.lineStart,
+        block.lineStart + next.length,
+      )
+    },
+    sortLinesAsc() { this._sortLines(false) },
+    sortLinesDesc() { this._sortLines(true) },
+    _commentStyle() {
+      const lang = this.textLanguage
+      if (lang === 'python' || lang === 'bash' || lang === 'yaml' || lang === 'ini') {
+        return { prefix: '#', suffix: '' }
+      }
+      if (lang === 'sql') return { prefix: '--', suffix: '' }
+      if (lang === 'xml' || lang === 'markdown') return { prefix: '<!--', suffix: '-->' }
+      if (lang === 'css') return { prefix: '/*', suffix: '*/' }
+      return { prefix: '//', suffix: '' }
+    },
+    toggleComment() {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const lines = segment.split('\n')
+      const { prefix, suffix } = this._commentStyle()
+      const filled = lines.filter(line => line.trim())
+      if (!filled.length) return window.showToast('当前行没有可注释的内容', 'info')
+      const allCommented = filled.every(line => {
+        const text = line.trim()
+        return text.startsWith(prefix) && (!suffix || text.endsWith(suffix))
+      })
+      const changed = lines.map(line => {
+        if (!line.trim()) return line
+        const indent = line.slice(0, line.search(/\S/))
+        if (allCommented) {
+          let body = line.trim().slice(prefix.length)
+          if (suffix && body.endsWith(suffix)) body = body.slice(0, -suffix.length)
+          return indent + body.trimStart()
+        }
+        const body = line.trimStart()
+        return indent + prefix + ' ' + body + (suffix ? ' ' + suffix : '')
+      })
+      const next = changed.join('\n')
+      this._applyContent(
+        block.content.slice(0, block.lineStart) + next + block.content.slice(block.blockEnd),
+        block.lineStart,
+        block.lineStart + next.length,
+      )
+    },
+    async reloadText() {
+      if (!this.textItem) return
+      if (this.textDirty) {
+        const ok = await window.showConfirm({ message: '当前文件有未保存的修改，重新读取会丢弃这些修改，确定继续？', type: 'danger' })
+        if (!ok) return
+      }
+      try {
+        const r = await api.readText(this.textItem.path)
+        this.textContent = r.content || ''
+        this.textEncoding = r.encoding || 'utf-8'
+        this.textMtime = r.mtime
+        this.textLineEnding = r.line_ending || 'LF'
+        this.textDirty = false
+        this.textUndoStack = []
+        this.textRedoStack = []
+        this._syncTextTab()
+        window.showToast('已重新读取文件', 'success')
+      } catch (e) { window.showToast('读取失败：' + (e.message || e), 'error') }
+    },
+
+    // ── Text editor search / view ──
+    toggleFindCase() { this.textFindCase = !this.textFindCase },
+    toggleFindWhole() { this.textFindWhole = !this.textFindWhole },
+    toggleTextWrap() { this.textWrap = !this.textWrap },
+    toggleLineNumbers() { this.textLineNumbers = !this.textLineNumbers },
+    zoomIn() { this.textFontSize = Math.min(28, this.textFontSize + 1) },
+    zoomOut() { this.textFontSize = Math.max(10, this.textFontSize - 1) },
+    zoomReset() { this.textFontSize = 13 },
+    clearFind() {
+      this.textFind = ''
+      this.textReplace = ''
+      this.textFindOpen = false
+    },
+    _ensureEditingAndFind() {
+      if (!this.textEditing) this._focusTextarea()
+      this.textFindOpen = true
+    },
+    async findNext() {
+      this._ensureEditingAndFind()
+      if (!this.textFind) return
+      if (!this._textarea()) await this.$nextTick()
+      const el = this._textarea()
+      if (!el) return
+      const matches = this._findIndices(this.textContent || '', this.textFind)
+      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      const from = el.selectionEnd || 0
+      const hit = matches.find(m => m.index >= from) || matches[0]
+      el.focus()
+      el.setSelectionRange(hit.start, hit.end)
+      this._captureSelection()
+    },
+    async findPrev() {
+      this._ensureEditingAndFind()
+      if (!this.textFind) return
+      if (!this._textarea()) await this.$nextTick()
+      const el = this._textarea()
+      if (!el) return
+      const matches = this._findIndices(this.textContent || '', this.textFind)
+      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      const from = el.selectionStart || 0
+      const before = matches.filter(m => m.end <= from)
+      const hit = before.length ? before[before.length - 1] : matches[matches.length - 1]
+      el.focus()
+      el.setSelectionRange(hit.start, hit.end)
+      this._captureSelection()
+    },
+    openGoto() {
+      this._focusTextarea()
+      this.textGotoOpen = true
+      this.$nextTick(() => {
+        const input = this.$el.querySelector('.goto-bar input')
+        if (input) input.focus()
+      })
+    },
+    gotoLine() {
+      const line = parseInt(this.textGotoLine, 10)
+      if (!Number.isFinite(line) || line < 1) return window.showToast('请输入正确的行号', 'info')
+      this._focusTextarea()
+      this.$nextTick(() => {
+        const el = this._textarea()
+        if (!el) return
+        const total = (this.textContent || '').split('\n').length
+        const targetLine = Math.min(line, total)
+        const offset = this._lineOffset(this.textContent || '', targetLine - 1)
+        el.setSelectionRange(offset, offset)
+        el.focus()
+        el.scrollTop = Math.max(0, (targetLine - 3) * this.textFontSize * 1.7)
+        this._captureSelection()
+        this.textGotoOpen = false
+      })
+    },
+
+    // ── Text editor language / encoding / hash ──
+    setTextLanguage(language) {
+      this.textLanguageOverride = language
+      const tab = this.textTabs[this.activeTextIndex]
+      if (tab) tab.language = language
+      this.editorMenu = ''
+    },
+    setTextEncoding(encoding) {
+      this.textEncoding = encoding
+      this.textDirty = true
+      const tab = this.textTabs[this.activeTextIndex]
+      if (tab) {
+        tab.encoding = encoding
+        tab.dirty = true
+      }
+      this.editorMenu = ''
+      window.showToast(`将按 ${this.encodingLabel(encoding)} 保存，请点击保存`, 'info')
+    },
+    async hashContent(algorithm) {
+      try {
+        const value = await digestText(this.textContent || '', algorithm)
+        this.hashResult = { label: `${algorithm} · 当前内容`, value }
+      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+    },
+    async hashSelection(algorithm) {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要计算的内容', 'info')
+      try {
+        const value = await digestText(text, algorithm)
+        this.hashResult = { label: `${algorithm} · 选中内容`, value }
+        try {
+          await navigator.clipboard.writeText(value)
+          window.showToast('摘要已复制到剪贴板', 'success')
+        } catch (e) { /* 浏览器不允许自动复制时保留结果栏 */ }
+      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+    },
+    async copyHashResult() {
+      if (!this.hashResult) return
+      try {
+        await navigator.clipboard.writeText(this.hashResult.value)
+        window.showToast('已复制', 'success')
+      } catch (e) { window.showToast('复制失败', 'error') }
+    },
+
     // ── Text editor ──
     _syncTextTab() {
       const tab = this.textTabs[this.activeTextIndex]
@@ -1436,6 +2123,7 @@ export default {
       tab.encoding = this.textEncoding
       tab.mtime = this.textMtime
       tab.lineEnding = this.textLineEnding
+      tab.language = this.textLanguageOverride
       tab.editing = this.textEditing
       tab.wrap = this.textWrap
       tab.dirty = this.textDirty
@@ -1446,18 +2134,24 @@ export default {
       this.textEncoding = tab.encoding || 'utf-8'
       this.textMtime = tab.mtime
       this.textLineEnding = tab.lineEnding || 'LF'
+      this.textLanguageOverride = tab.language || null
       this.textEditing = !!tab.editing
       this.textWrap = tab.wrap !== false
       this.textDirty = !!tab.dirty
+      this.textSelectionStart = 0
+      this.textSelectionEnd = 0
+      this.textUndoStack = []
+      this.textRedoStack = []
       this.textError = ''
       this.textLoading = false
     },
     async openText(item) {
+      this.editorMenu = ''
       this._syncTextTab()
       const existing = this.textTabs.findIndex(t => t.item.path === item.path)
       if (existing >= 0) return this.activateTextTab(existing)
       const tab = {
-        item, content: '', encoding: 'utf-8', mtime: null, lineEnding: 'LF',
+        item, content: '', encoding: 'utf-8', mtime: null, lineEnding: 'LF', language: null,
         editing: false, wrap: true, dirty: false,
       }
       this.textTabs.push(tab)
@@ -1482,11 +2176,13 @@ export default {
     },
     activateTextTab(index) {
       if (index === this.activeTextIndex) return
+      this.editorMenu = ''
       this._syncTextTab()
       this.activeTextIndex = index
       this._applyTextTab(this.textTabs[index])
     },
     async closeTextTab(index) {
+      this.editorMenu = ''
       if (index !== this.activeTextIndex) {
         this.textTabs.splice(index, 1)
         if (index < this.activeTextIndex) this.activeTextIndex--
@@ -1504,6 +2200,12 @@ export default {
         this.activeTextIndex = -1
         this.textContent = ''
         this.textDirty = false
+        this.textSelectionStart = 0
+        this.textSelectionEnd = 0
+        this.textUndoStack = []
+        this.textRedoStack = []
+        this.editorMenu = ''
+        this.hashResult = null
         return
       }
       this.activeTextIndex = Math.min(index, this.textTabs.length - 1)
@@ -1547,38 +2249,37 @@ export default {
         if (input) input.focus()
       })
     },
-    findNext() {
+    async replaceOne() {
       if (!this.textFind) return
-      const box = this.$refs.codeTextarea
-      if (!box) return
-      const hay = (this.textContent || '').toLowerCase()
-      const needle = this.textFind.toLowerCase()
-      const from = Math.max(0, box.selectionEnd || 0)
-      let index = hay.indexOf(needle, from)
-      if (index < 0) index = hay.indexOf(needle)
-      if (index < 0) return
-      box.focus()
-      box.setSelectionRange(index, index + this.textFind.length)
-    },
-    replaceOne() {
-      if (!this.textFind) return
-      const box = this.$refs.codeTextarea
+      this._ensureEditingAndFind()
+      if (!this._textarea()) await this.$nextTick()
+      const box = this._textarea()
       if (!box) return
       const start = box.selectionStart
       const selected = this.textContent.slice(start, box.selectionEnd)
-      if (selected.toLowerCase() === this.textFind.toLowerCase()) {
-        this.textContent = this.textContent.slice(0, start) + this.textReplace + this.textContent.slice(box.selectionEnd)
-        this.textDirty = true
-        this.$nextTick(() => box.setSelectionRange(start + this.textReplace.length, start + this.textReplace.length))
+      const target = this.textFindCase ? selected : selected.toLowerCase()
+      const needle = this.textFindCase ? this.textFind : this.textFind.toLowerCase()
+      if (target === needle) {
+        this._replaceSelection(this.textReplace)
+        this.$nextTick(() => this.findNext())
       } else {
         this.findNext()
       }
     },
     replaceAll() {
       if (!this.textFind) return
-      const escaped = this.textFind.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      this.textContent = this.textContent.replace(new RegExp(escaped, 'gi'), this.textReplace)
-      this.textDirty = true
+      const matches = this._findIndices(this.textContent || '', this.textFind)
+      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      const content = this.textContent || ''
+      let cursor = 0
+      let result = ''
+      for (const match of matches) {
+        result += content.slice(cursor, match.start) + this.textReplace
+        cursor = match.end
+      }
+      result += content.slice(cursor)
+      this._applyContent(result, 0, 0)
+      window.showToast(`已替换 ${matches.length} 处`, 'success')
     },
     syncTextScroll(event) {
       if (this.textLineNumbers && this.$refs.lineNumbers) {
@@ -1924,7 +2625,7 @@ export default {
     },
     closeSwipe() { this._swipePath = null; this._swipeOffset = 0; this._isDragging = false },
     toggleMenu(path) { this._menuPath = this._menuPath === path ? null : path },
-    _closeMenu() { this._menuPath = null },
+    _closeMenu() { this._menuPath = null; this.editorMenu = '' },
     swipeStyle(path) {
       if (window.innerWidth > 768) return {}
       if (this._swipePath !== path) return { transform: 'translateX(100%)' }
@@ -2314,6 +3015,26 @@ export default {
 
 /* Text editor */
 .editor-dialog { max-width: 1200px; }
+.editor-menubar { display: flex; align-items: center; gap: 2px; padding: 4px 10px; background: #f7f7f9; border-bottom: 1px solid var(--border-base); position: relative; z-index: 30; flex: 0 0 auto; flex-wrap: wrap; overflow: visible; }
+.editor-menu { position: relative; flex: 0 0 auto; }
+.editor-menu-trigger { border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 3px 9px; border-radius: 5px; cursor: pointer; }
+.editor-menu-trigger:hover, .editor-menu-trigger.active { color: var(--brand); background: var(--bg-info); border-color: rgba(99,102,241,.18); }
+.editor-menu-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 260px; max-height: min(50vh, 420px); overflow: auto; background: #fff; border: 1px solid var(--border-base); border-radius: 9px; box-shadow: 0 14px 36px rgba(15,23,42,.16); padding: 4px; z-index: 60; }
+.editor-menu-entry { display: flex; align-items: center; width: 100%; gap: 4px; border: 0; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 7px 8px; border-radius: 5px; text-align: left; cursor: pointer; white-space: nowrap; }
+.editor-menu-entry:hover { background: var(--bg-info); color: var(--text-primary); }
+.editor-menu-entry.disabled { opacity: .38; cursor: default; background: transparent; }
+.editor-menu-check { width: 14px; flex: 0 0 14px; color: var(--brand); text-align: center; }
+.editor-menu-label { flex: 1; }
+.editor-menu-shortcut { color: var(--text-tertiary); font-size: 11px; margin-left: 20px; }
+.editor-menu-sep { height: 1px; background: var(--border-base); margin: 4px 5px; }
+.hash-bar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #f0f7ff; border-bottom: 1px solid var(--border-base); font-size: 12px; overflow-x: auto; flex: 0 0 auto; }
+.hash-label { color: var(--text-secondary); white-space: nowrap; }
+.hash-value { flex: 1; min-width: 0; color: var(--text-primary); font: 12px Consolas, "Cascadia Code", monospace; overflow-wrap: anywhere; }
+.goto-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #f8f8f8; border-bottom: 1px solid var(--border-base); font-size: 12px; color: var(--text-secondary); flex: 0 0 auto; }
+.goto-bar input { width: 100px; padding: 6px 8px; border: 1px solid var(--border-base); border-radius: 6px; outline: none; }
+.find-option { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 11px; white-space: nowrap; user-select: none; }
+.find-option input { accent-color: var(--brand); margin: 0; }
+
 .dirty-dot { color: var(--warning, #f59e0b); margin-left: 6px; font-size: 10px; }
 .editor-tabs { display: flex; gap: 2px; padding: 0 16px; background: #f3f3f3; border-bottom: 1px solid var(--border-base); overflow-x: auto; }
 .editor-tab { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-bottom: none; background: transparent; padding: 8px 12px; cursor: pointer; font-size: 12px; color: var(--text-secondary); white-space: nowrap; border-radius: 8px 8px 0 0; }
