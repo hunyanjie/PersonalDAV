@@ -42,6 +42,13 @@ class TestTextFile(unittest.TestCase):
         with open(path, "rb") as f:
             self.assertEqual(f.read(), b"a\r\nb\r\n")
 
+    def test_unrepresentable_encoding_is_rejected(self):
+        path = os.path.join(self.tmp, "utf.txt")
+        _write_text_file(path, "hello\n")
+        with self.assertRaises(HTTPException) as ctx:
+            _write_text_file(path, "中文\n", "ascii")
+        self.assertEqual(ctx.exception.status_code, 400)
+
     def test_binary_rejected(self):
         path = os.path.join(self.tmp, "a.bin")
         with open(path, "wb") as f:

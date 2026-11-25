@@ -127,7 +127,10 @@ def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8", line_
     if line_ending is None:
         line_ending = _detect_line_ending(abs_path) if os.path.exists(abs_path) else "LF"
     content = _normalize_line_ending(content, line_ending)
-    data = content.encode(encoding)
+    try:
+        data = content.encode(encoding)
+    except UnicodeEncodeError:
+        raise HTTPException(400, f"内容包含 {encoding} 无法表示的字符，未保存")
     if len(data) > _MAX_TEXT_BYTES:
         raise HTTPException(413, f"文本内容超过 {_MAX_TEXT_BYTES // (1024 * 1024)} MB，未保存")
     fd, tmp_path = tempfile.mkstemp(prefix=".pdav-edit-", dir=os.path.dirname(abs_path))
