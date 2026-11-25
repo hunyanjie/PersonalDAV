@@ -282,9 +282,12 @@ class ContactDialog(tk.Toplevel):
             self.phone_entry.insert(0, ";".join(phones))
             self._other_refresh()
         else:
-            # 仅在非 vcard 模式下使用简化 initial 数据
+            # 仅在非 vcard 模式下使用简化 initial 数据（新建/OCR 预填）
             self.email_entry.insert(0, self.initial.get('email', ''))
             self.phone_entry.insert(0, self.initial.get('phone', ''))
+            self.org_entry.insert(0, self.initial.get('org', ''))
+            self.adr_text.insert("1.0", self.initial.get('address', ''))
+            self.note_text.insert("1.0", self.initial.get('note', ''))
 
     def show_raw(self):
         if not self.vcard and not self.raw_vcard_data: return

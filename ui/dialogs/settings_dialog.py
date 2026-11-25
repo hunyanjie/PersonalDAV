@@ -62,6 +62,8 @@ SIMPLE_SETTINGS = [
                default=False, db_default="False", columnspan=2),
     SettingDef("default_force_reminder", "默认勾选强制提醒", "check", "基本设置",
                default=False, db_default="False", columnspan=2),
+    SettingDef("ocr_enabled", "启用名片识别（需安装 OCR 可选依赖）", "check", "基本设置",
+               default=False, db_default="False", columnspan=2),
     SettingDef("_sep2", "", "sep", "基本设置"),
     SettingDef("auto_start_app", "开机时自动启动程序", "check", "服务器控制",
                default=False, db_default="False"),
