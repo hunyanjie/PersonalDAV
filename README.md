@@ -1,4 +1,4 @@
-# PersonalDAV - 全能 DAV 服务 + MCP
+﻿# PersonalDAV - 全能 DAV 服务 + MCP
 
 PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，集 CardDAV（联系人）、CalDAV（日历事件）和 WebDAV 于一体，支持通过 MCP（模型上下文协议）让 AI 直接操作您的数据。所有数据本地存储，无需订阅任何云服务。
 
@@ -12,7 +12,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
-- 📇 **名片识别** — 网页和桌面端都可上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；默认关闭，可按需安装 OCR 依赖（v3.5 新增）
+- 📇 **名片识别** — 网页、桌面端、正式 EXE 和正式 Docker 镜像都支持上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；源码运行可按需安装 OCR 依赖，功能默认关闭（v3.5 新增）
 - 💡 **空闲时间推荐** — 新建日程时根据未来一周已有安排推荐可用时段，点击即可填入时间（v3.5 新增）
 - 🌐 **Web 管理界面** — 打开浏览器就能管理所有数据！无需安装任何软件。支持离线访问、日程桌面通知、拖拽上传文件、导入 .vcf/.ics 联系人/日程、图片预览放大缩小（支持触摸拖拽和缩放）、农历显示、主题色自定义、侧栏收缩、骨架屏加载动画、列表 FLIP 动画（v3.2 新增，v3.3 大幅增强，v3.4 增加头像、双击编辑、回收站与全局搜索）
 - 🗑️ **文件回收站** — 删除的文件先放进回收站，可随时还原；支持设置保留天数，避免误删造成永久损失（v3.4 新增）
@@ -89,7 +89,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    pip install -e ".[dev]"
    ```
 
-   如需名片识别，额外安装 OCR 可选依赖（约增加 60 MB）：
+   GitHub Release 的 EXE 和正式 Docker 镜像已经内置名片 OCR 依赖，无需额外安装。源码运行时如需名片识别，再安装 OCR 可选依赖（约增加 60 MB）：
    ```bash
    pip install -e ".[ocr]"
    ```
@@ -132,7 +132,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    docker compose up -d --build
    ```
 
-   打开 `http://服务器地址:8000` 即可使用。首次启动必须设置 `PDAV_ADMIN_PASSWORD`，否则容器会拒绝启动；密码只在首次建库时写入，之后请在网页设置中修改。需要名片识别时，在 `.env` 中设置 `PDAV_INSTALL_OCR=true` 后重新构建。
+   打开 `http://服务器地址:8000` 即可使用。首次启动必须设置 `PDAV_ADMIN_PASSWORD`，否则容器会拒绝启动；密码只在首次建库时写入，之后请在网页设置中修改。正式 GHCR 发布镜像已内置 ffmpeg 和名片 OCR；本地自行构建时，如需这些能力，在 `.env` 中设置 `PDAV_INSTALL_OCR=true`、`PDAV_INSTALL_FFMPEG=true` 后重新构建。
 
    常用命令：
 
@@ -164,7 +164,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（103 项）→ MCP 内部工具测试（45 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（107 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -277,7 +277,7 @@ python tests/run_all.py
 
 ## MCP 可用工具
 
-MCP 服务提供 45 个工具供 AI 调用：
+MCP 服务提供 58 个工具供 AI 调用：
 
 | 工具 | 说明 |
 |------|------|
@@ -302,6 +302,11 @@ MCP 服务提供 45 个工具供 AI 调用：
 | `get_system_health` / `get_system_metrics` | **v3.5** 查询健康状态和实时资源指标 |
 | `suggest_event_times(...)` | **v3.5** 推荐空闲会议时间，支持重复日程 |
 | `recognize_business_card(image_path or image_base64)` | **v3.5** 识别名片并返回预填字段 |
+| `file_read_text` / `file_save_text` / `file_delete` | **v3.5** 读写文本、检测冲突、移动到回收站 |
+| `file_archive_list` / `file_archive_preview` / `file_archive_extract` | **v3.5** 压缩包浏览、预览和单文件提取 |
+| `trash_list` / `trash_restore` / `trash_delete` / `trash_clear` | **v3.5** 回收站查看、还原、永久删除和清空 |
+| `mount_list` / `mount_set_quota` | **v3.5** 查看挂载点和设置空间上限 |
+| `media_info` | **v3.5** 查询媒体时长、编码和转码信息 |
 
 ## 项目架构
 
@@ -342,7 +347,7 @@ PersonalDAV/
 │   ├── trash/               # 文件回收站（v3.4）
 │   ├── tools/ffmpeg/        # 自动下载的 ffmpeg（v3.5）
 │   └── log/                 # 日志文件
-├── mcp_tools/               # MCP 工具模块（45 个工具，分文件管理）
+├── mcp_tools/               # MCP 工具模块（58 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
 ├── database/                # 数据访问层（SQLite + Repository）
 │   └── repositories/        # 泛型 CRUD 仓储
@@ -482,7 +487,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 103 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 107 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程

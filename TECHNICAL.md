@@ -1,4 +1,4 @@
-# PersonalDAV 技术文档
+﻿# PersonalDAV 技术文档
 
 ## 技术栈
 
@@ -138,7 +138,7 @@ main.py --headless
 | Office 预览 | `personaldavd/files.py`、`webui/src/views/Files.vue` | 支持 LibreOffice / ONLYOFFICE / Microsoft Office Online |
 | 多挂载统计 | `services/stats_service.py` | 遍历所有挂载点 + 回收站；趋势按今天/昨天新增数量计算；磁盘容量按挂载点上限或真实卷容量计算 |
 | 健康面板资源 | `services/system_metrics.py`、`personaldavd/metrics.py` | ASGI 中间件统计请求量/失败数/延迟/最近 5 分钟活跃客户端；psutil 采集 CPU、内存和网络速率 |
-| 名片 OCR | `services/ocr_service.py`、`personaldavd/api.py`、`ContactsList.vue`、`ui/tabs/contacts_tab.py`、`ui/dialogs/contact_dialog.py` | 可选 `.[ocr]` 安装 RapidOCR；网页通过 `POST /api/contacts/ocr`，桌面端直接调用同一个服务；识别结果只预填新建联系人表单，确认后才保存 |
+| 名片 OCR | `services/ocr_service.py`、`personaldavd/api.py`、`ContactsList.vue`、`ui/tabs/contacts_tab.py`、`ui/dialogs/contact_dialog.py` | 源码可选 `.[ocr]` 安装 RapidOCR；正式 EXE 与 GHCR 镜像已内置；网页通过 `POST /api/contacts/ocr`，桌面端直接调用同一个服务；识别结果只预填新建联系人表单，确认后才保存 |
 | 姓名拼音转换 | `utils/pinyin_helper.py`、`ui/dialogs/contact_dialog.py` | 使用 `pypinyin` 将中文姓名转换为 `X-PHONETIC-FIRST-NAME` / `X-PHONETIC-LAST-NAME`；支持常见复姓和西文姓名，转换后仍可手动修改 |
 | 按钮反馈 | `ui/dialogs/contact_dialog.py`、`ui/dialogs/event_dialog.py`、`ui/tabs/trash_tab.py`、`ui/tabs/files_tab.py`、`ui/dialogs/settings_reminders.py` | “原始数据”在新建联系人时预览当前表单；无选中项/未进入挂载点时统一提示，不再静默无反应 |
 | 空闲时间推荐 | `services/scheduling_service.py`、`CalendarEventEdit.vue` | 按工作日 9:00–18:00 扫描窗口内事件，展开 RRULE/RDATE、应用 EXDATE，并处理跨天/全天事件；仅建议，不自动创建 |
@@ -188,8 +188,8 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（103 项）
-2. MCP 内部工具检查（45 个工具）
+1. pytest 单元测试（107 项）
+2. MCP 内部工具检查（58 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
 5. DAV 协议检查
@@ -231,7 +231,7 @@ pyinstaller --onefile --clean -w --name PersonalDAV `
 
 v3.5 增加 `Dockerfile`、`docker-compose.yml` 和 `docker/entrypoint.sh`：
 
-- 基础镜像 `python:3.12-slim`，安装 `libgomp1`；启用 OCR 构建参数时额外安装 OpenCV 所需的 `libgl1` / `libglib2.0-0`；启用 `INSTALL_FFMPEG=true` 时安装 ffmpeg，GHCR 正式发布镜像固定开启
+- 基础镜像 `python:3.12-slim`，安装 `libgomp1`；启用 OCR 构建参数时额外安装 OpenCV 所需的 `libgl1` / `libglib2.0-0`；启用 `INSTALL_FFMPEG=true` 时安装 ffmpeg，GHCR 正式发布镜像固定开启 ffmpeg 与 OCR
 - 依赖从提交的 `requirements.lock` / `requirements-ocr.lock` 安装，源码变化不再触发整层依赖重新解析
 - 容器内以非 root 用户 `personaldav`（UID 1000）运行
 - `/data` 保存数据库、日志、附件和回收站，`/dav` 是默认 WebDAV 文件根
@@ -241,7 +241,7 @@ v3.5 增加 `Dockerfile`、`docker-compose.yml` 和 `docker/entrypoint.sh`：
 - 健康检查请求容器内 `/api/health`，避免宿主机端口映射导致的本机免密判断差异
 - `docker compose down -v` 会删除数据卷；普通 `down` 保留数据
 
-Docker 默认不安装 OCR；需要名片识别时在 `.env` 设置 `PDAV_INSTALL_OCR=true` 后重新构建镜像。
+正式 GHCR 镜像默认包含 ffmpeg 和 OCR；本地自行构建时如需名片识别，在 `.env` 设置 `PDAV_INSTALL_OCR=true` 后重新构建镜像。PyInstaller 构建使用 `requirements-ocr.lock` 并收集 RapidOCR/ONNX Runtime，因此正式 EXE 同样内置名片识别。
 
 构建与启动验证命令：
 
@@ -604,7 +604,7 @@ PersonalDAV/
 │   └── log/
 │       ├── dav_server.log     # 日志文件（轮转）
 │       └── personaldavd.log   # 守护进程日志（v3.2 轮转）
-├── mcp_tools/                 # MCP 工具模块（45 个工具）
+├── mcp_tools/                 # MCP 工具模块（58 个工具）
 │   ├── _state.py              # 共享状态（服务实例惰性 getter）
 │   ├── helpers.py             # JSON 序列化 / check_safety
 │   ├── server_tools.py        # DAV 服务器启停（3 个）
@@ -613,6 +613,7 @@ PersonalDAV/
 │   ├── config_tools.py        # 系统配置 / 健康检查（2 个）
 │   ├── analysis_tools.py      # 查重 / 冲突检测（3 个，v3.1）
 │   ├── system_tools.py        # 健康指标 / OCR / 空闲推荐（4 个，v3.5）
+│   ├── file_tools.py          # 文本读写 / 压缩包 / 回收站 / 挂载配额 / 媒体信息（13 个，v3.5）
 │   ├── webdav_tools.py        # WebDAV 文件操作（5 个）
 │   ├── ftp_tools.py           # FTP/SFTP 服务 + 文件操作（10 个）
 │   └── smb_tools.py           # SMB 服务 + 浏览（5 个）
@@ -1705,7 +1706,7 @@ class MCPServer:
 
 `start()` 在 daemon 线程中依次执行：工具注册 → `sse_app()` 构建 → `uvicorn.Server.run()`，调用后立即返回，不阻塞主线程。`stop()` 设置 `should_exit = True`。
 
-### 暴露的工具（共 45 个）
+### 暴露的工具（共 58 个）
 
 #### DAV 核心工具（16 个）
 
@@ -1736,6 +1737,24 @@ class MCPServer:
 | `get_system_metrics()` | 仅实时资源与请求指标 |
 | `suggest_event_times(date_from, date_to, ...)` | 推荐空闲时间，展开重复日程并避开跨天事件 |
 | `recognize_business_card(image_path / image_base64)` | 可选 OCR 名片识别，返回预填字段 |
+
+#### v3.5 文件与回收站工具（13 个）
+
+| 工具 | 说明 |
+|------|------|
+| `file_read_text(path)` | 读取文本文件内容、编码、大小和换行格式 |
+| `file_save_text(path, content, encoding, expected_mtime)` | 保存文本文件，保留原换行格式并支持冲突检测 |
+| `file_delete(path, confirmed)` | 把文件或目录移到回收站（可恢复） |
+| `file_archive_list(path, password)` | 列出 zip/tar/7z/rar 压缩包内容 |
+| `file_archive_preview(path, entry, password)` | 预览压缩包内文本或图片 |
+| `file_archive_extract(path, entry, password, target_dir, overwrite, confirmed)` | 提取压缩包内单个文件 |
+| `trash_list()` | 列出回收站条目 |
+| `trash_restore(uuid, target_path, conflict_strategy, confirmed)` | 还原回收站条目 |
+| `trash_delete(uuid, confirmed)` | 永久删除单个回收站条目 |
+| `trash_clear(confirmed)` | 清空回收站 |
+| `mount_list()` | 列出挂载点及空间配额 |
+| `mount_set_quota(name, quota_mb, confirmed)` | 设置或清除挂载空间上限 |
+| `media_info(path)` | 读取媒体时长、编码、原生播放与转码信息 |
 
 #### FTP/SFTP 服务器管理（3 个）(v2.5)
 
@@ -1857,7 +1876,7 @@ from .mcp import create_mcp_app
 app.mount("/mcp", create_mcp_app(), name="mcp")
 ```
 
-`create_mcp_app()` 创建 FastMCP 实例，注册全部 45 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
+`create_mcp_app()` 创建 FastMCP 实例，注册全部 58 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
 
 路径变化：`/sse` → `/mcp/sse`，`/messages/` → `/mcp/messages/`。
 
@@ -1891,7 +1910,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 103 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 107 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1900,7 +1919,7 @@ pytest tests/ -v -q
 | `test_fuzzing.py` | 模糊测试：65 种变异输入 × 5 解析入口（vobject vCard/iCal、手动解析、service 入口）= 325 子测试 (v2.5) |
 | `test_memory_leak.py` | 重复创建/销毁 tkinter widget 验证无内存泄漏（tracemalloc + gc 对象追踪）(v2.5)                |
 | `test_ui_snapshot.py` | 像素截图对比 + GUI 控件结构验证；`SNAPSHOT_UPDATE=1` 更新参考图 (v2.5)                       |
-| `_run_mcp_tools_check.py` | MCP 全部 45 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到45个) |
+| `_run_mcp_tools_check.py` | MCP 全部 58 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个) |
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
 | `test_ffmpeg_manager.py` | 自定义路径优先、系统 PATH 回退、zip/tar.xz 提取、平台下载地址、禁用自动下载时不启动 (v3.5) |
 | `test_path_helper.py` | 项目搬家后旧 FTP/SFTP/TFTP 路径按项目名映射到新目录，目标不存在时保持原值 (v3.5) |
@@ -1910,6 +1929,7 @@ pytest tests/ -v -q
 | `test_preview_formats.py` | TIFF/TGA 预览转 PNG，AC3/DTS/MP2/M4R/WV/SWF 识别为媒体 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |
+| `test_mcp_file_tools.py` | MCP 文本读写、压缩包、回收站、挂载配额和媒体信息工具 (v3.5) |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
 | `test_mcp_auth_http.py` | MCP 鉴权中间件 HTTP 测试：401/403/200 状态码、黑白名单、免密 IP、日志落盘 (v2.3)                   |
 | `test_api_scopes.py` | 令牌作用域映射、未分类 API fail-closed、MCP 路径隔离、敏感设置脱敏 (v3.4)                        |
