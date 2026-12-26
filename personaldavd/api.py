@@ -2,7 +2,7 @@
 
 import asyncio, time, uuid, logging, re
 from urllib.parse import urlencode
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from config import SOFTWARE_VERSION, SOFTWARE_NAME
 from services.contact_service import ContactService
@@ -13,7 +13,7 @@ from services.api_token_service import ApiTokenService
 from services.api_scopes import ALL_SCOPES, PROTECTED_SETTING_KEYS, mask_setting
 from services.embeddings import EmbeddingService
 from .models import (
-    ContactOut, ContactCreate, ContactUpdate,
+    ContactOut, ContactCreate, ContactUpdate, ContactOcrOut,
     EventOut, EventCreate, EventUpdate, HealthOut, AuthTokenOut, AuthTokenRequest,
     ServerConfigOut, AuthLogOut, StatsOut, ErrorOut, SystemLogOut,
 )
@@ -425,6 +425,32 @@ async def get_contact(uid: str, token: str = Depends(get_current_token)):
     return out
 
 
+@api_router.post("/contacts/ocr", response_model=ContactOcrOut, summary="识别名片图片")
+async def ocr_contact_card(
+    file: UploadFile = File(...),
+    token: str = Depends(get_current_token),
+):
+    """使用可选 OCR 引擎识别名片，返回预填字段，用户确认后再保存。"""
+    if SettingsService().get_setting("ocr_enabled", "False") != "True":
+        raise HTTPException(403, "名片识别未启用，请先在设置中开启")
+    data = await file.read(10 * 1024 * 1024 + 1)
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "名片图片不能超过 10 MB")
+    if not data:
+        raise HTTPException(400, "图片为空")
+    try:
+        from services.ocr_service import OcrService, OcrUnavailable
+        result = await asyncio.to_thread(OcrService().recognize, data)
+    except OcrUnavailable as exc:
+        raise HTTPException(503, str(exc))
+    except ValueError as exc:
+        raise HTTPException(415, str(exc))
+    except Exception as exc:
+        _logger.exception("名片 OCR 失败")
+        raise HTTPException(500, f"名片识别失败: {exc}")
+    return ContactOcrOut(**result)
+
+
 @api_router.post("/contacts", response_model=dict, summary="创建联系人")
 async def create_contact(body: ContactCreate, token: str = Depends(get_current_token)):
     """通过结构化字段创建联系人，后端自动构建 vCard。"""
@@ -521,6 +547,29 @@ async def list_events(
     raw_list, total = await asyncio.to_thread(svc.get_all_raw_paginated, offset, limit)
     items = [o for r in raw_list if (o := _ical_to_event_out(r))]
     return {"items": items, "total": total}
+
+
+@api_router.get("/events/suggest", summary="推荐空闲会议时间")
+async def suggest_event_times(
+    date_from: str = Query(..., description="起始日期 YYYY-MM-DD"),
+    date_to: str = Query(..., description="结束日期 YYYY-MM-DD"),
+    duration: int = Query(60, ge=15, le=480, description="会议时长（分钟）"),
+    work_start: int = Query(9, ge=0, le=23),
+    work_end: int = Query(18, ge=1, le=24),
+    include_weekends: bool = Query(False),
+    limit: int = Query(5, ge=1, le=20),
+    token: str = Depends(get_current_token),
+):
+    """根据已有日程推荐空闲时段，仅返回建议，不创建事件。"""
+    from services.scheduling_service import SchedulingError, SchedulingService
+    try:
+        slots = await asyncio.to_thread(
+            SchedulingService().suggest,
+            date_from, date_to, duration, work_start, work_end, include_weekends, limit,
+        )
+    except SchedulingError as exc:
+        raise HTTPException(400, str(exc))
+    return {"items": slots}
 
 
 @api_router.get("/events/{uid}", response_model=EventOut, summary="获取单个事件")
@@ -735,7 +784,9 @@ async def system_logs(token: str = Depends(get_current_token)):
 @api_router.get("/stats", response_model=StatsOut, summary="服务器统计信息")
 async def stats(token: str = Depends(get_current_token)):
     from services.stats_service import StatsService
+    from services.system_metrics import metrics_snapshot
     data = await asyncio.to_thread(StatsService().collect)
+    data.update(await asyncio.to_thread(metrics_snapshot))
     return StatsOut(
         **data,
         uptime=time.time() - _start_time,

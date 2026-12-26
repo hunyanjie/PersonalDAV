@@ -16,6 +16,7 @@ from .dav import dav_router
 from .api import api_router
 from .files import files_router
 from .auth import AuthMiddleware
+from .metrics import RequestMetricsMiddleware
 from .logging import StructuredLogger
 from .mcp import create_mcp_app
 from utils.server_registry import server_instance
@@ -93,6 +94,19 @@ def _init_environment(cfg: "DaemonConfig"):
         from services.settings_service import SettingsService
         SettingsService().set_setting("data_dir", cfg.data_dir)
 
+    # Docker/自动化部署可通过环境变量完成首次初始化；已有密码不会被覆盖。
+    from services.settings_service import SettingsService
+    from services.auth_service import AuthService
+    admin_password = os.environ.get("PDAV_ADMIN_PASSWORD", "")
+    if admin_password and not AuthService().is_enabled():
+        AuthService().set_password(admin_password)
+    force_password = os.environ.get("PDAV_FORCE_PASSWORD", "").strip()
+    if force_password:
+        SettingsService().set_setting(
+            "force_password",
+            "True" if force_password.lower() in {"1", "true", "yes", "on"} else "False",
+        )
+
     if cfg.dav_root:
         os.makedirs(cfg.dav_root, exist_ok=True)
         from services.file_mount_service import FileMountService
@@ -101,6 +115,10 @@ def _init_environment(cfg: "DaemonConfig"):
             FileMountService().add_mount(name, cfg.dav_root)
         except ValueError:
             pass  # 同名挂载已存在
+
+    # 修复项目搬家后残留的 FTP/SFTP/TFTP 旧路径。
+    from utils.path_helper import migrate_legacy_local_paths
+    migrate_legacy_local_paths()
 
     # 同步回收站索引（此时 data_dir 已确定）
     from services.trash_service import TrashService
@@ -132,6 +150,8 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     )
     app.state.config = cfg
     app.add_middleware(AuthMiddleware)
+    # 放在鉴权外层，401/403 也会计入请求统计。
+    app.add_middleware(RequestMetricsMiddleware)
 
     @app.exception_handler(Exception)
     async def global_exception_handler(request, exc):
@@ -148,6 +168,13 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     # REST API 与 MCP 独立于 Web 面板开关；关闭 WebUI 只影响 SPA 静态页面。
     app.include_router(api_router, prefix="/api")
     app.include_router(files_router, prefix="/api")
+
+    # 兼容旧版 WebUI/旧标签页：它们会请求根路径 /health。
+    @app.get("/health", include_in_schema=False)
+    async def legacy_health():
+        from .api import health as api_health
+        return await api_health()
+
     app.mount("/mcp", create_mcp_app(), name="mcp")
 
     if cfg.webui_enabled:
@@ -163,7 +190,10 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
 
             @app.get("/", include_in_schema=False)
             async def serve_spa():
-                return FileResponse(os.path.join(webui_dist, "index.html"))
+                return FileResponse(
+                    os.path.join(webui_dist, "index.html"),
+                    headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+                )
 
             @app.get("/manifest.json", include_in_schema=False)
             async def serve_manifest():
@@ -171,7 +201,10 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
 
             @app.get("/sw.js", include_in_schema=False)
             async def serve_sw():
-                return FileResponse(os.path.join(webui_dist, "sw.js"))
+                return FileResponse(
+                    os.path.join(webui_dist, "sw.js"),
+                    headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+                )
 
     app.include_router(dav_router)
     return app

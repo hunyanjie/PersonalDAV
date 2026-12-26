@@ -1,0 +1,29 @@
+services:
+  personaldav:
+    image: personaldav:3.5
+    container_name: personaldav
+    build:
+      context: .
+      args:
+        INSTALL_OCR: "${PDAV_INSTALL_OCR:-false}"
+        INSTALL_FFMPEG: "${PDAV_INSTALL_FFMPEG:-false}"
+    restart: unless-stopped
+    ports:
+      - "${PDAV_PORT:-8000}:8000"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      PDAV_ADMIN_PASSWORD: "${PDAV_ADMIN_PASSWORD:-}"
+      PDAV_FORCE_PASSWORD: "${PDAV_FORCE_PASSWORD:-}"
+    volumes:
+      - personaldav-data:/data
+      - personaldav-files:/dav
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  personaldav-data:
+  personaldav-files:

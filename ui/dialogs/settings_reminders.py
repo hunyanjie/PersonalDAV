@@ -109,6 +109,7 @@ class ReminderPresetSection:
                        command=lambda v=t: [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
 
     def _add_preset_reminder(self):
+        self._tmp_val = None
         dialog = tk.Toplevel(self.dialog); dialog.title('添加预设提醒'); dialog.transient(self.dialog); dialog.grab_set()
         from utils.window_utils import center_window; center_window(dialog, self.dialog)
         ttk.Label(dialog, text="添加预设提醒", font=('Arial', 12, 'bold')).pack(anchor='w', padx=10, pady=(10, 0))
@@ -163,7 +164,10 @@ class ReminderPresetSection:
     def _delete_preset_reminder(self):
         for lb in [self.preset_reminders_listbox, self.preset_allday_reminders_listbox]:
             sel = lb.curselection()
-            if sel: lb.delete(sel[0]); return
+            if sel:
+                lb.delete(sel[0])
+                return
+        messagebox.showinfo("提示", "请先选中要删除的预设项")
 
     def _add_custom_default_reminder(self, is_allday):
         data_list = self._custom_allday_reminders_data if is_allday else self._custom_reminders_data
@@ -181,7 +185,9 @@ class ReminderPresetSection:
         data_list = self._custom_allday_reminders_data if is_allday else self._custom_reminders_data
         listbox = self.custom_default_allday_reminders_listbox if is_allday else self.custom_default_reminders_listbox
         sel = listbox.curselection()
-        if not sel: return
+        if not sel:
+            messagebox.showinfo("提示", "请先选中要编辑的默认提醒")
+            return
         idx = sel[0]
         try:
             initial_data = data_list[idx].copy()
@@ -203,9 +209,11 @@ class ReminderPresetSection:
         data_list = self._custom_allday_reminders_data if is_allday else self._custom_reminders_data
         listbox = self.custom_default_allday_reminders_listbox if is_allday else self.custom_default_reminders_listbox
         sel = listbox.curselection()
-        if sel:
-            del data_list[sel[0]]
-            self._refresh_custom_listbox(listbox, data_list)
+        if not sel:
+            messagebox.showinfo("提示", "请先选中要删除的默认提醒")
+            return
+        del data_list[sel[0]]
+        self._refresh_custom_listbox(listbox, data_list)
 
     def _refresh_custom_listbox(self, listbox, data_list):
         listbox.delete(0, tk.END)

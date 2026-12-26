@@ -6,6 +6,7 @@ import io
 import os
 import shutil
 import mimetypes
+import re
 import tarfile
 import tempfile
 import zipfile
@@ -13,9 +14,10 @@ import subprocess
 from urllib.parse import quote
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from .auth import get_current_token
 from .config import DaemonConfig
+from utils.http_helpers import content_disposition
 
 _MAX_TEXT_BYTES = 5 * 1024 * 1024
 _ARCHIVE_EXTS = {".zip", ".tar", ".gz", ".tgz", ".bz2", ".tbz2", ".xz", ".txz", ".7z", ".rar"}
@@ -28,6 +30,28 @@ files_router = APIRouter(tags=["文件管理"])
 def _mount_svc():
     from services.file_mount_service import FileMountService
     return FileMountService()
+
+
+def _remote_svc():
+    from services.remote_browse_service import RemoteBrowseService
+    return RemoteBrowseService()
+
+
+def _resolve_read_abs(path: str, want_file: bool = False) -> str:
+    """读取远程文件时先缓存到本地，再复用现有的文本/卡片/媒体处理。"""
+    from services.remote_browse_service import is_remote_path, split_remote_path
+    if is_remote_path(path):
+        key, sub = split_remote_path(path)
+        try:
+            abs_path = _remote_svc().fetch(key, sub)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e))
+        except (OSError, ValueError) as e:
+            raise HTTPException(502, str(e))
+        if want_file and not os.path.isfile(abs_path):
+            raise HTTPException(404, "文件不存在")
+        return abs_path
+    return _resolve_abs(path, want_file)
 
 
 def _resolve_abs(path: str, want_file: bool = False) -> str:
@@ -59,6 +83,29 @@ def _decode_text_bytes(raw: bytes) -> tuple[str, str]:
     raise HTTPException(415, "无法识别文本编码")
 
 
+def _detect_line_ending(abs_path: str) -> str:
+    """读取文件开头判断换行风格，避免保存时把 CRLF 文件改成 LF。"""
+    try:
+        with open(abs_path, "rb") as f:
+            sample = f.read(16384)
+    except OSError:
+        return "LF"
+    if b"\r\n" in sample:
+        return "CRLF"
+    if b"\r" in sample:
+        return "CR"
+    return "LF"
+
+
+def _normalize_line_ending(content: str, line_ending: str) -> str:
+    """把编辑器里统一成 \\n 的内容还原成原文件的换行风格。"""
+    if line_ending == "CRLF":
+        return re.sub(r"\r\n|\r|\n", "\r\n", content)
+    if line_ending == "CR":
+        return re.sub(r"\r\n|\r|\n", "\r", content)
+    return re.sub(r"\r\n|\r", "\n", content)
+
+
 def _read_text_file(abs_path: str, max_bytes: int = _MAX_TEXT_BYTES) -> dict:
     size = os.path.getsize(abs_path)
     if size > max_bytes:
@@ -72,11 +119,18 @@ def _read_text_file(abs_path: str, max_bytes: int = _MAX_TEXT_BYTES) -> dict:
         "encoding": encoding,
         "size": size,
         "mtime": stat.st_mtime,
+        "line_ending": _detect_line_ending(abs_path),
     }
 
 
-def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8") -> None:
-    data = content.encode(encoding)
+def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8", line_ending: str | None = None) -> None:
+    if line_ending is None:
+        line_ending = _detect_line_ending(abs_path) if os.path.exists(abs_path) else "LF"
+    content = _normalize_line_ending(content, line_ending)
+    try:
+        data = content.encode(encoding)
+    except UnicodeEncodeError:
+        raise HTTPException(400, f"内容包含 {encoding} 无法表示的字符，未保存")
     if len(data) > _MAX_TEXT_BYTES:
         raise HTTPException(413, f"文本内容超过 {_MAX_TEXT_BYTES // (1024 * 1024)} MB，未保存")
     fd, tmp_path = tempfile.mkstemp(prefix=".pdav-edit-", dir=os.path.dirname(abs_path))
@@ -345,9 +399,25 @@ async def list_files(
 
     if path == "/" or path == "":
         items = await asyncio.to_thread(_mount_svc().get_root_entries)
+        try:
+            items = list(items) + await asyncio.to_thread(_remote_svc().root_entries)
+        except Exception:
+            pass
         if logger:
             logger.debug(f"Root entries: {len(items)} items")
         return items
+
+    from services.remote_browse_service import is_remote_path, split_remote_path
+    if path == "/@remote":
+        return await asyncio.to_thread(_remote_svc().root_entries)
+    if is_remote_path(path):
+        key, sub = split_remote_path(path)
+        try:
+            return await asyncio.to_thread(_remote_svc().list, key, sub)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e))
+        except (OSError, ValueError) as e:
+            raise HTTPException(502, str(e))
 
     def _list():
         svc = _mount_svc()
@@ -380,24 +450,174 @@ async def list_files(
     return await asyncio.to_thread(_list)
 
 
+def _media_service():
+    from services.media_service import MediaService
+    return MediaService()
+
+
+def _resolve_media(path: str) -> str:
+    from services.media_service import is_media_path
+    abs_path = _resolve_read_abs(path, want_file=True)
+    if not is_media_path(abs_path):
+        raise HTTPException(415, "该文件不是可播放的媒体格式")
+    return abs_path
+
+
+@files_router.get("/files/media/ffmpeg", summary="检测 ffmpeg 环境")
+async def ffmpeg_status(
+    path: str | None = Query(None, description="临时检测的用户路径，不写入设置"),
+    token: str = Depends(get_current_token),
+):
+    from services.ffmpeg_manager import FFmpegManager
+    return await asyncio.to_thread(FFmpegManager.status, path)
+
+
+@files_router.post("/files/media/ffmpeg/install", summary="自动下载 ffmpeg")
+async def ffmpeg_install(
+    token: str = Depends(get_current_token),
+):
+    from services.ffmpeg_manager import FFmpegManager
+    return await asyncio.to_thread(FFmpegManager.start_install)
+
+
+@files_router.get("/files/media/info", summary="媒体播放信息")
+async def media_info(
+    path: str = Query(..., description="文件路径"),
+    token: str = Depends(get_current_token),
+):
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    return await asyncio.to_thread(_media_service().info, abs_path)
+
+
+@files_router.post("/files/media/hls", summary="开始 HLS 转码")
+async def media_hls_start(
+    body: dict,
+    token: str = Depends(get_current_token),
+):
+    path = str(body.get("path") or "")
+    if not path:
+        raise HTTPException(400, "缺少 path")
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    return await asyncio.to_thread(_media_service().start_hls, abs_path, bool(body.get("force")))
+
+
+@files_router.get("/files/media/hls/status", summary="查询 HLS 转码状态")
+async def media_hls_status(
+    path: str = Query(..., description="文件路径"),
+    token: str = Depends(get_current_token),
+):
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    return await asyncio.to_thread(_media_service().hls_status, abs_path)
+
+
+@files_router.get("/files/media/hls/{key}/{name}", summary="HLS 播放列表与分片")
+async def media_hls_file(
+    key: str,
+    name: str,
+    token: str = Depends(get_current_token),
+):
+    item = await asyncio.to_thread(_media_service().hls_file, key, name)
+    if item is None:
+        raise HTTPException(404, "HLS 文件不存在")
+    file_path, ctype = item
+    if name.endswith(".m3u8") and token and token != "bypass":
+        # Safari 原生 HLS 不会为分片补 Authorization，把短令牌写进分片地址。
+        def _rewrite():
+            with open(file_path, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            out = []
+            for line in lines:
+                if line and not line.startswith("#"):
+                    line = f"{line}?token={quote(token)}"
+                out.append(line)
+            return "\n".join(out) + "\n"
+        content = await asyncio.to_thread(_rewrite)
+        return Response(
+            content,
+            media_type=ctype,
+            headers={"Cache-Control": "private, no-cache"},
+        )
+    return FileResponse(
+        file_path,
+        media_type=ctype,
+        headers={"Cache-Control": "private, max-age=60"},
+    )
+
+
+@files_router.get("/files/media", summary="媒体文件字节流（支持 Range）")
+async def media_stream(
+    path: str = Query(..., description="文件路径"),
+    request: Request = None,
+    token: str = Depends(get_current_token),
+):
+    from services.media_service import media_mime, parse_range
+
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    size = os.path.getsize(abs_path)
+    mime = media_mime(abs_path) or "application/octet-stream"
+    range_header = request.headers.get("range", "") if request else ""
+    selected = parse_range(range_header, size) if range_header else None
+    if range_header and selected is None:
+        return Response(
+            status_code=416,
+            headers={"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"},
+        )
+
+    start, end = selected if selected else (0, size - 1)
+    length = max(0, end - start + 1)
+    status = 206 if selected else 200
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(length),
+        "Cache-Control": "private, max-age=0",
+        "Content-Disposition": content_disposition(os.path.basename(abs_path), "inline"),
+    }
+    if selected:
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+
+    def _iter():
+        with open(abs_path, "rb") as f:
+            f.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = f.read(min(64 * 1024, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                yield chunk
+
+    return StreamingResponse(_iter(), status_code=status, media_type=mime, headers=headers)
+
+
+@files_router.head("/files/media", summary="媒体文件元信息")
+async def media_head(
+    path: str = Query(..., description="文件路径"),
+    token: str = Depends(get_current_token),
+):
+    from services.media_service import media_mime
+
+    abs_path = await asyncio.to_thread(_resolve_media, path)
+    size = os.path.getsize(abs_path)
+    return Response(
+        headers={
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(size),
+            "Content-Type": media_mime(abs_path) or "application/octet-stream",
+        },
+    )
+
+
 @files_router.get("/files/download", summary="下载文件")
 async def download_file(
     path: str = Query(..., description="文件路径"),
     token: str = Depends(get_current_token),
 ):
     def _resolve():
-        svc = _mount_svc()
-        try:
-            _, abs_path = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        if not os.path.isfile(abs_path):
-            raise HTTPException(404, "文件不存在")
-        return abs_path
+        return _resolve_read_abs(path, want_file=True)
     abs_path = await asyncio.to_thread(_resolve)
     from fastapi.responses import FileResponse
-    filename = os.path.basename(abs_path)
-    return FileResponse(abs_path, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    filename = os.path.basename(path.rstrip("/")) or os.path.basename(abs_path)
+    return FileResponse(abs_path, headers={"Content-Disposition": content_disposition(filename)}, media_type=mimetypes.guess_type(abs_path)[0])
 
 
 # MIME fallback for extensions mimetypes may miss on Windows
@@ -413,7 +633,27 @@ _MIME_OVERRIDES = {
     '.txt': 'text/plain',
     '.bmp': 'image/bmp',
     '.webp': 'image/webp',
+    '.avif': 'image/avif',
+    '.mobileconfig': 'text/plain',
+    '.plist': 'text/plain',
 }
+
+
+def _convert_preview_image(abs_path: str) -> Response:
+    """把浏览器不能直接显示的 TIFF/TGA 预览转成 PNG。"""
+    from PIL import Image
+
+    with Image.open(abs_path) as image:
+        image.seek(0)
+        if image.mode not in ("RGB", "RGBA"):
+            image = image.convert("RGBA")
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+    return Response(
+        content=buffer.getvalue(),
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=60"},
+    )
 
 
 @files_router.get("/files/preview", summary="预览文件内容")
@@ -423,23 +663,19 @@ async def preview_file(
 ):
     def _preview():
         from services.settings_service import SettingsService as _SS
-        svc = _mount_svc()
-        try:
-            _, abs_path = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        if not os.path.isfile(abs_path):
-            raise HTTPException(404, "文件不存在")
+        abs_path = _resolve_read_abs(path, want_file=True)
         return (abs_path, _SS().get_setting("office_preview_mode", "off"))
 
     abs_path, office_mode = await asyncio.to_thread(_preview)
-    _, ext = os.path.splitext(abs_path)
-    ctype = mimetypes.guess_type(abs_path)[0] or _MIME_OVERRIDES.get(ext.lower())
+    ext = os.path.splitext(abs_path)[1].lower()
+    if ext in {".tif", ".tiff", ".tga"}:
+        return await asyncio.to_thread(_convert_preview_image, abs_path)
+    ctype = mimetypes.guess_type(abs_path)[0] or _MIME_OVERRIDES.get(ext)
     if ctype and ctype.startswith(("text/", "image/", "application/pdf")):
         return FileResponse(abs_path, media_type=ctype)
 
     # Office document preview
-    if ext.lower() in _OFFICE_EXTS:
+    if ext in _OFFICE_EXTS:
         if office_mode == "libreoffice":
             if not shutil.which("soffice"):
                 raise HTTPException(415, "需要 LibreOffice: soffice 未安装")
@@ -475,7 +711,7 @@ async def read_text_file(
     token: str = Depends(get_current_token),
 ):
     def _read():
-        abs_path = _resolve_abs(path, want_file=True)
+        abs_path = _resolve_read_abs(path, want_file=True)
         payload = _read_text_file(abs_path)
         payload["path"] = path
         return payload
@@ -523,7 +759,7 @@ async def archive_list(
     if not path:
         raise HTTPException(400, "缺少 path")
     def _list():
-        return _list_archive(_resolve_abs(path, want_file=True), password)
+        return _list_archive(_resolve_read_abs(path, want_file=True), password)
     return await asyncio.to_thread(_list)
 
 
@@ -538,7 +774,7 @@ async def archive_preview(
     if not path or not entry:
         raise HTTPException(400, "缺少 path 或 entry")
     def _preview():
-        raw, ctype = _read_archive_entry(_resolve_abs(path, want_file=True), entry, password)
+        raw, ctype = _read_archive_entry(_resolve_read_abs(path, want_file=True), entry, password)
         if len(raw) > 10 * 1024 * 1024:
             raise HTTPException(413, "压缩包内文件超过 10 MB，请先解压")
         if ctype.startswith("text/") or entry.lower().endswith(
@@ -577,9 +813,9 @@ async def archive_extract(
     if not path or not entry:
         raise HTTPException(400, "缺少 path 或 entry")
     def _extract():
-        archive_abs = _resolve_abs(path, want_file=True)
+        archive_abs = _resolve_read_abs(path, want_file=True)
         if target_dir:
-            target_abs = _resolve_abs(target_dir)
+            target_abs = _resolve_read_abs(target_dir)
         else:
             target_abs = os.path.dirname(archive_abs)
         if not os.path.isdir(target_abs):
@@ -608,7 +844,7 @@ async def read_card(
     token: str = Depends(get_current_token),
 ):
     def _read():
-        abs_path = _resolve_abs(path, want_file=True)
+        abs_path = _resolve_read_abs(path, want_file=True)
         ext = os.path.splitext(abs_path)[1].lower()
         if ext not in _CARD_EXTS:
             raise HTTPException(415, "不是联系人/日历文件")

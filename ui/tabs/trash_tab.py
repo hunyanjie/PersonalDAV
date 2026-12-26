@@ -44,7 +44,9 @@ class TrashTab(BaseTreeTab):
 
     def restore_selected(self):
         sel = self.tree.selection()
-        if not sel: return
+        if not sel:
+            messagebox.showwarning("提示", "请先选择要还原的文件", parent=self)
+            return
         for iid in sel:
             uid = self.tree.item(iid, "values")[1]
             TrashService.restore(uid)
@@ -64,7 +66,9 @@ class TrashTab(BaseTreeTab):
 
     def delete_permanent(self):
         sel = self.tree.selection()
-        if not sel: return
+        if not sel:
+            messagebox.showwarning("提示", "请先选择要永久删除的文件", parent=self)
+            return
         if not messagebox.askyesno("确认", "永久删除？", parent=self): return
         for iid in sel:
             uid = self.tree.item(iid, "values")[1]

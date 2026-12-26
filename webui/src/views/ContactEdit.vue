@@ -107,6 +107,24 @@ export default {
           this.avatarUrl = `data:image/jpeg;base64,${this.form.photo}`
         }
       } catch(e) {}
+    } else {
+      const raw = sessionStorage.getItem('pdav-contact-prefill')
+      if (raw) {
+        try {
+          const prefilled = JSON.parse(raw)
+          this.form = {
+            ...this.form,
+            full_name: prefilled.full_name || '',
+            email: prefilled.email || '',
+            phone: prefilled.phone || '',
+            org: prefilled.org || '',
+            address: prefilled.address || '',
+            note: prefilled.note || '',
+          }
+          this.$nextTick(() => window.showToast('已填入名片识别结果，请核对后保存', 'success'))
+        } catch (e) {}
+        sessionStorage.removeItem('pdav-contact-prefill')
+      }
     }
   },
   methods: {

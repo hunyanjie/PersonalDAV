@@ -136,6 +136,18 @@
               </div>
             </div>
 
+            <div class="reminder-card" style="margin-top: 20px;">
+              <h4>浏览器日程提醒</h4>
+              <label class="reminder-check-row">
+                <input type="checkbox" :checked="browserNotificationsEnabled"
+                  @change="toggleBrowserNotifications" />
+                页面可见时允许用系统通知提醒即将开始的日程
+              </label>
+              <p class="form-hint" style="margin: 6px 0 0;">
+                勾选后才会请求浏览器授权；页面最小化或切到后台时不会发送通知，也不会自动把浏览器带回前台。
+              </p>
+            </div>
+
             <button class="btn-sm btn-primary" style="margin-top: 24px;" @click="saveReminderSettings">保存提醒设置</button>
           </section>
 
@@ -342,6 +354,66 @@
           </section>
 
 
+          <!-- Media tools -->
+          <section v-if="activeSection === 'media'" class="config-section">
+            <h3><Film :size="20" /> 媒体工具</h3>
+            <div class="info-banner">
+              <Info :size="16" />
+              <span>mp4/webm 等浏览器原生支持的格式可直接播放；mkv、avi、wmv 等格式需要 ffmpeg 转码。程序会先自动检测系统里已有的 ffmpeg。</span>
+            </div>
+
+            <div class="ffmpeg-status-card glass">
+              <div class="ffmpeg-status-head">
+                <span class="status-dot" :class="ffmpegStatus.available ? 'ok' : 'fail'"></span>
+                <strong>{{ ffmpegStatus.available ? 'ffmpeg 已就绪' : '未检测到 ffmpeg' }}</strong>
+                <span v-if="ffmpegStatus.version" class="ffmpeg-version">{{ ffmpegStatus.version }}</span>
+              </div>
+              <div v-if="ffmpegStatus.path" class="ffmpeg-path">路径：<code>{{ ffmpegStatus.path }}</code></div>
+              <div v-if="ffmpegStatus.install && ffmpegStatus.install.status === 'downloading'" class="ffmpeg-install-line">
+                {{ ffmpegStatus.install.message || '正在下载 ffmpeg…' }}
+                <span v-if="ffmpegStatus.install.progress">（{{ ffmpegStatus.install.progress }}%）</span>
+              </div>
+              <div v-if="ffmpegStatus.install && ffmpegStatus.install.status === 'error'" class="ffmpeg-error">
+                自动下载失败：{{ ffmpegStatus.install.error }}
+              </div>
+              <div class="ffmpeg-actions">
+                <button class="btn-sm" @click="loadFFmpeg" :disabled="ffmpegChecking">
+                  <RotateCw :size="14" :class="{ spinning: ffmpegChecking }" /> 重新检测
+                </button>
+                <button v-if="!ffmpegStatus.available && ffmpegStatus.download_supported" class="btn-sm btn-primary"
+                  @click="installFFmpeg" :disabled="ffmpegInstalling">
+                  <Download :size="14" /> {{ ffmpegInstalling ? '下载中…' : `自动下载（约 ${ffmpegStatus.download_size_mb || 150} MB）` }}
+                </button>
+                <span v-if="!ffmpegStatus.download_supported" class="ffmpeg-hint">当前平台请按下方指引手动安装。</span>
+              </div>
+            </div>
+
+            <div class="ffmpeg-form">
+              <label>ffmpeg 路径</label>
+              <div class="ffmpeg-path-input">
+                <input v-model="ffmpegPath" placeholder="留空自动检测；可填写 ffmpeg.exe 完整路径或所在目录" />
+                <button class="btn-sm" @click="saveFFmpegPath">保存并检测</button>
+              </div>
+              <p class="ffmpeg-hint">
+                填写后会优先使用该路径；留空时依次查找系统 PATH 和程序数据目录。
+                <span v-if="ffmpegStatus.configured_path && !ffmpegStatus.configured_valid" class="ffmpeg-warn">
+                  当前填写的路径无法执行 ffmpeg，请检查。
+                </span>
+              </p>
+              <label class="ffmpeg-check">
+                <input type="checkbox" v-model="ffmpegAutoDownload" @change="saveFFmpegAutoDownload" />
+                找不到 ffmpeg 时自动下载（下载到数据目录的 tools/ffmpeg）
+              </label>
+            </div>
+
+            <div class="ffmpeg-guide">
+              <h4>安装指引</h4>
+              <ul>
+                <li v-for="(line, i) in (ffmpegStatus.guide || [])" :key="i">{{ line }}</li>
+              </ul>
+            </div>
+          </section>
+
           <!-- Auth Logs -->
           <section v-if="activeSection === 'logs'" class="config-section">
             <div class="section-header">
@@ -451,9 +523,10 @@
 import { 
   Server, Sliders, FolderTree, Bot, ShieldCheck, 
   Terminal, Palette, Info, Pencil, Trash2, Plus, 
-  RotateCw, RotateCcw, Download, Smartphone, Bell
+  RotateCw, RotateCcw, Download, Smartphone, Bell, Film
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [
   { name: '经典蓝', h: 210, s: 88, l: 52 },
@@ -469,6 +542,7 @@ const PRESETS = [
 const SETTING_DEFS = [
   { key: 'auto_start_server', label: '启动时自动运行服务器', type: 'check' },
   { key: 'auto_check_update', label: '自动检查更新', type: 'check' },
+  { key: 'ocr_enabled', label: '启用名片识别（需安装 OCR 可选依赖）', type: 'check' },
   { key: 'default_status', label: '默认事件状态', type: 'combo', options: [
     { text: '已确认', val: 'CONFIRMED' }, { text: '暂定', val: 'TENTATIVE' }, { text: '已取消', val: 'CANCELLED' }
   ]},
@@ -495,7 +569,7 @@ export default {
   components: { 
     Server, Sliders, FolderTree, Bot, ShieldCheck, 
     Terminal, Palette, Info, Pencil, Trash2, Plus, 
-    RotateCw, RotateCcw, Download, Smartphone
+    RotateCw, RotateCcw, Download, Smartphone, Film
   },
   data: () => ({
     activeSection: 'server',
@@ -503,6 +577,7 @@ export default {
       { id: 'server', label: '核心配置', iconComp: 'Server' },
       { id: 'app', label: '通用选项', iconComp: 'Sliders' },
       { id: 'mounts', label: '文件挂载', iconComp: 'FolderTree' },
+      { id: 'media', label: '媒体工具', iconComp: 'Film' },
       { id: 'reminders', label: '提醒设置', iconComp: 'Bell' },
       { id: 'apple-config', label: 'Apple 配置', iconComp: 'Smartphone' },
       { id: 'mcp', label: 'AI 服务', iconComp: 'Bot' },
@@ -549,8 +624,15 @@ export default {
     reminderAlldayPresets: [],
     defaultReminders: [],
     defaultAlldayReminders: [],
+    browserNotificationsEnabled: false,
     defaultReminderOptions: ["日程发生时", "5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"],
     defaultAlldayOptions: ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"],
+    ffmpegStatus: {},
+    ffmpegPath: '',
+    ffmpegAutoDownload: false,
+    ffmpegChecking: false,
+    ffmpegInstalling: false,
+    _ffmpegTimer: null,
     presets: PRESETS,
     themeH: 210,
     themeS: 88,
@@ -575,18 +657,39 @@ export default {
       return `linear-gradient(to right, ${stops.join(', ')})`
     },
   },
-  async mounted() { 
+  created() {
+    const hashQuery = (window.location.hash.split('?')[1] || '')
+    const wantedSection = new URLSearchParams(hashQuery).get('section') ||
+      this.$route?.query?.section || localStorage.getItem('pdav-settings-section')
+    if (wantedSection) {
+      localStorage.removeItem('pdav-settings-section')
+      if (this.sections.some(s => s.id === wantedSection)) this.activeSection = wantedSection
+    }
+  },
+  async mounted() {
+    this.browserNotificationsEnabled = isBrowserNotificationEnabled()
     this.loadTheme()
     await this.load()
     await this.loadMounts()
+    this.loadFFmpeg()
     this.loadApiTokens()
     this._logTimer = setInterval(() => {
       if (this.activeSection === 'syslogs') this.loadSystemLogs()
     }, 5000)
   },
-  beforeUnmount() { clearInterval(this._logTimer) },
+  beforeUnmount() {
+    clearInterval(this._logTimer)
+    clearInterval(this._ffmpegTimer)
+  },
   watch: {
-    activeSection(n) { if (n === 'mounts') this.loadMounts() },
+    activeSection(n) {
+      if (n === 'mounts') this.loadMounts()
+      if (n === 'media') this.loadFFmpeg()
+    },
+    '$route'(to) {
+      const n = to?.query?.section
+      if (n && this.sections.some(s => s.id === n)) this.activeSection = n
+    },
   },
   methods: {
     async load() {
@@ -600,11 +703,73 @@ export default {
           else if (d.type === 'number') processed[d.key] = parseInt(raw[d.key]) || 0
         })
         this.settings = processed
+        this.ffmpegPath = raw.ffmpeg_path || ''
+        this.ffmpegAutoDownload = String(raw.ffmpeg_auto_download || 'False').toLowerCase() === 'true'
         this.loadReminderSettings(raw)
       } catch(e) {}
       await this.loadLogs()
       await this.loadSystemLogs()
       this.loading = false
+    },
+    async loadFFmpeg() {
+      this.ffmpegChecking = true
+      try {
+        const st = await api.ffmpegStatus()
+        this.ffmpegStatus = st || {}
+        this.ffmpegInstalling = st?.install?.status === 'downloading'
+        if (this.ffmpegInstalling) this.startFFmpegPolling()
+        else clearInterval(this._ffmpegTimer)
+      } catch(e) {
+        this.ffmpegStatus = { available: false, install: { status: 'error', error: e.message || String(e) }, guide: [] }
+      } finally {
+        this.ffmpegChecking = false
+      }
+    },
+    startFFmpegPolling() {
+      clearInterval(this._ffmpegTimer)
+      this._ffmpegTimer = setInterval(async () => {
+        try {
+          const st = await api.ffmpegStatus()
+          this.ffmpegStatus = st || {}
+          const state = st?.install?.status
+          this.ffmpegInstalling = state === 'downloading'
+          if (state === 'ready' || state === 'error' || state === 'unsupported') {
+            clearInterval(this._ffmpegTimer)
+            if (state === 'ready') window.showToast('ffmpeg 已就绪，可以转码播放视频了', 'success')
+            if (state === 'error') window.showToast('ffmpeg 下载失败：' + (st.install.error || ''), 'error')
+          }
+        } catch(e) {
+          clearInterval(this._ffmpegTimer)
+          this.ffmpegInstalling = false
+        }
+      }, 1500)
+    },
+    async installFFmpeg() {
+      this.ffmpegInstalling = true
+      try {
+        const st = await api.installFFmpeg()
+        this.ffmpegStatus = { ...this.ffmpegStatus, install: st }
+        this.ffmpegInstalling = st?.status === 'downloading'
+        if (this.ffmpegInstalling) this.startFFmpegPolling()
+        else await this.loadFFmpeg()
+      } catch(e) {
+        this.ffmpegInstalling = false
+        window.showToast('启动下载失败：' + (e.message || e), 'error')
+      }
+    },
+    async saveFFmpegPath() {
+      try {
+        await api.updateSetting('ffmpeg_path', this.ffmpegPath.trim())
+        await this.loadFFmpeg()
+        window.showToast('ffmpeg 路径已保存并检测', 'success')
+      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+    },
+    async saveFFmpegAutoDownload() {
+      try {
+        await api.updateSetting('ffmpeg_auto_download', this.ffmpegAutoDownload ? 'True' : 'False')
+        await this.loadFFmpeg()
+        window.showToast(this.ffmpegAutoDownload ? '已开启自动下载' : '已关闭自动下载', 'success')
+      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
     },
     loadReminderSettings(raw) {
       const parse = v => String(v || '').split(';').map(s => s.trim()).filter(Boolean)
@@ -612,6 +777,33 @@ export default {
       this.reminderAlldayPresets = parse(raw.preset_allday_reminders)
       this.defaultReminders = parse(raw.default_reminders)
       this.defaultAlldayReminders = parse(raw.default_allday_reminders)
+    },
+    async toggleBrowserNotifications(event) {
+      const wanted = event.target.checked
+      if (!wanted) {
+        await setBrowserNotificationsEnabled(false)
+        this.browserNotificationsEnabled = false
+        window.showToast('已关闭浏览器通知', 'info')
+        return
+      }
+      if (!('Notification' in window)) {
+        event.target.checked = false
+        window.showToast('当前浏览器不支持系统通知', 'warning')
+        return
+      }
+      const result = await setBrowserNotificationsEnabled(true)
+      if (result === 'granted') {
+        this.browserNotificationsEnabled = true
+        window.showToast('浏览器日程提醒已开启', 'success')
+      } else {
+        await setBrowserNotificationsEnabled(false)
+        this.browserNotificationsEnabled = false
+        event.target.checked = false
+        const message = result === 'denied'
+          ? '浏览器已拒绝通知权限，请在浏览器设置中允许此网站通知'
+          : '没有获得浏览器通知权限'
+        window.showToast(message, 'warning')
+      }
     },
     async saveReminderSettings() {
       const join = arr => arr.map(s => String(s || '').trim()).filter(Boolean).join(';')
@@ -1022,7 +1214,28 @@ export default {
 .apple-guide { margin-top: 20px; padding: 20px; border: 1px solid var(--border-base); border-radius: var(--radius-md); }
 .apple-guide ol { margin: 10px 0 0; padding-left: 22px; color: var(--text-secondary); font-size: 13px; line-height: 1.9; }
 
+/* Media tools */
+.ffmpeg-status-card { margin-top: 18px; padding: 18px; border: 1px solid var(--border-base); border-radius: var(--radius-md); }
+.ffmpeg-status-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ffmpeg-status-head strong { font-size: 15px; color: var(--text-primary); }
+.ffmpeg-version { font-size: 12px; color: var(--text-tertiary); }
+.ffmpeg-path { margin-top: 8px; font-size: 12px; color: var(--text-secondary); word-break: break-all; }
+.ffmpeg-path code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+.ffmpeg-install-line { margin-top: 8px; font-size: 13px; color: var(--brand); }
+.ffmpeg-error { margin-top: 8px; font-size: 12px; color: #d64545; word-break: break-all; }
+.ffmpeg-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.ffmpeg-form { margin-top: 22px; }
+.ffmpeg-form > label, .ffmpeg-guide h4 { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.ffmpeg-path-input { display: flex; gap: 8px; margin-top: 8px; }
+.ffmpeg-path-input input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: #fff; color: var(--text-primary); }
+.ffmpeg-hint { margin-top: 8px; font-size: 12px; color: var(--text-tertiary); line-height: 1.6; }
+.ffmpeg-warn { color: #d64545; }
+.ffmpeg-check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 400 !important; color: var(--text-primary); }
+.ffmpeg-guide { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-base); }
+.ffmpeg-guide ul { margin: 8px 0 0; padding-left: 20px; font-size: 12px; color: var(--text-secondary); line-height: 1.8; }
+
 @media (max-width: 768px) {
   .reminder-grid { grid-template-columns: 1fr; }
+  .ffmpeg-path-input { flex-direction: column; }
 }
 </style>

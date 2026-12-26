@@ -82,7 +82,11 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     ("POST", "/api/files/mounts", "files:manage"),
     ("PUT", "/api/files/mounts", "files:manage"),
     ("DELETE", "/api/files/mounts", "files:manage"),
-    # 文件内容 / 压缩包 / 卡片
+    # 文件内容 / 媒体 / 压缩包 / 卡片
+    ("GET", "/api/files/media", "files:read"),
+    ("HEAD", "/api/files/media", "files:read"),
+    ("POST", "/api/files/media/ffmpeg", "settings:write"),
+    ("POST", "/api/files/media/hls", "files:read"),
     ("GET", "/api/files/text", "files:read"),
     ("PUT", "/api/files/text", "files:upload"),
     ("POST", "/api/files/archive/list", "files:read"),
@@ -98,6 +102,7 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     ("PUT", "/api/files/rename", "files:rename"),
     ("DELETE", "/api/files", "files:delete"),
     # 联系人与日程
+    ("POST", "/api/contacts/ocr", "contacts:create"),
     ("GET", "/api/contacts", "contacts:read"),
     ("HEAD", "/api/contacts", "contacts:read"),
     ("POST", "/api/contacts", "contacts:create"),

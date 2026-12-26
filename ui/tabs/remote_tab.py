@@ -178,16 +178,18 @@ class RemoteTab(ttk.Frame):
         mounts_frame = ttk.LabelFrame(self, text="已挂载的共享 / 连接记录")
         mounts_frame.pack(fill=tk.X, padx=10, pady=(5, 10))
 
-        mounts_columns = ("protocol", "server", "share", "mount_point")
+        mounts_columns = ("protocol", "server", "username", "share", "mount_point")
         self.mounts_tree = ttk.Treeview(mounts_frame, columns=mounts_columns, show="headings", height=4)
         self.mounts_tree.heading("protocol", text="协议")
         self.mounts_tree.heading("server", text="服务器")
-        self.mounts_tree.heading("share", text="路径")
-        self.mounts_tree.heading("mount_point", text="挂载点")
+        self.mounts_tree.heading("username", text="用户名")
+        self.mounts_tree.heading("share", text="共享 / 连接地址")
+        self.mounts_tree.heading("mount_point", text="挂载点 / 状态")
         self.mounts_tree.column("protocol", width=60)
-        self.mounts_tree.column("server", width=150)
-        self.mounts_tree.column("share", width=150)
-        self.mounts_tree.column("mount_point", width=200)
+        self.mounts_tree.column("server", width=160)
+        self.mounts_tree.column("username", width=120)
+        self.mounts_tree.column("share", width=240)
+        self.mounts_tree.column("mount_point", width=220)
         self.mounts_tree.pack(fill=tk.X, padx=5, pady=5)
 
         mounts_btn_frame = ttk.Frame(mounts_frame)
@@ -223,10 +225,18 @@ class RemoteTab(ttk.Frame):
         if server == "0.0.0.0":
             server = "127.0.0.1"
 
+        port = self.port_var.get().strip() or str(self.PROTOCOLS.get(self._current_protocol, "21"))
+        try:
+            port_num = int(port)
+            if not 1 <= port_num <= 65535:
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning("提示", "请输入有效的端口（1-65535）", parent=self)
+            return
+
         self.connect_btn.config(state=tk.DISABLED, text="连接中...")
         username = self.username_var.get().strip() or "anonymous"
         password = self.password_var.get()
-        port = self.port_var.get().strip() or str(self.PROTOCOLS.get(self._current_protocol, "21"))
 
         threading.Thread(
             target=self._connect_thread,

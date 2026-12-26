@@ -62,6 +62,8 @@ SIMPLE_SETTINGS = [
                default=False, db_default="False", columnspan=2),
     SettingDef("default_force_reminder", "默认勾选强制提醒", "check", "基本设置",
                default=False, db_default="False", columnspan=2),
+    SettingDef("ocr_enabled", "启用名片识别（需安装 OCR 可选依赖）", "check", "基本设置",
+               default=False, db_default="False", columnspan=2),
     SettingDef("_sep2", "", "sep", "基本设置"),
     SettingDef("auto_start_app", "开机时自动启动程序", "check", "服务器控制",
                default=False, db_default="False"),
@@ -91,6 +93,11 @@ SIMPLE_SETTINGS = [
                display_map={"1": "1", "3": "3", "5": "5", "7": "7", "14": "14", "30": "30", "custom": "自定义"}),
     SettingDef("trash_retention_custom", "自定义保留天数:", "entry", "服务器控制",
                default="30", width=10),
+    # ========== 媒体工具 ==========
+    SettingDef("ffmpeg_path", "ffmpeg 路径（留空自动检测）:", "entry", "媒体工具",
+               default="", width=55),
+    SettingDef("ffmpeg_auto_download", "找不到 ffmpeg 时自动下载", "check", "媒体工具",
+               default=False, db_default="False"),
 ]
 
 
@@ -120,6 +127,7 @@ class SettingsDialog(tk.Toplevel):
         mcp_frame = ttk.Frame(notebook); notebook.add(mcp_frame, text="MCP 服务")
         search_frame = ttk.Frame(notebook); notebook.add(search_frame, text="搜索")
         mount_frame = ttk.Frame(notebook); notebook.add(mount_frame, text="文件挂载")
+        media_frame = ttk.Frame(notebook); notebook.add(media_frame, text="媒体工具")
 
         self.create_server_settings(server_frame)
         self.create_calendar_settings(calendar_frame)
@@ -130,6 +138,7 @@ class SettingsDialog(tk.Toplevel):
         self.create_mcp_settings(mcp_frame)
         self.create_search_settings(search_frame)
         self.create_mount_settings(mount_frame)
+        self.create_media_settings(media_frame)
 
         btn_frame = ttk.Frame(main_frame)
         btn_frame.pack(fill=tk.X, pady=10)
@@ -1240,6 +1249,51 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         self._on_search_provider_change()
 
         self._refresh_model_list()
+
+    # ── 媒体工具设置 ──────────────────────────────────────────
+
+    def create_media_settings(self, parent):
+        """视频转码工具：路径可留空自动检测，也可开启缺省自动下载。"""
+        row = self._build_simple(parent, "媒体工具")
+        ttk.Separator(parent, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=(14, 8))
+        row += 1
+        ttk.Label(
+            parent,
+            text="提示：浏览器能直接播放 mp4/webm；mkv/avi/wmv/flv 等格式需要 ffmpeg 转码。",
+            wraplength=560,
+        ).grid(row=row, column=0, columnspan=2, sticky="w", padx=5)
+        row += 1
+        self._ffmpeg_desc_var = tk.StringVar(value="")
+        ttk.Label(parent, textvariable=self._ffmpeg_desc_var, foreground="#666").grid(
+            row=row, column=0, columnspan=2, sticky="w", padx=5, pady=(4, 2))
+        row += 1
+        btns = ttk.Frame(parent)
+        btns.grid(row=row, column=0, columnspan=2, sticky="w", padx=5, pady=4)
+        ttk.Button(btns, text="重新检测", command=self._refresh_ffmpeg_status).pack(side=tk.LEFT)
+        ttk.Button(btns, text="下载 ffmpeg", command=self._download_ffmpeg).pack(side=tk.LEFT, padx=6)
+        self._refresh_ffmpeg_status()
+
+    def _refresh_ffmpeg_status(self):
+        try:
+            from services.ffmpeg_manager import FFmpegManager
+            st = FFmpegManager.status()
+            if st.get("available"):
+                self._ffmpeg_desc_var.set(f"已就绪：{st.get('version') or st.get('path')}")
+            elif st.get("install", {}).get("status") == "downloading":
+                self._ffmpeg_desc_var.set("正在下载 ffmpeg…")
+            else:
+                self._ffmpeg_desc_var.set("未检测到 ffmpeg。可填写路径或点击下载。")
+        except Exception as exc:
+            self._ffmpeg_desc_var.set(f"检测失败：{exc}")
+
+    def _download_ffmpeg(self):
+        try:
+            from services.ffmpeg_manager import FFmpegManager
+            state = FFmpegManager.start_install()
+            self._ffmpeg_desc_var.set(state.get("message") or "正在下载 ffmpeg…")
+        except Exception as exc:
+            messagebox.showerror("下载失败", str(exc), parent=self)
 
     # ── 文件挂载设置 ──────────────────────────────────────────
 

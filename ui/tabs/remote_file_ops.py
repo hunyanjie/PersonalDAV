@@ -120,6 +120,7 @@ class RemoteFileOps:
             return
         sel = self.tab.tree.selection()
         if not sel:
+            Toast.warning(self.tab, "请先选择要下载的文件")
             return
         targets = []
         for item in sel:
@@ -166,6 +167,7 @@ class RemoteFileOps:
             return
         sel = self.tab.tree.selection()
         if not sel:
+            Toast.warning(self.tab, "请先选择要删除的文件")
             return
         paths = []
         for item in sel:
@@ -197,6 +199,7 @@ class RemoteFileOps:
     def rename_file(self):
         old_path = self.get_selected_path()
         if not old_path:
+            Toast.warning(self.tab, "请先选择要重命名的文件或文件夹")
             return
         if not self.is_ftp_connected():
             Toast.warning(self.tab, "仅 FTP/FTPS/SFTP/WebDAV 协议支持重命名")

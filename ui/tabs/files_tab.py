@@ -417,6 +417,7 @@ class FilesTab(ttk.Frame):
 
     def delete_selected(self) -> None:
         if not self._virtual_path:
+            messagebox.showwarning("提示", "请先进入挂载点再删除文件", parent=self)
             return
         items = self.tree.selection()
         if not items:
@@ -443,6 +444,7 @@ class FilesTab(ttk.Frame):
 
     def rename_file(self) -> None:
         if not self._virtual_path:
+            messagebox.showwarning("提示", "请先进入挂载点再重命名", parent=self)
             return
         items = self.tree.selection()
         if len(items) != 1:
@@ -462,6 +464,7 @@ class FilesTab(ttk.Frame):
 
     def new_folder(self) -> None:
         if not self._virtual_path:
+            messagebox.showwarning("提示", "请先进入挂载点再新建文件夹", parent=self)
             return
         name = simpledialog.askstring("新建文件夹", "文件夹名称:", parent=self)
         if not name:

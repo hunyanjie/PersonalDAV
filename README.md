@@ -1,4 +1,4 @@
-# PersonalDAV - 全能 DAV 服务 + MCP
+﻿# PersonalDAV - 全能 DAV 服务 + MCP
 
 PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，集 CardDAV（联系人）、CalDAV（日历事件）和 WebDAV 于一体，支持通过 MCP（模型上下文协议）让 AI 直接操作您的数据。所有数据本地存储，无需订阅任何云服务。
 
@@ -10,20 +10,29 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 ## 功能特性
 
+- 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
+- 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
+- 📇 **名片识别** — 网页、桌面端、正式 EXE 和正式 Docker 镜像都支持上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；源码运行可按需安装 OCR 依赖，功能默认关闭（v3.5 新增）
+- 💡 **空闲时间推荐** — 新建日程时根据未来一周已有安排推荐可用时段，点击即可填入时间（v3.5 新增）
 - 🌐 **Web 管理界面** — 打开浏览器就能管理所有数据！无需安装任何软件。支持离线访问、日程桌面通知、拖拽上传文件、导入 .vcf/.ics 联系人/日程、图片预览放大缩小（支持触摸拖拽和缩放）、农历显示、主题色自定义、侧栏收缩、骨架屏加载动画、列表 FLIP 动画（v3.2 新增，v3.3 大幅增强，v3.4 增加头像、双击编辑、回收站与全局搜索）
 - 🗑️ **文件回收站** — 删除的文件先放进回收站，可随时还原；支持设置保留天数，避免误删造成永久损失（v3.4 新增）
 - 🔍 **全局搜索** — 联系人和日程支持快速关键词搜索，输入即出结果（v3.4 新增）
 - 🔑 **应用专用密码** — 可以为不同程序单独生成访问密码，并限定只能读联系人、只能看日程等权限，还能设置有效期；已生成的密码可以修改权限、备注和有效期，也可以直接删除（v3.4 新增）
 - 🍎 **Apple 设备一键配置** — 生成配置文件并显示二维码，手机扫码即可安装；附 iPhone/iPad/Mac 安装与证书信任步骤（v3.4 新增）
 - 📄 **Office 文档预览** — 在文件管理中直接预览 Word、Excel、PPT 等文档，无需先下载（v3.4 新增）
-- ✍️ **文本预览与编辑** — txt、md、py、java、js 等文本文件可直接打开，带语法高亮、自动换行、编辑和保存功能（v3.4 新增）
+- ✍️ **文本预览与编辑** — txt、md、py、java、js 等文本文件可直接打开，带菜单栏、多标签、撤销/恢复、普通/正则查找替换、行操作、注释、定位行、代码折叠、文档大纲、函数列表、语法语言切换、编码转换、MD5/SHA 摘要和换行格式保留（v3.5 增强）
 - 🗜️ **压缩包预览** — 打开 zip/tar/7z/rar 等压缩包查看内部结构，直接预览文本和图片；加密压缩包会按需询问密码，密码在当前标签页关闭前有效（v3.4 新增，rar 单文件提取需系统支持 unrar）
+- 🖼️ **图片预览** — 支持 jpg、png、gif、bmp、webp、svg、ico、tif、tga 等格式，图片直接流式加载，大 GIF 和中文文件名也能正常打开
+- 🕹️ **Flash/SWF 互动** — 已安装 Flash 插件或 Ruffle 时，SWF 可选“Flash 互动模式”运行游戏原操作；没有插件时可以转码查看画面
+- 🎵 **音频播放器** — 独立的自定义播放界面，带进度、音量、当前目录播放列表、随机播放和列表/单曲循环，常见格式直接播放，其他格式自动转码
 - 🪪 **联系人/日程文件卡片** — 直接打开 .vcf/.ics 文件，用卡片形式显示并编辑联系人、日程信息（v3.4 新增）
 - 💽 **多磁盘/多目录管理** — 可以把多个磁盘或文件夹挂载到文件管理里，统一浏览和上传；每个挂载点可设置空间上限，概览页用圆环显示数据、其他占用和剩余空间（v3.4 完善）
 - 🧑 **联系人管理** — 创建、编辑、删除联系人，支持vCard格式、头像照片和按分组筛选
+- 🔤 **姓名拼音** — 桌面端联系人编辑可一键把中文姓名转换为名字拼音和姓氏拼音，方便通讯录排序与检索
 - 📎 **事件附件** — 为日历事件添加文件或链接附件，附件独立存储，移动数据目录后也能正常打开
 - 📅 **日历事件管理** — 创建、编辑、删除日历事件，支持iCalendar格式、重复事件、例外日期和按分类筛选；月视图可一键回到今天
 - ⏰ **提醒预设** — 网页设置里维护常用提醒和默认提醒，新建日程自动带上，也可以从预设快速添加
+- 🔔 **浏览器日程提醒** — 在「设置 → 提醒设置」手动开启并授权；页面最小化或切到后台时不会发送系统通知，不会自动激活浏览器
 - 🔁 **重复日程例外** — 重复日程可以跳过指定日期，例如节假日不生成会议
 - 🔄 **CardDAV + CalDAV + WebDAV** — 通过HTTP提供标准DAV服务，支持手机/电脑客户端同步
 - 📤 **导入/导出** — 支持从vCard(.vcf)/iCalendar(.ics)文件或URL导入，支持导出选中数据
@@ -45,7 +54,9 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 - 📂 **FTP / FTPS / SFTP 文件服务** — 一键启动文件传输服务器，支持端口和根目录配置
 - 🌐 **SMB / CIFS 网络共享** — 连接远程 SMB 服务器，浏览目录、挂载共享
 - 🌐 **WebDAV 文件服务 `/dav/`** — 通过 WebDAV 协议远程管理文件，支持 PROPFIND/GET/PUT/DELETE/MKCOL，新增多挂载点支持
-- 🗂️ **远程文件浏览器** — 图形化浏览 FTP/FTPS/SFTP/SMB 远程文件，支持上传下载删除重命名
+- 🗂️ **统一远程文件浏览** — 已保存的 FTP/FTPS/SFTP/WebDAV 连接和 SMB 共享会出现在网页文件管理根目录，可像本地目录一样浏览、预览和下载（v3.5 新增）
+- 🎬 **视频在线播放** — 网页直接播放 mp4、webm、ogg 等格式，支持拖动进度条；mkv/avi/wmv 等浏览器不兼容格式可调用 ffmpeg 转为 HLS 播放，首次转码后缓存复用（v3.5 新增）
+- 🛠️ **ffmpeg 环境助手** — 自动检测系统已有的 ffmpeg；也可以在设置里填写本机路径，或让程序自动下载到数据目录。未安装时会给出 Windows / Linux / macOS 的安装指引（v3.5 新增）
 - 📁 **本地文件管理** — 桌面端新增文件管理标签页，双击打开文件，支持搜索过滤
 - 📅 **日历双视图** — 月视图按月份查看 + 日程视图虚拟滚动，多日事件跨天显示，当前时间定位线，打开自动定位到今日，日期显示农历
 - 🖥️ **友好的GUI** — 图形界面操作，支持拖拽导入，所有窗口居中显示
@@ -78,6 +89,15 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    pip install -e ".[dev]"
    ```
 
+   GitHub Release 的 EXE 和正式 Docker 镜像已经内置名片 OCR 依赖，无需额外安装。源码运行时如需名片识别，再安装 OCR 可选依赖（约增加 60 MB）：
+   ```bash
+   pip install -e ".[ocr]"
+   ```
+
+   然后在网页“设置 → 通用选项”或桌面端“设置 → 基本设置”中开启“启用名片识别”。
+
+   视频在线播放对 mp4/webm/ogg 等常见格式无需额外组件；mkv、avi、wmv 等格式需要 `ffmpeg`。程序会自动检测系统里已有的 ffmpeg，也可以到 设置 → 媒体工具 中填写路径，或直接点击“自动下载”。正式 Docker 发布镜像已内置 ffmpeg；本地自行构建 Docker 时需设置 `PDAV_INSTALL_FFMPEG=true`。
+
 3. 运行程序（图形界面）：
    ```bash
    python main.py
@@ -104,7 +124,36 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
    | `--data-dir` | — | 数据目录（数据库、日志、附件、回收站都放在这里） |
    | `--dav-root` | — | 把这个目录注册为 WebDAV 挂载点（不填则不自动挂载） |
 
-5. 远程连接（GUI 连到远程服务器）：
+5. Docker 部署（推荐服务器/长期运行）：
+
+   ```bash
+   cp .env.example .env
+   # 编辑 .env，至少修改 PDAV_ADMIN_PASSWORD
+   docker compose up -d --build
+   ```
+
+   打开 `http://服务器地址:8000` 即可使用。首次启动必须设置 `PDAV_ADMIN_PASSWORD`，否则容器会拒绝启动；密码只在首次建库时写入，之后请在网页设置中修改。正式 GHCR 发布镜像已内置 ffmpeg 和名片 OCR；本地自行构建时，如需这些能力，在 `.env` 中设置 `PDAV_INSTALL_OCR=true`、`PDAV_INSTALL_FFMPEG=true` 后重新构建。
+
+   常用命令：
+
+   ```bash
+   docker compose logs -f          # 查看日志
+   docker compose restart          # 重启
+   docker compose down             # 停止，保留数据
+   docker compose down -v          # 停止并删除数据卷（谨慎）
+   ```
+
+   正式发布镜像已内置 `ffmpeg`；本地自行构建时如需播放 mkv、avi 等不兼容格式，请在 `.env` 设置 `PDAV_INSTALL_FFMPEG=true` 后重新构建。默认使用 `personaldav-data` 和 `personaldav-files` 两个数据卷，重建容器不会丢数据。如果希望直接使用宿主机目录，可把 `docker-compose.yml` 中的卷改成：
+
+   ```yaml
+   volumes:
+     - ./data:/data
+     - ./dav_root:/dav
+   ```
+
+   Linux 下如果宿主机目录权限不是 UID 1000，需要先执行 `sudo chown -R 1000:1000 data dav_root`。
+
+6. 远程连接（GUI 连到远程服务器）：
    ```bash
    python main.py --remote --remote-url http://你的服务器地址:8000
    ```
@@ -115,7 +164,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（52 项）→ MCP 内部工具测试（41 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（107 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -131,7 +180,8 @@ python tests/run_all.py
 1. 在"联系人"标签页中，您可以：
     - 添加、编辑、删除联系人
     - 导入/导出联系人
-    - 查看联系人原始数据
+    - 在编辑联系人时一键把中文姓名转换为名字/姓氏拼音
+    - 查看联系人原始数据；新建联系人尚未保存时也会显示当前表单生成的 vCard 预览
 
 ### 日历事件管理
 
@@ -192,6 +242,12 @@ python tests/run_all.py
 | `GET/PUT /api/files/text` | 读取 / 保存文本文件（v3.4） |
 | `POST /api/files/archive/list` / `preview` / `extract` | 压缩包结构、内容预览与单文件提取（v3.4） |
 | `GET/PUT /api/files/card` | 联系人 / 日程文件解析与保存（v3.4） |
+| `GET /api/files/media` / `info` | 视频/音频 Range 播放与媒体信息（v3.5） |
+| `POST /api/files/media/hls` / `GET status` | 不兼容视频格式的 HLS 转码与状态查询（v3.5） |
+| `GET /api/files/media/ffmpeg` | 检测 ffmpeg、自定义路径和下载进度（v3.5） |
+| `POST /api/files/media/ffmpeg/install` | 后台自动下载 ffmpeg（v3.5） |
+| `POST /api/contacts/ocr` | 上传名片图片并返回识别字段（v3.5，需安装 OCR 可选依赖） |
+| `GET /api/events/suggest` | 根据已有日程推荐空闲时段（v3.5） |
 | `GET /api/settings` / `PUT /api/settings/:key` | 设置读取 / 修改（v3.2，密码等敏感项已脱敏） |
 | `GET /api/stats` | 服务器统计数据与较昨日趋势（v3.4） |
 | `GET /api/trash` / `POST /api/trash/restore` | 回收站列表 / 还原（v3.4） |
@@ -221,7 +277,7 @@ python tests/run_all.py
 
 ## MCP 可用工具
 
-MCP 服务提供 41 个工具供 AI 调用：
+MCP 服务提供 58 个工具供 AI 调用：
 
 | 工具 | 说明 |
 |------|------|
@@ -243,11 +299,22 @@ MCP 服务提供 41 个工具供 AI 调用：
 | `search_contacts(query, limit)` / `search_events(query, ...)` | **v3.1** 语义/关键词搜索联系人和事件 |
 | `detect_contact_duplicates(threshold)` | **v3.1** 检测可能重复的联系人 |
 | `detect_event_conflicts(date_from, date_to)` / `detect_upcoming_conflicts(days)` | **v3.1** 日程时间冲突检测 |
+| `get_system_health` / `get_system_metrics` | **v3.5** 查询健康状态和实时资源指标 |
+| `suggest_event_times(...)` | **v3.5** 推荐空闲会议时间，支持重复日程 |
+| `recognize_business_card(image_path or image_base64)` | **v3.5** 识别名片并返回预填字段 |
+| `file_read_text` / `file_save_text` / `file_delete` | **v3.5** 读写文本、检测冲突、移动到回收站 |
+| `file_archive_list` / `file_archive_preview` / `file_archive_extract` | **v3.5** 压缩包浏览、预览和单文件提取 |
+| `trash_list` / `trash_restore` / `trash_delete` / `trash_clear` | **v3.5** 回收站查看、还原、永久删除和清空 |
+| `mount_list` / `mount_set_quota` | **v3.5** 查看挂载点和设置空间上限 |
+| `media_info` | **v3.5** 查询媒体时长、编码和转码信息 |
 
 ## 项目架构
 
 ```
 PersonalDAV/
+├── Dockerfile               # 无头容器镜像（v3.5）
+├── docker-compose.yml       # Docker 一键部署（v3.5）
+├── docker/entrypoint.sh     # 容器首次启动密码检查（v3.5）
 ├── main.py                  # 入口（TkinterDnD 主窗口 / --headless 服务器）
 ├── config.py                # 软件元信息
 ├── personaldavd/            # 无界面服务器模式（v3.0 新增）
@@ -278,8 +345,9 @@ PersonalDAV/
 │   ├── remote_connections.key # Fernet 加密密钥
 │   ├── calendar_attachments/# 日历附件独立文件存储
 │   ├── trash/               # 文件回收站（v3.4）
+│   ├── tools/ffmpeg/        # 自动下载的 ffmpeg（v3.5）
 │   └── log/                 # 日志文件
-├── mcp_tools/               # MCP 工具模块（41 个工具，分文件管理）
+├── mcp_tools/               # MCP 工具模块（58 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
 ├── database/                # 数据访问层（SQLite + Repository）
 │   └── repositories/        # 泛型 CRUD 仓储
@@ -292,6 +360,9 @@ PersonalDAV/
 │   ├── api_token_service.py # 应用专用密码（v3.4 新增）
 │   ├── stats_service.py     # 多挂载统计与趋势（v3.4 新增）
 │   ├── trash_service.py     # 文件回收站（v3.4 新增）
+│   ├── media_service.py     # 视频 Range 流与 HLS 转码缓存（v3.5）
+│   ├── ffmpeg_manager.py    # ffmpeg 检测、路径与自动下载（v3.5）
+│   ├── remote_browse_service.py # 远程文件统一浏览（v3.5）
 │   ├── mcp_server.py        # MCP SSE 服务器
 │   ├── ftp_service.py       # FTP/FTPS/SFTP/TFTP 服务器
 │   ├── sync_service.py      # Nextcloud 定时同步
@@ -416,7 +487,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 52 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 107 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程

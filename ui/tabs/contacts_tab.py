@@ -80,6 +80,7 @@ class ContactsTab(BaseTreeTab):
         btn_frame.pack(fill=tk.X, padx=10, pady=5)
 
         ttk.Button(btn_frame, text="添加联系人", command=self.add_contact).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="识别名片", command=self.ocr_business_card).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_frame, text="编辑联系人", command=self.edit_contact).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_frame, text="删除联系人", command=self.delete_contact).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_frame, text="查看原始数据", command=self.show_raw).pack(side=tk.LEFT, padx=2)
@@ -170,6 +171,69 @@ class ContactsTab(BaseTreeTab):
                 self._all_data.append((" ", uid, name, disp_emails, disp_phones, gs, created_at, updated_at))
         self._rerender()
 
+    def ocr_business_card(self):
+        """选择名片图片，识别后打开预填的新建联系人对话框。"""
+        from services.ocr_service import OcrService
+        from services.settings_service import SettingsService
+        from ui.widgets.toast import Toast
+
+        if SettingsService().get_setting("ocr_enabled", "False") != "True":
+            messagebox.showinfo(
+                "名片识别未启用",
+                "请先在 设置 → 基本设置 中开启「启用名片识别」。",
+                parent=self,
+            )
+            return
+
+        if not OcrService.dependency_available():
+            messagebox.showinfo(
+                "需要安装 OCR 依赖",
+                "名片识别需要可选依赖。请在项目目录执行：\n\n"
+                "pip install -e \".[ocr]\"\n\n安装后重新启动 PersonalDAV。",
+                parent=self,
+            )
+            return
+
+        path = filedialog.askopenfilename(
+            title="选择名片图片",
+            filetypes=[("图片文件", "*.jpg *.jpeg *.png *.bmp *.webp")],
+            parent=self,
+        )
+        if not path:
+            return
+        try:
+            with open(path, "rb") as fp:
+                image_bytes = fp.read()
+        except OSError as exc:
+            messagebox.showerror("读取失败", f"无法读取图片：\n{exc}", parent=self)
+            return
+
+        Toast.show(self, "正在识别名片...")
+
+        def _worker():
+            try:
+                result = OcrService().recognize(image_bytes)
+                fields = result.get("fields") or {}
+                self.after(0, lambda: self._open_ocr_contact(fields))
+            except Exception as exc:
+                self.after(0, lambda: messagebox.showerror("识别失败", str(exc), parent=self))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _open_ocr_contact(self, fields):
+        initial = {
+            "name": fields.get("full_name", ""),
+            "email": fields.get("email", ""),
+            "phone": fields.get("phone", ""),
+            "org": fields.get("org", ""),
+            "address": fields.get("address", ""),
+            "note": fields.get("note", ""),
+        }
+        dialog = ContactDialog(self.app_root, initial=initial)
+        if dialog.result:
+            self.db.add_contact(dialog.result['vcard'])
+            self.refresh_contacts()
+
     def add_contact(self):
         dialog = ContactDialog(self.app_root)
         if dialog.result:
@@ -178,9 +242,14 @@ class ContactsTab(BaseTreeTab):
 
     def edit_contact(self):
         uids = list(self._selected_uids)
-        if not uids: return
+        if not uids:
+            messagebox.showinfo("提示", "请先选择要编辑的联系人", parent=self)
+            return
         uid = uids[0]
         data = self.db.get_by_uid(uid)
+        if not data:
+            messagebox.showinfo("提示", "未找到该联系人的数据，请刷新列表后重试", parent=self)
+            return
         if data:
             try:
                 v = vobject.readOne(data)
@@ -211,7 +280,9 @@ class ContactsTab(BaseTreeTab):
 
     def delete_contact(self):
         uids = list(self._selected_uids)
-        if not uids: return
+        if not uids:
+            messagebox.showinfo("提示", "请先选择要删除的联系人", parent=self)
+            return
         from ui.dialogs.confirm_dialog import ConfirmDialog
         if ConfirmDialog.ask(self, "确认", f"确定删除选中的 {len(uids)} 个联系人吗？"):
             for uid in uids:
@@ -228,7 +299,10 @@ class ContactsTab(BaseTreeTab):
             messagebox.showinfo("提示", "请先选中要查看原始数据的联系人", parent=self)
             return
         raws = self.db.get_selected_raw(uids)
-        data = ''.join(raws) if len(uids) > 1 else raws[0]
+        data = ''.join(raws) if len(uids) > 1 else (raws[0] if raws else "")
+        if not data:
+            messagebox.showinfo("提示", "未找到所选联系人的原始数据", parent=self)
+            return
         if data:
             win = tk.Toplevel(self); win.title("原始数据")
             from utils.window_utils import center_window; center_window(win, self)

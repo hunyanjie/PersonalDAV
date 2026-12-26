@@ -13,10 +13,10 @@
         </div>
       </div>
       <div class="toolbar-actions">
-        <button class="btn-tool" @click="showNewFolder = true" title="新建目录">
+        <button v-if="!isRemotePath" class="btn-tool" @click="showNewFolder = true" title="新建目录">
           <FolderPlus :size="18" /> <span class="hide-mobile">目录</span>
         </button>
-        <label class="btn-tool btn-primary" title="上传文件">
+        <label v-if="!isRemotePath" class="btn-tool btn-primary" title="上传文件">
           <Upload :size="18" /> <span class="hide-mobile">上传</span>
           <input type="file" multiple @change="doUpload" hidden />
         </label>
@@ -106,28 +106,302 @@
       <div v-if="textItem" class="preview-overlay" @click.self="closeText">
         <div class="preview-dialog glass no-transition editor-dialog">
           <div class="preview-header">
-            <h3><Code2 :size="18" /> {{ textItem.name }}</h3>
+            <h3><Code2 :size="18" /> {{ textItem.name }}<span v-if="textDirty" class="dirty-dot">●</span></h3>
             <div class="editor-header-actions">
+              <button class="btn-icon-soft" @click="textPickerOpen = !textPickerOpen" title="打开另一个文本文件">＋</button>
+              <button class="btn-icon-soft" :class="{ active: textSidebarOpen }" @click="toggleTextSidebar" title="文档结构 / 函数列表"><ListTree :size="17" /></button>
+              <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" title="行号">123</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" title="减小字号">A-</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" title="增大字号">A+</button>
               <button class="btn-icon-soft" :class="{ active: textWrap }" @click="textWrap = !textWrap" title="自动换行"><WrapText :size="17" /></button>
-              <button v-if="!textEditing" class="btn-icon-soft" @click="textEditing = true" title="编辑"><Pencil :size="17" /></button>
-              <button class="btn-icon-soft" @click="closeText" title="关闭"><X :size="18" /></button>
+              <button class="btn-icon-soft" :class="{ active: textFindOpen }" @click="openTextFind" title="查找/替换 (Ctrl+F)"><Search :size="17" /></button>
+              <button v-if="!textEditing && !textItem.remote" class="btn-icon-soft" @click="textEditing = true" title="编辑"><Pencil :size="17" /></button>
+              <button class="btn-icon-soft" @click="closeText" title="关闭标签页"><X :size="18" /></button>
             </div>
           </div>
-          <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
-            <div v-if="textLoading" class="preview-error">正在读取文件...</div>
-            <div v-else-if="textError" class="preview-error">{{ textError }}</div>
-            <textarea v-else-if="textEditing" v-model="textContent" class="code-textarea" spellcheck="false"
-              @keydown.ctrl.s.prevent="saveText" @keydown.esc="closeText"></textarea>
-            <pre v-else class="code-view" v-html="highlightedText"></pre>
+          <div class="editor-menubar" @click.stop>
+            <div v-for="(label, key) in editorMenuLabels" :key="key" class="editor-menu"
+              :class="{ open: editorMenu === key }">
+              <button class="editor-menu-trigger" :class="{ active: editorMenu === key }"
+                @click.stop="toggleEditorMenu(key)">{{ label }}</button>
+              <div v-if="editorMenu === key" class="editor-menu-dropdown">
+                <template v-for="(item, index) in menuItems(key)" :key="key + '-' + index">
+                  <div v-if="item.type === 'sep'" class="editor-menu-sep"></div>
+                  <button v-else class="editor-menu-entry" :class="{ disabled: menuItemDisabled(item) }"
+                    @click.stop="runEditorMenu(item)">
+                    <span class="editor-menu-check">{{ menuItemChecked(item) ? '✓' : '' }}</span>
+                    <span class="editor-menu-label">{{ item.label }}</span>
+                    <span class="editor-menu-shortcut">{{ item.shortcut || '' }}</span>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div v-if="hashResult" class="hash-bar">
+            <span class="hash-label">{{ hashResult.label }}</span>
+            <code class="hash-value">{{ hashResult.value }}</code>
+            <button class="btn-sm" @click="copyHashResult">复制</button>
+            <button class="btn-icon-soft" @click="hashResult = null" title="关闭"><X :size="14" /></button>
+          </div>
+          <div v-if="textTabs.length" class="editor-tabs">
+            <button v-for="(tab, i) in textTabs" :key="tab.item.path" class="editor-tab"
+              :class="{ active: i === activeTextIndex }" @click="activateTextTab(i)">
+              <span class="tab-name">{{ tab.item.name }}</span>
+              <span v-if="tab.dirty" class="tab-dirty">●</span>
+              <span class="tab-close" @click.stop="closeTextTab(i)">×</span>
+            </button>
+            <select v-if="textPickerOpen" class="editor-open-select" @change="openTextFromPicker">
+              <option value="">打开文件...</option>
+              <option v-for="file in textOpenCandidates" :key="file.path" :value="file.path">{{ file.name }}</option>
+            </select>
+          </div>
+          <div class="editor-workspace">
+            <div class="editor-main">
+              <div v-if="textFindOpen" class="find-bar">
+                <div class="find-row">
+                  <input v-model="textFind" class="find-input find-input-main" placeholder="查找内容" @keyup.enter="findNext" />
+                  <input v-model="textReplace" class="find-input" placeholder="替换为" @keyup.enter="replaceOne" />
+                  <span class="find-count">{{ textMatchCount }} 处</span>
+                  <button class="btn-icon-soft" @click="textFindOpen = false"><X :size="15" /></button>
+                </div>
+                <div class="find-row find-options-row">
+                  <label class="find-option"><input v-model="textFindCase" type="checkbox" /> 区分大小写</label>
+                  <label class="find-option"><input v-model="textFindWhole" type="checkbox" :disabled="textFindRegex" /> 全字匹配</label>
+                  <label class="find-option"><input v-model="textFindRegex" type="checkbox" /> 正则</label>
+                  <button class="btn-sm" @click="findPrev">上一个</button>
+                  <button class="btn-sm" @click="findNext">下一个</button>
+                  <button class="btn-sm" @click="replaceOne">替换</button>
+                  <button class="btn-sm" @click="replaceAll">全部替换</button>
+                </div>
+              </div>
+              <div v-if="textGotoOpen" class="goto-bar">
+                <span>定位到行</span>
+                <input v-model="textGotoLine" type="number" min="1" placeholder="行号" @keyup.enter="gotoLine" />
+                <button class="btn-sm btn-primary" @click="gotoLine">定位</button>
+                <button class="btn-icon-soft" @click="textGotoOpen = false"><X :size="15" /></button>
+              </div>
+              <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
+                <div v-if="textLoading" class="preview-error">正在读取文件...</div>
+                <div v-else-if="textError" class="preview-error">{{ textError }}</div>
+                <template v-else>
+                  <div v-if="textEditing && textLineNumbers" ref="lineNumbers" class="line-numbers"
+                    :style="{ fontSize: textFontSize + 'px' }">{{ lineNumbersText }}</div>
+                  <textarea v-if="textEditing" ref="codeTextarea" v-model="textContent" class="code-textarea" spellcheck="false"
+                    :style="{ fontSize: textFontSize + 'px' }"
+                    @input="onTextInput" @select="onTextSelect" @keyup="onTextSelect"
+                    @mouseup="onTextSelect" @click="onTextSelect" @scroll="syncTextScroll"
+                    @keydown="onTextKeydown"
+                    @keydown.ctrl.s.prevent="saveText" @keydown.ctrl.f.prevent="openTextFind"
+                    @keydown.ctrl.h.prevent="openTextFind" @keydown.esc="closeTextTab(activeTextIndex)"></textarea>
+                  <div v-else class="code-lines" :style="{ fontSize: textFontSize + 'px' }"
+                    @mouseup="onPreviewSelection" @keyup="onPreviewSelection">
+                    <div v-for="line in textVisibleCodeLines" :key="line.index" class="code-line"
+                      :class="{ folded: line.folded }" :data-line="line.index">
+                      <span v-if="textLineNumbers" class="code-line-number">{{ line.number }}</span>
+                      <button v-if="line.foldable" class="code-fold-toggle" @click.stop="toggleFold(line.index)"
+                        :title="line.folded ? '展开' : '折叠'">
+                        <ChevronRight v-if="line.folded" :size="13" />
+                        <ChevronDown v-else :size="13" />
+                      </button>
+                      <span v-else class="code-fold-spacer"></span>
+                      <code class="code-line-text" v-html="highlightLine(line.text)"></code>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+            <aside v-if="textSidebarOpen" class="editor-sidebar">
+              <div class="editor-sidebar-head">
+                <button class="sidebar-tab" :class="{ active: textSidebarTab === 'outline' }"
+                  @click="textSidebarTab = 'outline'"><ListTree :size="14" /> 大纲</button>
+                <button class="sidebar-tab" :class="{ active: textSidebarTab === 'functions' }"
+                  @click="textSidebarTab = 'functions'"><Braces :size="14" /> 函数</button>
+                <button class="btn-icon-soft sidebar-close" @click="textSidebarOpen = false" title="关闭侧栏"><X :size="14" /></button>
+              </div>
+              <div class="editor-sidebar-body">
+                <template v-if="textSidebarTab === 'outline'">
+                  <button v-for="item in textOutline" :key="'h' + item.line" class="sidebar-item sidebar-outline-item"
+                    :style="{ paddingLeft: (8 + (item.level - 1) * 14) + 'px' }" @click="jumpToTextLine(item.line)">
+                    <span class="sidebar-item-name">{{ item.title }}</span>
+                    <span class="sidebar-item-line">{{ item.line }}</span>
+                  </button>
+                  <p v-if="!textOutline.length" class="sidebar-empty">当前文件没有 Markdown 标题</p>
+                </template>
+                <template v-else>
+                  <button v-for="item in textFunctions" :key="'f' + item.line" class="sidebar-item"
+                    @click="jumpToTextLine(item.line)">
+                    <Braces :size="12" class="sidebar-item-icon" />
+                    <span class="sidebar-item-name">{{ item.name }}</span>
+                    <span class="sidebar-item-line">{{ item.line }}</span>
+                  </button>
+                  <p v-if="!textFunctions.length" class="sidebar-empty">当前文件没有识别到函数</p>
+                </template>
+              </div>
+            </aside>
           </div>
           <div class="preview-footer editor-footer">
-            <span class="editor-meta">{{ textEncoding }} · {{ formatSize(textContent.length) }}</span>
+            <span class="editor-meta">
+              <select v-model="textEncoding" class="encoding-select" title="保存编码">
+                <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ encodingLabel(enc) }}</option>
+              </select>
+              · {{ textLanguageLabel }} · {{ textContent.length }} 字符 · {{ textContent.split('\n').length }} 行 · {{ textLineEnding }}
+            </span>
+            <span v-if="textItem.remote" class="editor-meta">远程文件为只读预览</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
               <Save :size="14" /> {{ textSaving ? '保存中...' : '保存' }}
             </button>
-            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">取消编辑</button>
-            <button v-else class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> 编辑</button>
+            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">预览</button>
+            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> 编辑</button>
             <button class="btn-sm" @click="closeText">关闭</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- Video / audio player -->
+    <transition name="modal">
+      <div v-if="videoItem" class="preview-overlay" @click.self="closeVideo">
+        <div class="preview-dialog glass no-transition video-dialog">
+          <div class="preview-header">
+            <h3><FileVideo :size="18" /> {{ videoItem.name }}</h3>
+            <button class="btn-icon-soft" @click="closeVideo" title="关闭"><X :size="18" /></button>
+          </div>
+          <div class="preview-body video-body">
+            <template v-if="videoMode === 'flash'">
+              <div class="flash-wrap">
+                <object :data="videoSrc" type="application/x-shockwave-flash" class="flash-object">
+                  <div class="flash-fallback">
+                    <p>浏览器没有启用 Flash 插件，无法运行这个 SWF 的互动内容。</p>
+                    <p>需要安装支持 Flash 的浏览器插件或使用 Ruffle 等 Flash 运行器。</p>
+                  </div>
+                </object>
+                <p class="flash-note">
+                  互动模式会运行原始 Flash 内容，按钮和游戏操作由插件处理；请只打开你信任的 SWF。
+                </p>
+              </div>
+            </template>
+            <video v-else-if="videoMode === 'native' || videoMode === 'hls'" ref="videoEl" class="media-player" controls autoplay playsinline
+              :src="videoMode === 'native' ? videoSrc : undefined" @error="onVideoError"></video>
+            <div v-else class="video-status">
+              <Loader2 v-if="videoStatus === 'loading' || videoTranscoding" :size="26" class="spin" />
+              <Wand2 v-else :size="26" />
+              <p>{{ videoError || videoStatusText }}</p>
+              <button v-if="videoInfo && videoInfo.ffmpeg === false" class="btn-sm btn-primary"
+                @click="goMediaSettings">打开媒体工具设置</button>
+            </div>
+          </div>
+          <div class="preview-footer">
+            <span class="video-meta">{{ videoInfo ? formatSize(videoInfo.size) : '' }}<template v-if="videoInfo"> · {{ videoInfo.mime }}</template></span>
+            <button v-if="videoInfo && videoInfo.ext === '.swf' && videoMode !== 'flash'" class="btn-sm"
+              @click="playFlashInteractive">
+              <ExternalLink :size="14" /> Flash 互动模式
+            </button>
+            <button v-if="videoMode === 'flash'" class="btn-sm"
+              @click="openFlashWindow">
+              <ExternalLink :size="14" /> 新窗口打开
+            </button>
+            <button v-if="videoMode !== 'native' && videoMode !== 'hls' && videoInfo && !videoInfo.native && videoInfo.ffmpeg" class="btn-sm btn-primary"
+              @click="startVideoTranscode" :disabled="videoTranscoding">
+              <Wand2 :size="14" /> {{ videoTranscoding ? '准备中...' : (videoInfo?.ext === '.swf' ? '转码画面' : '转码播放') }}
+            </button>
+            <button class="btn-sm" @click="api().downloadFile(videoItem.path)">下载</button>
+            <button class="btn-sm" @click="closeVideo">关闭</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- Audio player with playlist -->
+    <transition name="modal">
+      <div v-if="audioItem" class="preview-overlay audio-overlay" @click.self="closeAudio">
+        <div class="preview-dialog glass no-transition audio-dialog">
+          <div class="preview-header audio-header">
+            <h3><FileMusic :size="18" /> {{ audioItem.name }}</h3>
+            <button class="btn-icon-soft audio-close" @click="closeAudio" title="关闭"><X :size="18" /></button>
+          </div>
+          <div class="audio-body">
+            <div class="audio-main">
+              <div class="audio-art" :class="{ playing: audioPlaying }">
+                <FileMusic :size="54" />
+                <div class="audio-wave" aria-hidden="true">
+                  <span v-for="n in 18" :key="n" :style="{ height: (12 + (n * 13) % 34) + 'px' }"></span>
+                </div>
+              </div>
+              <h2 class="audio-title">{{ audioItem.name }}</h2>
+              <div class="audio-sub">
+                {{ audioInfo?.mime || '音频' }} · {{ formatSize(audioItem.size) }}
+                <span v-if="audioInfo?.ext"> · {{ audioInfo.ext.replace('.', '').toUpperCase() }}</span>
+              </div>
+
+              <audio ref="audioEl" preload="metadata" class="audio-el"
+                :src="audioMode === 'native' ? audioSrc : undefined"
+                @timeupdate="onAudioTimeUpdate" @loadedmetadata="onAudioLoaded"
+                @play="audioPlaying = true" @pause="audioPlaying = false"
+                @ended="onAudioEnded" @error="onAudioError"></audio>
+
+              <input class="audio-seek" type="range" min="0" max="100" step="0.1"
+                :value="audioProgress" @input="seekAudio" aria-label="播放进度" />
+              <div class="audio-times">
+                <span>{{ formatTime(audioCurrentTime) }}</span>
+                <span>{{ audioDuration > 0 ? formatTime(audioDuration) : '--:--' }}</span>
+              </div>
+
+              <div class="audio-controls">
+                <button class="audio-ctrl" :class="{ active: audioShuffle }" @click="toggleAudioShuffle"
+                  :title="audioShuffle ? '关闭随机播放' : '随机播放'"><Shuffle :size="17" /></button>
+                <button class="audio-ctrl" @click="prevAudio" title="上一首"><SkipBack :size="20" /></button>
+                <button class="audio-play-main" @click="toggleAudioPlay"
+                  :title="audioPlaying ? '暂停' : '播放'">
+                  <Pause v-if="audioPlaying" :size="24" />
+                  <Play v-else :size="24" />
+                </button>
+                <button class="audio-ctrl" @click="nextAudio" title="下一首"><SkipForward :size="20" /></button>
+                <button class="audio-ctrl" :class="{ active: audioRepeat !== 'off' }" @click="cycleAudioRepeat"
+                  :title="audioRepeat === 'off' ? '循环关闭' : (audioRepeat === 'all' ? '列表循环' : '单曲循环')">
+                  <Repeat1 v-if="audioRepeat === 'one'" :size="18" />
+                  <Repeat v-else :size="18" />
+                </button>
+                <span class="audio-repeat-label">{{ audioRepeat === 'off' ? '' : (audioRepeat === 'all' ? '循环' : '单曲') }}</span>
+                <div class="audio-volume">
+                  <button class="audio-ctrl" @click="toggleAudioMute" :title="audioVolume ? '静音' : '取消静音'">
+                    <VolumeX v-if="!audioVolume" :size="17" />
+                    <Volume2 v-else :size="17" />
+                  </button>
+                  <input type="range" min="0" max="1" step="0.05" :value="audioVolume"
+                    @input="setAudioVolume" aria-label="音量" />
+                </div>
+              </div>
+
+              <div v-if="audioLoading" class="audio-status"><Loader2 :size="20" class="spin" /> 正在读取音频...</div>
+              <div v-else-if="audioError || audioStatus === 'transcode-available' || audioStatus === 'processing' || audioStatus === 'unavailable'" class="audio-status">
+                <p>{{ audioError || audioStatusText }}</p>
+                <button v-if="audioInfo?.ffmpeg && !audioTranscoding" class="btn-sm btn-primary"
+                  @click="startAudioTranscode"><Wand2 :size="14" /> 转码播放</button>
+                <button v-if="audioInfo?.ffmpeg === false" class="btn-sm btn-primary"
+                  @click="goMediaSettings">打开媒体工具设置</button>
+              </div>
+            </div>
+
+            <aside class="audio-playlist">
+              <div class="audio-playlist-head">
+                <span><ListMusic :size="15" /> 播放列表</span>
+                <span>{{ audioPlaylist.length }} 首</span>
+              </div>
+              <div class="audio-playlist-body">
+                <button v-for="(track, index) in audioPlaylist" :key="track.path"
+                  class="audio-track" :class="{ active: index === audioIndex }"
+                  @click="playAudioAt(index)">
+                  <span class="audio-track-index">{{ index === audioIndex && audioPlaying ? '▶' : index + 1 }}</span>
+                  <span class="audio-track-name">{{ track.name }}</span>
+                  <span class="audio-track-size">{{ formatSize(track.size) }}</span>
+                </button>
+              </div>
+            </aside>
+          </div>
+          <div class="preview-footer audio-footer">
+            <span class="audio-footer-hint">支持随机、列表循环和单曲循环</span>
+            <button class="btn-sm" @click="api().downloadFile(audioItem.path)">下载</button>
+            <button class="btn-sm" @click="closeAudio">关闭</button>
           </div>
         </div>
       </div>
@@ -231,10 +505,11 @@
             </div>
           </div>
           <div class="preview-footer">
-            <button v-if="cardData" class="btn-sm btn-primary" @click="saveCard" :disabled="cardSaving">
+            <span v-if="cardItem && cardItem.remote" class="editor-meta">远程文件为只读预览</span>
+            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm btn-primary" @click="saveCard" :disabled="cardSaving">
               <Save :size="14" /> {{ cardSaving ? '保存中...' : '保存' }}
             </button>
-            <button v-if="cardData" class="btn-sm" @click="editCardRaw">原始文本编辑</button>
+            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm" @click="editCardRaw">原始文本编辑</button>
             <button class="btn-sm" @click="closeCard">关闭</button>
           </div>
         </div>
@@ -255,7 +530,7 @@
                 @wheel.prevent="onImgWheel"
                 @mousedown="onImgDown" @mousemove="onImgMove" @mouseup="onImgUp" @mouseleave="onImgUp"
                 @touchstart="onImgTouchStart" @touchmove="onImgTouchMove" @touchend="onImgTouchEnd">
-                <img :src="previewSrc" :style="imgStyle" class="preview-img" :class="{ dragging: _isPanning }" draggable="false" />
+                <img :src="previewSrc" :style="imgStyle" class="preview-img" :class="{ dragging: _isPanning }" draggable="false" @error="onPreviewImageError" />
                 <div class="img-zoom-bar">
                   <button @click="zoomOut" class="zoom-btn" title="缩小">−</button>
                   <span class="zoom-label">{{ Math.round(_zoom * 100) }}%</span>
@@ -321,6 +596,7 @@
                   <component :is="getFileIconComponent(item)" class="file-icon-comp" :class="{ 'dir-icon': item.is_dir }" :size="20" />
                   <div class="file-text-wrapper">
                     <span class="file-name" :class="{ 'is-dir': item.is_dir }">{{ item.name }}</span>
+                    <span v-if="item.remote" class="remote-badge">{{ item.protocol || '远程' }}</span>
                     <div class="mobile-meta">
                       <span class="meta-time">{{ formatDate(item.modified_at) }}</span>
                       <span class="meta-sep">·</span>
@@ -338,16 +614,18 @@
                 <div class="row-actions-main" :style="swipeStyle(item.path)">
                   <button v-if="!item.is_dir && canPreview(item.name)" class="btn-icon" @touchstart.stop @click.stop="doPreview(item)" title="预览"><Eye :size="16" /></button>
                   <button v-if="!item.is_dir" class="btn-icon" @touchstart.stop @click.stop="api().downloadFile(item.path)" title="下载"><Download :size="16" /></button>
-                  <button class="btn-icon" @touchstart.stop @click.stop="startRename(item)" title="重命名"><Pencil :size="16" /></button>
-                  <button class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" title="删除"><Trash2 :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon" @touchstart.stop @click.stop="startRename(item)" title="重命名"><Pencil :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" title="删除"><Trash2 :size="16" /></button>
                 </div>
                 <transition name="pop">
                   <div v-if="_menuPath === item.path" class="ctx-menu-popover glass" @click.stop>
                     <div v-if="!item.is_dir && canPreview(item.name)" class="ctx-item" @click="doPreview(item); _menuPath = null"><Eye :size="16" /> 预览文件</div>
                     <div v-if="!item.is_dir" class="ctx-item" @click="api().downloadFile(item.path); _menuPath = null"><Download :size="16" /> 下载文件</div>
-                    <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> 重命名</div>
-                    <div class="ctx-divider" />
-                    <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> 删除项</div>
+                    <template v-if="!item.remote">
+                      <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> 重命名</div>
+                      <div class="ctx-divider" />
+                      <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> 删除项</div>
+                    </template>
                   </div>
                 </transition>
               </td>
@@ -412,9 +690,12 @@ import {
   RotateCw, AlertCircle, X, Eye, Download, Pencil, Trash2, 
   File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
   FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
-  ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock
+  ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
+  Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
+  Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { hashText as digestText } from '../utils/hash.js'
 import 'highlight.js/styles/github.css'
 import hljs from 'highlight.js/lib/core'
 import javascript from 'highlight.js/lib/languages/javascript'
@@ -440,10 +721,14 @@ for (const [name, lang] of Object.entries({
   bash, yaml, ini, cpp, csharp, go, rust, php,
 })) hljs.registerLanguage(name, lang)
 
-const TEXT_EXTS = ['txt', 'md', 'markdown', 'json', 'xml', 'yaml', 'yml', 'csv', 'log', 'ini', 'conf', 'cfg', 'py', 'java', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'vue', 'html', 'htm', 'css', 'scss', 'less', 'sql', 'sh', 'ps1', 'bat', 'cmd', 'c', 'h', 'cpp', 'hpp', 'cs', 'go', 'rs', 'php', 'rb', 'toml', 'properties', 'gitignore', 'env', 'text']
+const TEXT_EXTS = ['txt', 'md', 'markdown', 'json', 'xml', 'yaml', 'yml', 'csv', 'log', 'ini', 'conf', 'cfg', 'py', 'java', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'vue', 'html', 'htm', 'css', 'scss', 'less', 'sql', 'sh', 'ps1', 'bat', 'cmd', 'c', 'h', 'cpp', 'hpp', 'cs', 'go', 'rs', 'php', 'rb', 'toml', 'properties', 'gitignore', 'env', 'text', 'mobileconfig', 'plist']
 const ARCHIVE_EXTS = ['zip', 'tar', 'gz', 'tgz', 'bz2', 'tbz2', 'xz', 'txz', '7z', 'rar']
 const CARD_EXTS = ['vcf', 'vcs', 'ics', 'ical']
-const PREVIEW_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', ...TEXT_EXTS, ...ARCHIVE_EXTS, ...CARD_EXTS]
+const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'ico', 'tif', 'tiff', 'tga', 'avif']
+const VIDEO_EXTS = ['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', '3g2', 'vob', 'rm', 'rmvb', 'swf']
+const AUDIO_EXTS = ['mp3', 'm4a', 'm4r', 'aac', 'wav', 'flac', 'opus', 'oga', 'ogg', 'wma', 'ac3', 'dts', 'mp2', 'mmf', 'wv', 'amr', 'aif', 'aiff', 'ape']
+const MEDIA_EXTS = [...VIDEO_EXTS, ...AUDIO_EXTS]
+const PREVIEW_EXTS = [...IMAGE_EXTS, 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', ...TEXT_EXTS, ...ARCHIVE_EXTS, ...CARD_EXTS, ...MEDIA_EXTS]
 const OFFICE_EXTS = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']
 const LANG_MAP = {
   js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
@@ -454,6 +739,47 @@ const LANG_MAP = {
   yaml: 'yaml', yml: 'yaml', ini: 'ini', conf: 'ini', cfg: 'ini', toml: 'ini',
   c: 'cpp', h: 'cpp', cpp: 'cpp', hpp: 'cpp', cs: 'csharp', go: 'go', rs: 'rust', php: 'php',
 }
+const EDITOR_LANGUAGES = [
+  { value: 'auto', label: '自动（按扩展名）' },
+  { value: 'plain', label: '普通文本' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'python', label: 'Python' },
+  { value: 'java', label: 'Java' },
+  { value: 'json', label: 'JSON' },
+  { value: 'xml', label: 'XML / HTML' },
+  { value: 'css', label: 'CSS / SCSS / LESS' },
+  { value: 'markdown', label: 'Markdown' },
+  { value: 'yaml', label: 'YAML' },
+  { value: 'ini', label: 'INI / TOML' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'bash', label: 'Shell / PowerShell' },
+  { value: 'cpp', label: 'C / C++' },
+  { value: 'csharp', label: 'C#' },
+  { value: 'go', label: 'Go' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'php', label: 'PHP' },
+]
+const ENCODING_LABELS = {
+  'utf-8': 'UTF-8',
+  'utf-8-sig': 'UTF-8 BOM',
+  'utf-16': 'UTF-16（自动字节序）',
+  'utf-16-le': 'UTF-16 LE',
+  'utf-16-be': 'UTF-16 BE',
+  'gb18030': 'ANSI（GB18030）',
+  'big5': 'Big5',
+  'shift_jis': 'Shift-JIS',
+  'latin-1': 'Latin-1',
+  'cp1252': 'Windows-1252',
+}
+const EDITOR_MENU_LABELS = {
+  edit: '编辑',
+  search: '搜索',
+  view: '视图',
+  encoding: '编码',
+  language: '语言',
+  tools: '工具',
+}
 
 export default {
   components: { 
@@ -461,7 +787,9 @@ export default {
     RotateCw, AlertCircle, X, Eye, Download, Pencil, Trash2, 
     File, FileImage, FileText, FileArchive, FileMusic, FileVideo, 
     FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
-    ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock
+    ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
+    Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
+    Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
   },
   data: () => ({
     items: [], 
@@ -497,10 +825,88 @@ export default {
     _officeMode: 'off',
     showPreviewSelector: false,
     previewSelectorItem: null,
+    // Video player
+    videoItem: null, videoInfo: null, videoSrc: '', videoMode: '', videoStatus: '',
+    videoError: '', videoTranscoding: false, _hls: null, _videoPoll: null,
+    // Audio player
+    audioItem: null, audioInfo: null, audioSrc: '', audioMode: '', audioStatus: '',
+    audioError: '', audioLoading: false, audioTranscoding: false,
+    audioPlaying: false, audioCurrentTime: 0, audioDuration: 0, audioVolume: 0.8,
+    audioPlaylist: [], audioIndex: -1, audioShuffle: false, audioRepeat: 'off',
+    _audioHls: null, _audioPoll: null, _audioLastVolume: 0.8,
     // Text editor
-    textItem: null, textContent: '', textEncoding: 'utf-8', textMtime: null,
+    textItem: null, textContent: '', textEncoding: 'utf-8', textMtime: null, textLineEnding: 'LF',
     textLoading: false, textSaving: false, textWrap: true, textEditing: false,
-    textError: '',
+    textError: '', textDirty: false, textTabs: [], activeTextIndex: -1,
+    textFindOpen: false, textFind: '', textReplace: '',
+    textFindCase: false, textFindWhole: false, textFindRegex: false,
+    textSidebarOpen: false, textSidebarTab: 'outline',
+    textFoldedStarts: [],
+    textGotoOpen: false, textGotoLine: '',
+    textLineNumbers: false, textFontSize: 13, textPickerOpen: false,
+    editorMenu: '', textSelectionStart: 0, textSelectionEnd: 0,
+    previewSelectionText: '', textLanguageOverride: null, hashResult: null,
+    textUndoStack: [], textRedoStack: [],
+    textEncodings: ['utf-8', 'utf-8-sig', 'utf-16', 'utf-16-le', 'utf-16-be', 'gb18030', 'big5', 'shift_jis', 'latin-1', 'cp1252'],
+    editorMenuLabels: EDITOR_MENU_LABELS,
+    editorMenuDefs: {
+      edit: [
+        { label: '撤销', shortcut: 'Ctrl+Z', action: 'undoText', needEdit: true },
+        { label: '恢复', shortcut: 'Ctrl+Y', action: 'redoText', needEdit: true },
+        { type: 'sep' },
+        { label: '剪切', shortcut: 'Ctrl+X', action: 'cutText', needEdit: true },
+        { label: '复制', shortcut: 'Ctrl+C', action: 'copyText', needEdit: true },
+        { label: '粘贴', shortcut: 'Ctrl+V', action: 'pasteText', needEdit: true },
+        { label: '删除选中内容', shortcut: 'Del', action: 'deleteSelection', needEdit: true },
+        { label: '全选', shortcut: 'Ctrl+A', action: 'selectAllText', needEdit: true },
+        { type: 'sep' },
+        { label: '增加缩进', shortcut: 'Tab', action: 'indentText', needEdit: true },
+        { label: '减少缩进', shortcut: 'Shift+Tab', action: 'outdentText', needEdit: true },
+        { label: '转为大写', action: 'upperText', needSelection: true },
+        { label: '转为小写', action: 'lowerText', needSelection: true },
+        { type: 'sep' },
+        { label: '复制当前行', action: 'duplicateLine', needEdit: true },
+        { label: '删除当前行', action: 'deleteLine', needEdit: true },
+        { label: '当前行上移', action: 'moveLineUp', needEdit: true },
+        { label: '当前行下移', action: 'moveLineDown', needEdit: true },
+        { label: '选中行升序排序', action: 'sortLinesAsc', needSelection: true },
+        { label: '选中行降序排序', action: 'sortLinesDesc', needSelection: true },
+        { type: 'sep' },
+        { label: '注释 / 取消注释', shortcut: 'Ctrl+/', action: 'toggleComment', needEdit: true },
+        { type: 'sep' },
+        { label: '重新读取文件', action: 'reloadText', needEdit: true },
+      ],
+      search: [
+        { label: '查找 / 替换', shortcut: 'Ctrl+F', action: 'openTextFind' },
+        { label: '查找下一个', shortcut: 'F3', action: 'findNext' },
+        { label: '查找上一个', shortcut: 'Shift+F3', action: 'findPrev' },
+        { type: 'sep' },
+        { label: '区分大小写', action: 'toggleFindCase', checkedKey: 'textFindCase' },
+        { label: '全字匹配', action: 'toggleFindWhole', checkedKey: 'textFindWhole' },
+        { label: '正则表达式', action: 'toggleFindRegex', checkedKey: 'textFindRegex' },
+        { label: '清除查找', action: 'clearFind' },
+        { type: 'sep' },
+        { label: '定位到行', shortcut: 'Ctrl+G', action: 'openGoto' },
+      ],
+      view: [
+        { label: '自动换行', action: 'toggleTextWrap', checkedKey: 'textWrap' },
+        { label: '显示行号', action: 'toggleLineNumbers', checkedKey: 'textLineNumbers' },
+        { label: '显示大纲 / 函数列表', action: 'toggleTextSidebar', checkedKey: 'textSidebarOpen' },
+        { type: 'sep' },
+        { label: '放大字号', shortcut: 'Ctrl++', action: 'zoomIn' },
+        { label: '缩小字号', shortcut: 'Ctrl+-', action: 'zoomOut' },
+        { label: '恢复默认字号', action: 'zoomReset' },
+      ],
+      tools: [
+        { label: 'MD5 · 当前内容', action: 'hashContent', hashAlgo: 'MD5' },
+        { label: 'SHA-1 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-1' },
+        { label: 'SHA-256 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-256' },
+        { label: 'SHA-512 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-512' },
+        { type: 'sep' },
+        { label: 'MD5 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'MD5', needAnySelection: true },
+        { label: 'SHA-256 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'SHA-256', needAnySelection: true },
+      ],
+    },
     // Archive browser
     archiveItem: null, archiveEntries: [], archiveLoading: false, archiveError: '',
     archivePassword: '', archiveNeedsPassword: false, archiveNamesEncrypted: false,
@@ -518,6 +924,7 @@ export default {
     document.addEventListener('click', this._closeMenu)
   },
   beforeUnmount() {
+    this.closeVideo()
     document.removeEventListener('dragenter', this.onDragEnter)
     document.removeEventListener('click', this._closeMenu)
   },
@@ -538,13 +945,68 @@ export default {
     },
     previewSrc() { return this._previewSrc },
     previewError() { return this._previewError },
+    isRemotePath() {
+      const path = this.currentPath || ''
+      return path === '/@remote' || path.startsWith('/@remote/')
+    },
+    videoStatusText() {
+      if (this.videoStatus === 'loading') return '正在读取媒体信息...'
+      if (this.videoStatus === 'transcode-available') {
+        if (this.videoInfo?.ext === '.swf') {
+          return '这是 Flash 文件：安装 Flash 插件或 Ruffle 后可用“Flash 互动模式”运行游戏；转码只输出画面，不能操作。'
+        }
+        return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'
+      }
+      if (this.videoTranscoding) return '正在转码，完成后会自动开始播放。首次播放需要一些时间。'
+      if (this.videoStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该格式。'
+      return this.videoStatus || '准备播放...'
+    },
+    audioProgress() {
+      if (!this.audioDuration || !Number.isFinite(this.audioDuration)) return 0
+      return Math.min(100, Math.max(0, (this.audioCurrentTime / this.audioDuration) * 100))
+    },
+    audioStatusText() {
+      if (this.audioStatus === 'processing' || this.audioTranscoding) return '正在准备音频，完成后会自动开始播放...'
+      if (this.audioStatus === 'transcode-available') return '这个音频格式浏览器无法直接播放，可以转码后播放。'
+      if (this.audioStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该音频。'
+      return ''
+    },
     imgStyle() {
       if (!this._isImage) return {}
       return { transform: `translate(${this._panX}px, ${this._panY}px) scale(${this._zoom})` }
     },
     textLanguage() {
+      if (this.textLanguageOverride && this.textLanguageOverride !== 'auto') {
+        return this.textLanguageOverride === 'plain' ? null : this.textLanguageOverride
+      }
       const ext = this.textItem?.name?.split('.').pop()?.toLowerCase() || ''
       return LANG_MAP[ext] || null
+    },
+    textLanguageLabel() {
+      const selected = this.textLanguageOverride || 'auto'
+      return EDITOR_LANGUAGES.find(l => l.value === selected)?.label || '自动'
+    },
+    textHasSelection() {
+      return this.textEditing && this.textSelectionEnd > this.textSelectionStart
+    },
+    textHasPreviewSelection() {
+      return !!this.previewSelectionText
+    },
+    encodingMenuItems() {
+      return this.textEncodings.map(enc => ({
+        label: this.encodingLabel(enc),
+        action: 'setTextEncoding',
+        encoding: enc,
+        checked: this.textEncoding === enc,
+      }))
+    },
+    languageMenuItems() {
+      return EDITOR_LANGUAGES.map(item => ({
+        label: item.label,
+        action: 'setTextLanguage',
+        language: item.value,
+        checked: (this.textLanguageOverride || 'auto') === item.value,
+      }))
     },
     highlightedText() {
       const code = this.textContent || ''
@@ -552,6 +1014,158 @@ export default {
         if (this.textLanguage) return hljs.highlight(code, { language: this.textLanguage }).value
       } catch (e) { /* 回退到纯文本 */ }
       return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    },
+    textCodeLines() {
+      return (this.textContent || '').split('\n').map((text, index) => ({
+        index,
+        number: index + 1,
+        text,
+      }))
+    },
+    textFoldRanges() {
+      const lines = this.textCodeLines
+      const ranges = new Map()
+      const indentWidth = (line) => {
+        let width = 0
+        for (const ch of line) {
+          if (ch === ' ') width++
+          else if (ch === '\t') width += 4
+          else break
+        }
+        return width
+      }
+      const nextNonEmpty = (start) => {
+        for (let j = start; j < lines.length; j++) {
+          if (lines[j].text.trim()) return j
+        }
+        return -1
+      }
+      for (let i = 0; i < lines.length; i++) {
+        const text = lines[i].text
+        if (!text.trim()) continue
+        let end = i
+
+        // Markdown：标题折叠到下一个同级或更高级标题之前
+        const heading = /^(#{1,6})\s+/.exec(text)
+        if (heading) {
+          const level = heading[1].length
+          let last = i
+          for (let j = i + 1; j < lines.length; j++) {
+            const next = /^(#{1,6})\s+/.exec(lines[j].text)
+            if (next && next[1].length <= level) break
+            last = j
+          }
+          end = Math.max(end, last)
+        }
+
+        // 缩进块（Python、YAML 等）
+        const firstChild = nextNonEmpty(i + 1)
+        if (firstChild >= 0 && indentWidth(lines[firstChild].text) > indentWidth(text)) {
+          let last = firstChild
+          for (let j = firstChild; j < lines.length; j++) {
+            if (lines[j].text.trim() && indentWidth(lines[j].text) <= indentWidth(text)) break
+            last = j
+          }
+          end = Math.max(end, last)
+        }
+
+        // 花括号/方括号/圆括号块
+        const openCount = (text.match(/[\[{(]/g) || []).length
+        const closeCount = (text.match(/[\]})]/g) || []).length
+        if (openCount > closeCount) {
+          let depth = openCount - closeCount
+          let last = i
+          for (let j = i + 1; j < lines.length; j++) {
+            const opens = (lines[j].text.match(/[\[{(]/g) || []).length
+            const closes = (lines[j].text.match(/[\]})]/g) || []).length
+            depth += opens - closes
+            last = j
+            if (depth <= 0) break
+          }
+          end = Math.max(end, last)
+        }
+
+        if (end > i) {
+          const old = ranges.get(i)
+          if (!old || end > old) ranges.set(i, end)
+        }
+      }
+      return Array.from(ranges, ([start, end]) => ({ start, end })).sort((a, b) => a.start - b.start)
+    },
+    textVisibleCodeLines() {
+      const lines = this.textCodeLines
+      const ranges = new Map(this.textFoldRanges.map(r => [r.start, r]))
+      const hidden = new Set()
+      const starts = new Set(this.textFoldedStarts)
+      for (const start of this.textFoldedStarts) {
+        const range = ranges.get(start)
+        if (!range) continue
+        for (let i = range.start + 1; i <= range.end; i++) hidden.add(i)
+      }
+      return lines
+        .filter(line => !hidden.has(line.index))
+        .map(line => {
+          const range = ranges.get(line.index)
+          return {
+            ...line,
+            foldable: !!range,
+            folded: starts.has(line.index),
+            foldEnd: range?.end,
+          }
+        })
+    },
+    textOutline() {
+      const items = []
+      for (const line of this.textCodeLines) {
+        const match = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line.text)
+        if (!match) continue
+        items.push({
+          line: line.number,
+          level: match[1].length,
+          title: match[2].trim(),
+        })
+      }
+      return items
+    },
+    textFunctions() {
+      if (this.textLanguage === 'markdown') return []
+      const patterns = [
+        /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/,
+        /^\s*(?:export\s+)?class\s+([A-Za-z_$][\w$]*)/,
+        /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/,
+        /^\s*def\s+([A-Za-z_]\w*)/,
+        /^\s*class\s+([A-Za-z_]\w*)/,
+        /^\s*(?:func|fn)\s+([A-Za-z_]\w*)/,
+        /^\s*(?:public|private|protected|internal|static|final|synchronized|abstract|override|virtual|async|inline|constexpr|extern|unsafe|new)\s+(?:[\w<>\[\],.?]+\s+)+([A-Za-z_]\w*)\s*\(/,
+        /^\s*([A-Za-z_]\w*)\s*\([^;]*\)\s*\{?\s*$/,
+      ]
+      const ignored = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'class', 'constructor', 'else', 'do', 'try', 'with'])
+      const items = []
+      for (const line of this.textCodeLines) {
+        for (const pattern of patterns) {
+          const match = pattern.exec(line.text)
+          if (!match || !match[1] || ignored.has(match[1])) continue
+          items.push({ line: line.number, name: match[1], source: line.text.trim() })
+          break
+        }
+        if (items.length >= 300) break
+      }
+      return items
+    },
+    textOpenCandidates() {
+      const open = new Set(this.textTabs.map(t => t.item.path))
+      return this.items.filter(item => {
+        if (item.is_dir || open.has(item.path)) return false
+        const ext = item.name.includes('.') ? item.name.split('.').pop().toLowerCase() : ''
+        return TEXT_EXTS.includes(ext) || !ext
+      })
+    },
+    textMatchCount() {
+      if (!this.textFind) return 0
+      return this._findIndices(this.textContent || '', this.textFind).length
+    },
+    lineNumbersText() {
+      return Array.from({ length: Math.max(1, (this.textContent || '').split('\n').length) }, (_, i) => i + 1).join('\n')
     },
     filteredArchiveEntries() {
       const q = this.archiveFilter.trim().toLowerCase()
@@ -633,11 +1247,24 @@ export default {
       const ext = item.name.includes('.') ? item.name.split('.').pop().toLowerCase() : ''
       if (ARCHIVE_EXTS.includes(ext)) return this.openArchive(item)
       if (CARD_EXTS.includes(ext)) return this.openCard(item)
+      if (AUDIO_EXTS.includes(ext)) return this.openAudio(item)
+      if (VIDEO_EXTS.includes(ext)) return this.openVideo(item)
       if (TEXT_EXTS.includes(ext) || !ext) return this.openText(item)
 
       this._previewSrc = null
       this._previewError = ''
-      this._isImage = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'].includes(ext)
+      this._isImage = IMAGE_EXTS.includes(ext)
+
+      // 图片和 PDF 直接交给浏览器流式加载，避免把大文件先读成 Blob。
+      if (this._isImage || ext === 'pdf') {
+        this._zoom = 1
+        this._panX = 0
+        this._panY = 0
+        this._isPanning = false
+        this._previewSrc = api.withToken(api.previewUrl(item.path))
+        this.previewItem = item
+        return
+      }
 
       // Office files
       if (OFFICE_EXTS.includes(ext)) {
@@ -676,6 +1303,10 @@ export default {
       }
       this.previewItem = item
     },
+    onPreviewImageError() {
+      this._previewSrc = null
+      this._previewError = '预览失败：浏览器无法显示该图片格式，请下载后查看'
+    },
     async selectPreviewMode(mode) {
       const item = this.previewSelectorItem
       this.showPreviewSelector = false
@@ -705,24 +1336,1176 @@ export default {
       } catch(e) { this._officeMode = 'off' }
     },
 
+    // ── Video / audio player ──
+    async openVideo(item) {
+      this.closeVideo()
+      this.videoItem = item
+      this.videoStatus = 'loading'
+      this.videoError = ''
+      this.videoInfo = null
+      this.videoTranscoding = false
+      try {
+        const info = await api.mediaInfo(item.path)
+        this.videoInfo = info
+        if (info.native) {
+          this.playVideoNative()
+        } else if (info.hls_ready && info.hls_url) {
+          this.playVideoHls(info.hls_url, item.path)
+        } else {
+          this.videoStatus = 'transcode-available'
+        }
+      } catch (e) {
+        this.videoError = '无法读取媒体信息：' + (e.message || e)
+        this.videoStatus = 'error'
+      }
+    },
+    playVideoNative() {
+      if (!this.videoItem) return
+      this.videoMode = 'native'
+      this.videoSrc = api.mediaUrl(this.videoItem.path)
+      this.videoStatus = ''
+      this.videoError = ''
+      this.$nextTick(() => {
+        const video = this.$refs.videoEl
+        if (video) video.play().catch(() => {})
+      })
+    },
+    goMediaSettings() {
+      this.$router.push({ path: '/settings', query: { section: 'media' } })
+    },
+    async startVideoTranscode() {
+      if (!this.videoItem || this.videoTranscoding) return
+      this.videoTranscoding = true
+      this.videoError = ''
+      this.videoStatus = 'processing'
+      try {
+        const result = await api.startMediaHls(this.videoItem.path)
+        if (result.status === 'ready' && result.hls_url) {
+          this.videoTranscoding = false
+          this.playVideoHls(result.hls_url, this.videoItem.path)
+        } else if (result.status === 'processing') {
+          this.pollVideoHls()
+        } else {
+          this.videoTranscoding = false
+          this.videoStatus = result.status || 'error'
+          this.videoError = result.error || '转码失败'
+        }
+      } catch (e) {
+        this.videoTranscoding = false
+        this.videoError = '转码失败：' + (e.message || e)
+        this.videoStatus = 'error'
+      }
+    },
+    pollVideoHls() {
+      if (this._videoPoll) clearInterval(this._videoPoll)
+      const path = this.videoItem?.path
+      this._videoPoll = setInterval(async () => {
+        if (!this.videoItem || this.videoItem.path !== path) return this.closeVideo()
+        try {
+          const result = await api.mediaHlsStatus(path)
+          if (result.status === 'ready' && result.hls_url) {
+            clearInterval(this._videoPoll)
+            this._videoPoll = null
+            this.videoTranscoding = false
+            this.playVideoHls(result.hls_url, path)
+          } else if (result.status === 'error' || result.status === 'unavailable' || result.status === 'busy') {
+            clearInterval(this._videoPoll)
+            this._videoPoll = null
+            this.videoTranscoding = false
+            this.videoStatus = result.status
+            this.videoError = result.error || '转码失败'
+          }
+        } catch (e) { /* 网络抖动时继续轮询 */ }
+      }, 1000)
+    },
+    async playVideoHls(hlsUrl, path) {
+      this.videoMode = 'hls'
+      this.videoStatus = ''
+      this.videoError = ''
+      await this.$nextTick()
+      const video = this.$refs.videoEl
+      if (!video) return
+      const url = api.withToken(hlsUrl)
+      if (this._hls) { this._hls.destroy(); this._hls = null }
+      if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url
+        video.play().catch(() => {})
+        return
+      }
+      try {
+        // hls.js 只在需要转码播放时加载，避免拖慢普通文件页面。
+        const { default: Hls } = await import('hls.js')
+        if (!Hls.isSupported()) throw new Error('unsupported')
+        const hls = new Hls({ enableWorker: true, lowLatencyMode: false })
+        hls.loadSource(url)
+        hls.attachMedia(video)
+        hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            this.videoError = 'HLS 播放失败：' + (data.details || '未知错误')
+            this.videoStatus = 'error'
+          }
+        })
+        this._hls = hls
+      } catch (e) {
+        this.videoError = '当前浏览器不支持 HLS 播放，请使用 Chrome/Edge/Safari 或下载文件。'
+        this.videoStatus = 'error'
+      }
+    },
+    playFlashInteractive() {
+      if (!this.videoItem) return
+      if (this._videoPoll) { clearInterval(this._videoPoll); this._videoPoll = null }
+      if (this._hls) { this._hls.destroy(); this._hls = null }
+      const video = this.$refs.videoEl
+      if (video) { try { video.pause() } catch (e) {} }
+      this.videoMode = 'flash'
+      this.videoSrc = api.mediaUrl(this.videoItem.path)
+      this.videoStatus = ''
+      this.videoError = ''
+      this.videoTranscoding = false
+    },
+    openFlashWindow() {
+      if (!this.videoItem) return
+      window.open(api.mediaUrl(this.videoItem.path), '_blank', 'noopener')
+    },
+    onVideoError() {
+      if (this.videoMode === 'native' && !this.videoTranscoding) {
+        this.videoMode = ''
+        this.videoStatus = 'transcode-available'
+        this.videoError = this.videoInfo?.ffmpeg
+          ? '浏览器无法直接播放该编码，自动切换到转码播放。'
+          : '浏览器无法直接播放该编码，服务器未安装 ffmpeg。'
+        if (this.videoInfo?.ffmpeg) this.startVideoTranscode()
+      } else if (!this.videoError) {
+        this.videoError = '播放失败，请尝试下载文件后播放。'
+      }
+    },
+    closeVideo() {
+      if (this._videoPoll) { clearInterval(this._videoPoll); this._videoPoll = null }
+      if (this._hls) { this._hls.destroy(); this._hls = null }
+      const video = this.$refs.videoEl
+      if (video) { try { video.pause() } catch (e) {} }
+      this.videoItem = null; this.videoInfo = null; this.videoSrc = ''
+      this.videoMode = ''; this.videoStatus = ''; this.videoError = ''
+      this.videoTranscoding = false
+    },
+
+    // ── Audio player ──
+    isAudioFile(name) {
+      const ext = (name || '').split('.').pop().toLowerCase()
+      return AUDIO_EXTS.includes(ext)
+    },
+    formatTime(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+      const total = Math.floor(seconds)
+      const h = Math.floor(total / 3600)
+      const m = Math.floor((total % 3600) / 60)
+      const s = total % 60
+      return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        : `${m}:${String(s).padStart(2, '0')}`
+    },
+    _destroyAudioHls() {
+      if (this._audioHls) {
+        try { this._audioHls.destroy() } catch (e) {}
+        this._audioHls = null
+      }
+    },
+    _stopAudioPlayback() {
+      if (this._audioPoll) { clearInterval(this._audioPoll); this._audioPoll = null }
+      this._destroyAudioHls()
+      const el = this.$refs.audioEl
+      if (el) {
+        try { el.pause() } catch (e) {}
+        try { el.removeAttribute('src'); el.load() } catch (e) {}
+      }
+    },
+    openAudio(item) {
+      this.closeVideo()
+      this._stopAudioPlayback()
+      const playlist = (this.items || [])
+        .filter(f => !f.is_dir && this.isAudioFile(f.name))
+        .slice()
+      if (!playlist.some(f => f.path === item.path)) playlist.push(item)
+      const index = playlist.findIndex(f => f.path === item.path)
+      this.audioPlaylist = playlist
+      this.audioIndex = Math.max(0, index)
+      this.audioItem = item
+      this.loadAudio(item, true)
+    },
+    async loadAudio(item, autoplay = true) {
+      const path = item.path
+      this._stopAudioPlayback()
+      this.audioItem = item
+      this.audioInfo = null
+      this.audioSrc = ''
+      this.audioMode = ''
+      this.audioStatus = 'loading'
+      this.audioError = ''
+      this.audioLoading = true
+      this.audioPlaying = false
+      this.audioCurrentTime = 0
+      this.audioDuration = 0
+      try {
+        const info = await api.mediaInfo(path)
+        if (this.audioItem?.path !== path) return
+        this.audioInfo = info
+        if (info.native) {
+          await this.playAudioNative(autoplay)
+        } else if (info.hls_ready && info.hls_url) {
+          await this.playAudioHls(info.hls_url, autoplay)
+        } else {
+          this.audioStatus = 'transcode-available'
+        }
+      } catch (e) {
+        if (this.audioItem?.path === path) {
+          this.audioError = '无法读取音频信息：' + (e.message || e)
+          this.audioStatus = 'error'
+        }
+      } finally {
+        if (this.audioItem?.path === path) this.audioLoading = false
+      }
+    },
+    async playAudioNative(autoplay = true) {
+      if (!this.audioItem) return
+      this._destroyAudioHls()
+      this.audioMode = 'native'
+      this.audioSrc = api.mediaUrl(this.audioItem.path)
+      this.audioStatus = ''
+      this.audioError = ''
+      await this.$nextTick()
+      const el = this.$refs.audioEl
+      if (!el) return
+      el.volume = this.audioVolume
+      if (autoplay) el.play().catch(() => {})
+    },
+    async playAudioHls(hlsUrl, autoplay = true) {
+      if (!this.audioItem) return
+      this.audioMode = 'hls'
+      this.audioSrc = ''
+      this.audioStatus = ''
+      this.audioError = ''
+      await this.$nextTick()
+      const el = this.$refs.audioEl
+      if (!el) return
+      this._destroyAudioHls()
+      const url = api.withToken(hlsUrl)
+      if (el.canPlayType('application/vnd.apple.mpegurl')) {
+        el.src = url
+        if (autoplay) el.play().catch(() => {})
+        return
+      }
+      try {
+        const { default: Hls } = await import('hls.js')
+        if (!Hls.isSupported()) throw new Error('unsupported')
+        const hls = new Hls({ enableWorker: true, lowLatencyMode: false })
+        hls.loadSource(url)
+        hls.attachMedia(el)
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (autoplay) el.play().catch(() => {})
+        })
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            this.audioError = '音频播放失败：' + (data.details || '未知错误')
+            this.audioStatus = 'error'
+          }
+        })
+        this._audioHls = hls
+      } catch (e) {
+        this.audioError = '当前浏览器不支持 HLS 音频播放，请下载后播放。'
+        this.audioStatus = 'error'
+      }
+    },
+    async startAudioTranscode() {
+      if (!this.audioItem || this.audioTranscoding) return
+      this.audioTranscoding = true
+      this.audioError = ''
+      this.audioStatus = 'processing'
+      try {
+        const result = await api.startMediaHls(this.audioItem.path)
+        if (result.status === 'ready' && result.hls_url) {
+          this.audioTranscoding = false
+          await this.playAudioHls(result.hls_url, true)
+        } else if (result.status === 'processing') {
+          this.pollAudioHls()
+        } else {
+          this.audioTranscoding = false
+          this.audioStatus = result.status || 'error'
+          this.audioError = result.error || '音频转码失败'
+        }
+      } catch (e) {
+        this.audioTranscoding = false
+        this.audioError = '音频转码失败：' + (e.message || e)
+        this.audioStatus = 'error'
+      }
+    },
+    pollAudioHls() {
+      if (this._audioPoll) clearInterval(this._audioPoll)
+      const path = this.audioItem?.path
+      this._audioPoll = setInterval(async () => {
+        if (!this.audioItem || this.audioItem.path !== path) {
+          clearInterval(this._audioPoll)
+          this._audioPoll = null
+          return
+        }
+        try {
+          const result = await api.mediaHlsStatus(path)
+          if (result.status === 'ready' && result.hls_url) {
+            clearInterval(this._audioPoll)
+            this._audioPoll = null
+            this.audioTranscoding = false
+            await this.playAudioHls(result.hls_url, true)
+          } else if (['error', 'unavailable', 'busy'].includes(result.status)) {
+            clearInterval(this._audioPoll)
+            this._audioPoll = null
+            this.audioTranscoding = false
+            this.audioStatus = result.status
+            this.audioError = result.error || '音频转码失败'
+          }
+        } catch (e) { /* 网络抖动时继续轮询 */ }
+      }, 1000)
+    },
+    toggleAudioPlay() {
+      const el = this.$refs.audioEl
+      if (this.audioMode && el) {
+        if (el.paused) el.play().catch(() => {})
+        else el.pause()
+        return
+      }
+      if (this.audioStatus === 'transcode-available') this.startAudioTranscode()
+    },
+    seekAudio(event) {
+      const el = this.$refs.audioEl
+      const pct = Number(event.target.value)
+      if (!el || !this.audioDuration) return
+      el.currentTime = (pct / 100) * this.audioDuration
+      this.audioCurrentTime = el.currentTime
+    },
+    onAudioTimeUpdate() {
+      const el = this.$refs.audioEl
+      if (!el) return
+      this.audioCurrentTime = el.currentTime || 0
+      if (Number.isFinite(el.duration)) this.audioDuration = el.duration
+    },
+    onAudioLoaded() {
+      const el = this.$refs.audioEl
+      if (el && Number.isFinite(el.duration)) this.audioDuration = el.duration
+    },
+    onAudioError() {
+      if (this.audioMode === 'native' && this.audioInfo?.ffmpeg && !this.audioTranscoding) {
+        this.audioMode = ''
+        this.audioStatus = 'transcode-available'
+        this.audioError = '浏览器无法直接播放该音频，正在切换到转码播放。'
+        this.startAudioTranscode()
+      } else if (!this.audioError) {
+        this.audioError = '音频播放失败，请尝试下载后播放。'
+      }
+    },
+    setAudioVolume(event) {
+      const value = Math.min(1, Math.max(0, Number(event.target.value)))
+      this.audioVolume = value
+      const el = this.$refs.audioEl
+      if (el) el.volume = value
+    },
+    toggleAudioMute() {
+      if (this.audioVolume > 0) {
+        this._audioLastVolume = this.audioVolume
+        this.audioVolume = 0
+      } else {
+        this.audioVolume = this._audioLastVolume || 0.8
+      }
+      const el = this.$refs.audioEl
+      if (el) el.volume = this.audioVolume
+    },
+    toggleAudioShuffle() {
+      this.audioShuffle = !this.audioShuffle
+    },
+    cycleAudioRepeat() {
+      this.audioRepeat = this.audioRepeat === 'off' ? 'all' : (this.audioRepeat === 'all' ? 'one' : 'off')
+    },
+    _nextAudioIndex(manual = false) {
+      const n = this.audioPlaylist.length
+      if (!n) return -1
+      if (this.audioShuffle) {
+        if (n === 1) return 0
+        let next = this.audioIndex
+        while (next === this.audioIndex) next = Math.floor(Math.random() * n)
+        return next
+      }
+      if (this.audioIndex + 1 < n) return this.audioIndex + 1
+      return (manual || this.audioRepeat === 'all') ? 0 : -1
+    },
+    playAudioAt(index) {
+      const item = this.audioPlaylist[index]
+      if (!item) return
+      this.audioIndex = index
+      this.loadAudio(item, true)
+    },
+    nextAudio() {
+      const next = this._nextAudioIndex(true)
+      if (next >= 0) this.playAudioAt(next)
+    },
+    prevAudio() {
+      const el = this.$refs.audioEl
+      if (el && el.currentTime > 3) {
+        el.currentTime = 0
+        this.audioCurrentTime = 0
+        return
+      }
+      const n = this.audioPlaylist.length
+      if (!n) return
+      const prev = this.audioIndex <= 0 ? n - 1 : this.audioIndex - 1
+      this.playAudioAt(prev)
+    },
+    onAudioEnded() {
+      if (this.audioRepeat === 'one') {
+        const el = this.$refs.audioEl
+        if (el) {
+          el.currentTime = 0
+          el.play().catch(() => {})
+        }
+        return
+      }
+      const next = this._nextAudioIndex(false)
+      if (next >= 0) this.playAudioAt(next)
+      else this.audioPlaying = false
+    },
+    closeAudio() {
+      this._stopAudioPlayback()
+      this.audioItem = null
+      this.audioInfo = null
+      this.audioSrc = ''
+      this.audioMode = ''
+      this.audioStatus = ''
+      this.audioError = ''
+      this.audioLoading = false
+      this.audioPlaying = false
+      this.audioCurrentTime = 0
+      this.audioDuration = 0
+    },
+
+    // ── Text editor menus ──
+    toggleEditorMenu(key) {
+      this.editorMenu = this.editorMenu === key ? '' : key
+    },
+    menuItems(key) {
+      if (key === 'encoding') return this.encodingMenuItems
+      if (key === 'language') return this.languageMenuItems
+      return this.editorMenuDefs[key] || []
+    },
+    menuItemDisabled(item) {
+      if (item.type === 'sep') return false
+      if (item.needEdit && !this.textEditing) return true
+      if (item.needSelection && (!this.textEditing || !this.textHasSelection)) return true
+      if (item.needAnySelection && !this.textHasSelection && !this.textHasPreviewSelection) return true
+      return false
+    },
+    menuItemChecked(item) {
+      if (!item.checkedKey) return !!item.checked
+      return !!this[item.checkedKey]
+    },
+    runEditorMenu(item) {
+      if (!item || item.type === 'sep' || this.menuItemDisabled(item)) return
+      this.editorMenu = ''
+      const fn = this[item.action]
+      if (!fn) return
+      if (item.encoding) return fn(item.encoding)
+      if (item.language) return fn(item.language)
+      if (item.hashAlgo) return fn(item.hashAlgo)
+      return fn()
+    },
+    encodingLabel(enc) {
+      return ENCODING_LABELS[enc] || enc
+    },
+
+    // ── Text editor helpers ──
+    _textarea() {
+      return this.$refs.codeTextarea || null
+    },
+    highlightLine(text) {
+      const line = text || ' '
+      try {
+        if (this.textLanguage) return hljs.highlight(line, { language: this.textLanguage }).value
+      } catch (e) { /* 回退到纯文本 */ }
+      return line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    },
+    toggleFold(index) {
+      const position = this.textFoldedStarts.indexOf(index)
+      if (position >= 0) this.textFoldedStarts.splice(position, 1)
+      else this.textFoldedStarts.push(index)
+    },
+    toggleTextSidebar() { this.textSidebarOpen = !this.textSidebarOpen },
+    showTextSidebarTab(tab) {
+      this.textSidebarTab = tab
+      this.textSidebarOpen = true
+    },
+    jumpToTextLine(lineNumber) {
+      const targetLine = Math.max(1, Number(lineNumber) || 1)
+      if (this.textEditing) {
+        const el = this._textarea()
+        if (!el) return
+        const content = this.textContent || ''
+        const lines = content.split('\n')
+        let offset = 0
+        for (let i = 0; i < Math.min(targetLine - 1, lines.length); i++) offset += lines[i].length + 1
+        el.focus()
+        el.setSelectionRange(offset, offset)
+        el.scrollTop = Math.max(0, (targetLine - 3) * this.textFontSize * 1.7)
+        this._captureSelection()
+        return
+      }
+      const targetIndex = targetLine - 1
+      this.textFoldedStarts = this.textFoldedStarts.filter(start => {
+        const range = this.textFoldRanges.find(r => r.start === start)
+        return !range || !(targetIndex > range.start && targetIndex <= range.end)
+      })
+      this.$nextTick(() => {
+        const line = this.$el.querySelector(`.code-line[data-line="${targetIndex}"]`)
+        if (line) line.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      })
+    },
+    onTextInput() {
+      // 手动输入交给浏览器原生撤销；清掉菜单操作的自定义历史，避免两类历史混在一起。
+      this.textUndoStack = []
+      this.textRedoStack = []
+      this.textFoldedStarts = []
+      this._markTextDirty()
+      this._captureSelection()
+    },
+    _markTextDirty() {
+      this.textDirty = true
+      const tab = this.textTabs[this.activeTextIndex]
+      if (tab) tab.dirty = true
+    },
+    onTextSelect() {
+      this._captureSelection()
+    },
+    onTextKeydown(event) {
+      const mod = event.ctrlKey || event.metaKey
+      if (mod && event.key.toLowerCase() === 'z' && !event.shiftKey && this.textUndoStack.length) {
+        event.preventDefault()
+        return this.undoText()
+      }
+      if (mod && event.key.toLowerCase() === 'z' && event.shiftKey && this.textRedoStack.length) {
+        event.preventDefault()
+        return this.redoText()
+      }
+      if (mod && event.key.toLowerCase() === 'y' && this.textRedoStack.length) {
+        event.preventDefault()
+        return this.redoText()
+      }
+      if (event.key === 'F3') {
+        event.preventDefault()
+        return event.shiftKey ? this.findPrev() : this.findNext()
+      }
+      if (mod && event.key.toLowerCase() === 'g') {
+        event.preventDefault()
+        return this.openGoto()
+      }
+      if (mod && event.key === '/') {
+        event.preventDefault()
+        return this.toggleComment()
+      }
+      if (mod && event.key.toLowerCase() === 'd') {
+        event.preventDefault()
+        return this.duplicateLine()
+      }
+      if (event.altKey && event.key === 'ArrowUp') {
+        event.preventDefault()
+        return this.moveLineUp()
+      }
+      if (event.altKey && event.key === 'ArrowDown') {
+        event.preventDefault()
+        return this.moveLineDown()
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        return this._changeIndent(!event.shiftKey)
+      }
+    },
+    _captureSelection() {
+      const el = this._textarea()
+      if (!el) return
+      this.textSelectionStart = el.selectionStart || 0
+      this.textSelectionEnd = el.selectionEnd || 0
+    },
+    _syncTextValue() {
+      const el = this._textarea()
+      if (el) this.textContent = el.value
+    },
+    _selectedText() {
+      const el = this._textarea()
+      if (el && el.selectionEnd > el.selectionStart) {
+        return el.value.slice(el.selectionStart, el.selectionEnd)
+      }
+      if (!this.textEditing) {
+        return this._previewSelectionText()
+      }
+      return this.textContent.slice(this.textSelectionStart, this.textSelectionEnd)
+    },
+    onPreviewSelection() {
+      this.previewSelectionText = this._previewSelectionText()
+    },
+    _previewSelectionText() {
+      const sel = window.getSelection?.()
+      if (!sel || !sel.rangeCount || sel.isCollapsed) return ''
+      const dialog = this.$el?.querySelector('.editor-dialog')
+      const node = sel.anchorNode
+      if (!dialog || !node || !dialog.contains(node)) return ''
+      return sel.toString()
+    },
+    _applyContent(content, start, end) {
+      const old = this.textContent || ''
+      if (old !== content) {
+        this.textUndoStack.push({
+          content: old,
+          start: this.textSelectionStart,
+          end: this.textSelectionEnd,
+        })
+        if (this.textUndoStack.length > 50) this.textUndoStack.shift()
+        this.textRedoStack = []
+      }
+      this._setContentDirect(content, start, end)
+    },
+    _setContentDirect(content, start, end) {
+      this.textContent = content
+      this.textFoldedStarts = []
+      this.previewSelectionText = ''
+      this._markTextDirty()
+      this.textEditing = true
+      const el = this._textarea()
+      if (el) {
+        el.value = content
+        el.focus()
+      }
+      this.$nextTick(() => {
+        const box = this._textarea()
+        if (!box) return
+        const s = Math.max(0, Math.min(start ?? 0, content.length))
+        const e = Math.max(s, Math.min(end ?? s, content.length))
+        box.setSelectionRange(s, e)
+        box.focus()
+        this._captureSelection()
+      })
+    },
+    _replaceSelection(replacement) {
+      const el = this._textarea()
+      if (!el) return
+      const start = el.selectionStart || 0
+      const end = el.selectionEnd || 0
+      this._applyContent(
+        this.textContent.slice(0, start) + replacement + this.textContent.slice(end),
+        start + replacement.length,
+        start + replacement.length,
+      )
+    },
+    _lineBlock() {
+      const content = this.textContent || ''
+      const el = this._textarea()
+      const start = el ? el.selectionStart : this.textSelectionStart
+      const end = el ? el.selectionEnd : this.textSelectionEnd
+      let lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1
+      let blockEnd = content.indexOf('\n', end)
+      if (blockEnd === -1) blockEnd = content.length
+      const firstLine = content.slice(0, lineStart).split('\n').length - 1
+      const lastLine = content.slice(0, blockEnd).split('\n').length - 1
+      return { content, start, end, lineStart, blockEnd, firstLine, lastLine }
+    },
+    _lineOffset(content, lineIndex) {
+      const lines = content.split('\n')
+      let offset = 0
+      for (let i = 0; i < lineIndex && i < lines.length; i++) offset += lines[i].length + 1
+      return offset
+    },
+    _wordChar(ch) {
+      return !!ch && /[A-Za-z0-9_$\u4e00-\u9fff]/.test(ch)
+    },
+    _findIndices(text, needle, caseSensitive = this.textFindCase, whole = this.textFindWhole, regex = this.textFindRegex) {
+      if (!needle) return []
+      if (regex) {
+        let re
+        try { re = new RegExp(needle, caseSensitive ? 'g' : 'gi') } catch (e) { return [] }
+        const result = []
+        let match
+        while ((match = re.exec(text)) !== null) {
+          if (match[0] === '') {
+            re.lastIndex++
+            continue
+          }
+          result.push({ index: match.index, start: match.index, end: match.index + match[0].length })
+        }
+        return result
+      }
+      const hay = caseSensitive ? text : text.toLowerCase()
+      const target = caseSensitive ? needle : needle.toLowerCase()
+      const result = []
+      let pos = 0
+      while (pos <= hay.length) {
+        const index = hay.indexOf(target, pos)
+        if (index < 0) break
+        const before = index > 0 ? hay[index - 1] : ''
+        const after = hay[index + target.length] || ''
+        if (!whole || (!this._wordChar(before) && !this._wordChar(after))) {
+          result.push({ index, start: index, end: index + target.length })
+        }
+        pos = index + Math.max(1, target.length)
+      }
+      return result
+    },
+    _regexFlags(extra = '') {
+      return (this.textFindCase ? '' : 'i') + extra
+    },
+    _validateRegex() {
+      if (!this.textFindRegex) return true
+      try {
+        new RegExp(this.textFind)
+        return true
+      } catch (e) {
+        window.showToast('正则表达式无效：' + (e.message || e), 'error')
+        return false
+      }
+    },
+    _focusTextarea() {
+      this.textEditing = true
+      this.previewSelectionText = ''
+      this.$nextTick(() => {
+        const el = this._textarea()
+        if (el) {
+          el.focus()
+          this._captureSelection()
+        }
+      })
+    },
+    focusTextarea() { this._focusTextarea() },
+    undoText() {
+      if (this.textUndoStack.length) {
+        this.textRedoStack.push({
+          content: this.textContent || '',
+          start: this.textSelectionStart,
+          end: this.textSelectionEnd,
+        })
+        const snapshot = this.textUndoStack.pop()
+        this._setContentDirect(snapshot.content, snapshot.start, snapshot.end)
+        return
+      }
+      this._focusTextarea()
+      try {
+        document.execCommand('undo')
+        this._syncTextValue()
+        this._markTextDirty()
+        this._captureSelection()
+      } catch (e) { window.showToast('浏览器不支持撤销操作', 'error') }
+    },
+    redoText() {
+      if (this.textRedoStack.length) {
+        const current = {
+          content: this.textContent || '',
+          start: this.textSelectionStart,
+          end: this.textSelectionEnd,
+        }
+        const snapshot = this.textRedoStack.pop()
+        this.textUndoStack.push(current)
+        this._setContentDirect(snapshot.content, snapshot.start, snapshot.end)
+        return
+      }
+      this._focusTextarea()
+      try {
+        document.execCommand('redo')
+        this._syncTextValue()
+        this._markTextDirty()
+        this._captureSelection()
+      } catch (e) { window.showToast('浏览器不支持恢复操作', 'error') }
+    },
+    async copyText() {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要复制的内容', 'info')
+      try {
+        await navigator.clipboard.writeText(text)
+        window.showToast('已复制', 'success')
+      } catch (e) { window.showToast('复制失败，请使用 Ctrl+C', 'error') }
+    },
+    async cutText() {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要剪切的内容', 'info')
+      try {
+        await navigator.clipboard.writeText(text)
+        this._replaceSelection('')
+        window.showToast('已剪切', 'success')
+      } catch (e) { window.showToast('剪切失败，请使用 Ctrl+X', 'error') }
+    },
+    async pasteText() {
+      try {
+        const text = await navigator.clipboard.readText()
+        this._replaceSelection(text)
+      } catch (e) { window.showToast('无法读取剪贴板，请使用 Ctrl+V', 'error') }
+    },
+    deleteSelection() {
+      const el = this._textarea()
+      if (!el || el.selectionEnd === el.selectionStart) {
+        return window.showToast('请先选中要删除的内容', 'info')
+      }
+      this._replaceSelection('')
+    },
+    selectAllText() {
+      this._focusTextarea()
+      this.$nextTick(() => {
+        const el = this._textarea()
+        if (el) {
+          el.select()
+          this._captureSelection()
+        }
+      })
+    },
+    indentText() { this._changeIndent(true) },
+    outdentText() { this._changeIndent(false) },
+    _changeIndent(add) {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const lines = segment.split('\n')
+      const changed = lines.map(line => {
+        if (add) return '  ' + line
+        return line.replace(/^(\t| {1,2})/, '')
+      })
+      const next = changed.join('\n')
+      const delta = next.length - segment.length
+      this._applyContent(
+        block.content.slice(0, block.lineStart) + next + block.content.slice(block.blockEnd),
+        block.lineStart,
+        Math.max(block.lineStart, block.blockEnd + delta),
+      )
+    },
+    upperText() { this._changeCase(true) },
+    lowerText() { this._changeCase(false) },
+    _changeCase(upper) {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要转换的内容', 'info')
+      this._replaceSelection(upper ? text.toUpperCase() : text.toLowerCase())
+    },
+    duplicateLine() {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const insert = block.content.slice(block.lineStart, block.blockEnd) + '\n'
+      const next = block.content.slice(0, block.blockEnd) + '\n' + segment + block.content.slice(block.blockEnd)
+      this._applyContent(next, block.blockEnd + 1, block.blockEnd + 1 + segment.length)
+    },
+    deleteLine() {
+      const block = this._lineBlock()
+      let end = block.blockEnd
+      if (block.content[end] === '\n') end += 1
+      const length = end - block.lineStart
+      this._applyContent(block.content.slice(0, block.lineStart) + block.content.slice(end), block.lineStart, block.lineStart)
+      if (length <= 0) window.showToast('当前行为空', 'info')
+    },
+    _moveLine(direction) {
+      const block = this._lineBlock()
+      const lines = block.content.split('\n')
+      if (direction < 0 && block.firstLine === 0) return
+      if (direction > 0 && block.lastLine >= lines.length - 1) return
+      const segment = lines.splice(block.firstLine, block.lastLine - block.firstLine + 1)
+      lines.splice(block.firstLine + direction, 0, ...segment)
+      const next = lines.join('\n')
+      const start = this._lineOffset(next, block.firstLine + direction)
+      const end = this._lineOffset(next, block.lastLine + direction) + (lines[block.lastLine + direction] || '').length
+      this._applyContent(next, start, end)
+    },
+    moveLineUp() { this._moveLine(-1) },
+    moveLineDown() { this._moveLine(1) },
+    _sortLines(descending) {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const sorted = segment.split('\n').sort((a, b) => descending ? b.localeCompare(a) : a.localeCompare(b))
+      const next = sorted.join('\n')
+      this._applyContent(
+        block.content.slice(0, block.lineStart) + next + block.content.slice(block.blockEnd),
+        block.lineStart,
+        block.lineStart + next.length,
+      )
+    },
+    sortLinesAsc() { this._sortLines(false) },
+    sortLinesDesc() { this._sortLines(true) },
+    _commentStyle() {
+      const lang = this.textLanguage
+      if (lang === 'python' || lang === 'bash' || lang === 'yaml' || lang === 'ini') {
+        return { prefix: '#', suffix: '' }
+      }
+      if (lang === 'sql') return { prefix: '--', suffix: '' }
+      if (lang === 'xml' || lang === 'markdown') return { prefix: '<!--', suffix: '-->' }
+      if (lang === 'css') return { prefix: '/*', suffix: '*/' }
+      return { prefix: '//', suffix: '' }
+    },
+    toggleComment() {
+      const block = this._lineBlock()
+      const segment = block.content.slice(block.lineStart, block.blockEnd)
+      const lines = segment.split('\n')
+      const { prefix, suffix } = this._commentStyle()
+      const filled = lines.filter(line => line.trim())
+      if (!filled.length) return window.showToast('当前行没有可注释的内容', 'info')
+      const allCommented = filled.every(line => {
+        const text = line.trim()
+        return text.startsWith(prefix) && (!suffix || text.endsWith(suffix))
+      })
+      const changed = lines.map(line => {
+        if (!line.trim()) return line
+        const indent = line.slice(0, line.search(/\S/))
+        if (allCommented) {
+          let body = line.trim().slice(prefix.length)
+          if (suffix && body.endsWith(suffix)) body = body.slice(0, -suffix.length)
+          return indent + body.trimStart()
+        }
+        const body = line.trimStart()
+        return indent + prefix + ' ' + body + (suffix ? ' ' + suffix : '')
+      })
+      const next = changed.join('\n')
+      this._applyContent(
+        block.content.slice(0, block.lineStart) + next + block.content.slice(block.blockEnd),
+        block.lineStart,
+        block.lineStart + next.length,
+      )
+    },
+    async reloadText() {
+      if (!this.textItem) return
+      if (this.textDirty) {
+        const ok = await window.showConfirm({ message: '当前文件有未保存的修改，重新读取会丢弃这些修改，确定继续？', type: 'danger' })
+        if (!ok) return
+      }
+      try {
+        const r = await api.readText(this.textItem.path)
+        this.textContent = (r.content || '').replace(/\r\n?/g, '\n')
+        this.textEncoding = r.encoding || 'utf-8'
+        this.textMtime = r.mtime
+        this.textLineEnding = r.line_ending || 'LF'
+        this.textDirty = false
+        this.textUndoStack = []
+        this.textRedoStack = []
+        this._syncTextTab()
+        window.showToast('已重新读取文件', 'success')
+      } catch (e) { window.showToast('读取失败：' + (e.message || e), 'error') }
+    },
+
+    // ── Text editor search / view ──
+    toggleFindCase() { this.textFindCase = !this.textFindCase },
+    toggleFindWhole() { this.textFindWhole = !this.textFindWhole },
+    toggleFindRegex() { this.textFindRegex = !this.textFindRegex },
+    toggleTextSidebar() { this.textSidebarOpen = !this.textSidebarOpen },
+    toggleTextWrap() { this.textWrap = !this.textWrap },
+    toggleLineNumbers() { this.textLineNumbers = !this.textLineNumbers },
+    zoomIn() { this.textFontSize = Math.min(28, this.textFontSize + 1) },
+    zoomOut() { this.textFontSize = Math.max(10, this.textFontSize - 1) },
+    zoomReset() { this.textFontSize = 13 },
+    clearFind() {
+      this.textFind = ''
+      this.textReplace = ''
+      this.textFindOpen = false
+    },
+    _ensureEditingAndFind() {
+      if (!this.textEditing) this._focusTextarea()
+      this.textFindOpen = true
+    },
+    async findNext() {
+      this._ensureEditingAndFind()
+      if (!this.textFind) return
+      if (!this._validateRegex()) return
+      if (!this._textarea()) await this.$nextTick()
+      const el = this._textarea()
+      if (!el) return
+      const matches = this._findIndices(this.textContent || '', this.textFind)
+      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      const from = el.selectionEnd || 0
+      const hit = matches.find(m => m.index >= from) || matches[0]
+      el.focus()
+      el.setSelectionRange(hit.start, hit.end)
+      this._captureSelection()
+    },
+    async findPrev() {
+      this._ensureEditingAndFind()
+      if (!this.textFind) return
+      if (!this._validateRegex()) return
+      if (!this._textarea()) await this.$nextTick()
+      const el = this._textarea()
+      if (!el) return
+      const matches = this._findIndices(this.textContent || '', this.textFind)
+      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      const from = el.selectionStart || 0
+      const before = matches.filter(m => m.end <= from)
+      const hit = before.length ? before[before.length - 1] : matches[matches.length - 1]
+      el.focus()
+      el.setSelectionRange(hit.start, hit.end)
+      this._captureSelection()
+    },
+    openGoto() {
+      this._focusTextarea()
+      this.textGotoOpen = true
+      this.$nextTick(() => {
+        const input = this.$el.querySelector('.goto-bar input')
+        if (input) input.focus()
+      })
+    },
+    gotoLine() {
+      const line = parseInt(this.textGotoLine, 10)
+      if (!Number.isFinite(line) || line < 1) return window.showToast('请输入正确的行号', 'info')
+      this._focusTextarea()
+      this.$nextTick(() => {
+        const el = this._textarea()
+        if (!el) return
+        const total = (this.textContent || '').split('\n').length
+        const targetLine = Math.min(line, total)
+        const offset = this._lineOffset(this.textContent || '', targetLine - 1)
+        el.setSelectionRange(offset, offset)
+        el.focus()
+        el.scrollTop = Math.max(0, (targetLine - 3) * this.textFontSize * 1.7)
+        this._captureSelection()
+        this.textGotoOpen = false
+      })
+    },
+
+    // ── Text editor language / encoding / hash ──
+    setTextLanguage(language) {
+      this.textLanguageOverride = language
+      const tab = this.textTabs[this.activeTextIndex]
+      if (tab) tab.language = language
+      this.editorMenu = ''
+    },
+    setTextEncoding(encoding) {
+      this.textEncoding = encoding
+      this.textDirty = true
+      const tab = this.textTabs[this.activeTextIndex]
+      if (tab) {
+        tab.encoding = encoding
+        tab.dirty = true
+      }
+      this.editorMenu = ''
+      window.showToast(`将按 ${this.encodingLabel(encoding)} 保存，请点击保存`, 'info')
+    },
+    async hashContent(algorithm) {
+      try {
+        const value = await digestText(this.textContent || '', algorithm)
+        this.hashResult = { label: `${algorithm} · 当前内容`, value }
+      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+    },
+    async hashSelection(algorithm) {
+      const text = this._selectedText()
+      if (!text) return window.showToast('请先选中要计算的内容', 'info')
+      try {
+        const value = await digestText(text, algorithm)
+        this.hashResult = { label: `${algorithm} · 选中内容`, value }
+        try {
+          await navigator.clipboard.writeText(value)
+          window.showToast('摘要已复制到剪贴板', 'success')
+        } catch (e) { /* 浏览器不允许自动复制时保留结果栏 */ }
+      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+    },
+    async copyHashResult() {
+      if (!this.hashResult) return
+      try {
+        await navigator.clipboard.writeText(this.hashResult.value)
+        window.showToast('已复制', 'success')
+      } catch (e) { window.showToast('复制失败', 'error') }
+    },
+
     // ── Text editor ──
-    async openText(item) {
-      this.textItem = item
-      this.textContent = ''
+    _syncTextTab() {
+      const tab = this.textTabs[this.activeTextIndex]
+      if (!tab) return
+      tab.content = this.textContent
+      tab.encoding = this.textEncoding
+      tab.mtime = this.textMtime
+      tab.lineEnding = this.textLineEnding
+      tab.language = this.textLanguageOverride
+      tab.editing = this.textEditing
+      tab.wrap = this.textWrap
+      tab.dirty = this.textDirty
+    },
+    _applyTextTab(tab) {
+      this.textItem = tab.item
+      this.textContent = tab.content || ''
+      this.textEncoding = tab.encoding || 'utf-8'
+      this.textMtime = tab.mtime
+      this.textLineEnding = tab.lineEnding || 'LF'
+      this.textLanguageOverride = tab.language || null
+      this.textEditing = !!tab.editing
+      this.textWrap = tab.wrap !== false
+      this.textDirty = !!tab.dirty
+      this.textSelectionStart = 0
+      this.textSelectionEnd = 0
+      this.previewSelectionText = ''
+      this.textUndoStack = []
+      this.textRedoStack = []
+      this.textFoldedStarts = []
       this.textError = ''
-      this.textEditing = false
-      this.textWrap = true
+      this.textLoading = false
+    },
+    async openText(item) {
+      this.editorMenu = ''
+      this._syncTextTab()
+      const existing = this.textTabs.findIndex(t => t.item.path === item.path)
+      if (existing >= 0) return this.activateTextTab(existing)
+      const tab = {
+        item, content: '', encoding: 'utf-8', mtime: null, lineEnding: 'LF', language: null,
+        editing: false, wrap: true, dirty: false,
+      }
+      this.textTabs.push(tab)
+      this.activeTextIndex = this.textTabs.length - 1
+      this._applyTextTab(tab)
       this.textLoading = true
       try {
         const r = await api.readText(item.path)
-        this.textContent = r.content || ''
-        this.textEncoding = r.encoding || 'utf-8'
-        this.textMtime = r.mtime
+        // textarea 会把 CRLF 规范成 LF；编辑器内部统一用 LF，保存时后端再还原原换行格式。
+        tab.content = (r.content || '').replace(/\r\n?/g, '\n')
+        tab.encoding = r.encoding || 'utf-8'
+        tab.mtime = r.mtime
+        tab.lineEnding = r.line_ending || 'LF'
+        this.textContent = tab.content
+        this.textEncoding = tab.encoding
+        this.textMtime = tab.mtime
+        this.textLineEnding = tab.lineEnding
+        if (/\.md$/i.test(item.name) && this.textOutline.length) {
+          this.textSidebarOpen = true
+          this.textSidebarTab = 'outline'
+        }
       } catch (e) {
         this.textError = e.message || String(e)
       } finally {
         this.textLoading = false
       }
+    },
+    activateTextTab(index) {
+      if (index === this.activeTextIndex) return
+      this.editorMenu = ''
+      this._syncTextTab()
+      this.activeTextIndex = index
+      this._applyTextTab(this.textTabs[index])
+    },
+    async closeTextTab(index) {
+      this.editorMenu = ''
+      if (index !== this.activeTextIndex) {
+        this.textTabs.splice(index, 1)
+        if (index < this.activeTextIndex) this.activeTextIndex--
+        return
+      }
+      this._syncTextTab()
+      const tab = this.textTabs[index]
+      if (tab?.dirty) {
+        const ok = await window.showConfirm({ message: `“${tab.item.name}”有未保存的修改，确定关闭？`, type: 'danger' })
+        if (!ok) return
+      }
+      this.textTabs.splice(index, 1)
+      if (!this.textTabs.length) {
+        this.textItem = null
+        this.activeTextIndex = -1
+        this.textContent = ''
+        this.textDirty = false
+        this.textSelectionStart = 0
+        this.textSelectionEnd = 0
+        this.textUndoStack = []
+        this.textRedoStack = []
+        this.editorMenu = ''
+        this.hashResult = null
+        return
+      }
+      this.activeTextIndex = Math.min(index, this.textTabs.length - 1)
+      this._applyTextTab(this.textTabs[this.activeTextIndex])
+    },
+    closeText() {
+      if (this.activeTextIndex >= 0) this.closeTextTab(this.activeTextIndex)
     },
     async saveText() {
       if (!this.textItem) return
@@ -734,6 +2517,8 @@ export default {
           try { const fresh = await api.readText(this.textItem.path); this.textMtime = fresh.mtime } catch (e) {}
         }
         this.textEditing = false
+        this.textDirty = false
+        this._syncTextTab()
         window.showToast('已保存', 'success')
         this.load()
       } catch (e) {
@@ -742,7 +2527,78 @@ export default {
         this.textSaving = false
       }
     },
-    closeText() { this.textItem = null; this.textContent = ''; this.textError = '' },
+    openTextFromPicker(event) {
+      const path = event.target.value
+      event.target.value = ''
+      this.textPickerOpen = false
+      const item = this.items.find(i => i.path === path)
+      if (item) this.openText(item)
+    },
+    openTextFind() {
+      this.textFindOpen = true
+      if (!this.textEditing) this.textEditing = true
+      this.$nextTick(() => {
+        const input = this.$el.querySelector('.find-bar input')
+        if (input) input.focus()
+      })
+    },
+    async replaceOne() {
+      if (!this.textFind) return
+      this._ensureEditingAndFind()
+      if (!this._textarea()) await this.$nextTick()
+      const box = this._textarea()
+      if (!box) return
+      const start = box.selectionStart
+      const selected = this.textContent.slice(start, box.selectionEnd)
+      if (!this._validateRegex()) return
+      let matched = false
+      let replacement = this.textReplace
+      if (this.textFindRegex) {
+        try {
+          const re = new RegExp('^(?:' + this.textFind + ')$', this._regexFlags())
+          matched = re.test(selected)
+          if (matched) replacement = selected.replace(re, this.textReplace)
+        } catch (e) { matched = false }
+      } else {
+        const target = this.textFindCase ? selected : selected.toLowerCase()
+        const needle = this.textFindCase ? this.textFind : this.textFind.toLowerCase()
+        matched = target === needle
+      }
+      if (matched) {
+        this._replaceSelection(replacement)
+        this.$nextTick(() => this.findNext())
+      } else {
+        this.findNext()
+      }
+    },
+    replaceAll() {
+      if (!this.textFind) return
+      if (!this._validateRegex()) return
+      const content = this.textContent || ''
+      const matches = this._findIndices(content, this.textFind)
+      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      let result
+      if (this.textFindRegex) {
+        try {
+          result = content.replace(new RegExp(this.textFind, this._regexFlags('g')), this.textReplace)
+        } catch (e) { return window.showToast('正则表达式无效', 'error') }
+      } else {
+        let cursor = 0
+        result = ''
+        for (const match of matches) {
+          result += content.slice(cursor, match.start) + this.textReplace
+          cursor = match.end
+        }
+        result += content.slice(cursor)
+      }
+      this._applyContent(result, 0, 0)
+      window.showToast(`已替换 ${matches.length} 处`, 'success')
+    },
+    syncTextScroll(event) {
+      if (this.textLineNumbers && this.$refs.lineNumbers) {
+        this.$refs.lineNumbers.scrollTop = event.target.scrollTop
+      }
+    },
 
     // ── Archive browser ──
     _archivePasswordCache() {
@@ -1082,7 +2938,7 @@ export default {
     },
     closeSwipe() { this._swipePath = null; this._swipeOffset = 0; this._isDragging = false },
     toggleMenu(path) { this._menuPath = this._menuPath === path ? null : path },
-    _closeMenu() { this._menuPath = null },
+    _closeMenu() { this._menuPath = null; this.editorMenu = '' },
     swipeStyle(path) {
       if (window.innerWidth > 768) return {}
       if (this._swipePath !== path) return { transform: 'translateX(100%)' }
@@ -1397,14 +3253,150 @@ export default {
 .zoom-label { color: #fff; font-size: 13px; min-width: 50px; text-align: center; font-weight: 500; }
 .preview-footer { padding: 16px 24px; border-top: 1px solid var(--border-base); background: #fafafa; display: flex; justify-content: flex-end; gap: 12px; }
 
+/* Video / audio player */
+.video-dialog { max-width: 1200px; background: #111; }
+.video-dialog .preview-header { background: #1b1b1b; color: #fff; border-bottom-color: #333; }
+.video-dialog .preview-header h3 { display: flex; align-items: center; gap: 8px; color: #fff; }
+.video-body { background: #000; min-height: 240px; }
+.media-player { width: 100%; height: 100%; max-height: 75vh; background: #000; outline: none; }
+.video-status { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #d7d7d7; padding: 32px; text-align: center; }
+.video-status p { max-width: 620px; line-height: 1.7; margin: 0; }
+.flash-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; box-sizing: border-box; }
+.flash-object { width: 100%; height: calc(100% - 42px); min-height: 260px; border: 1px solid #333; background: #000; }
+.flash-fallback { color: #bbb; padding: 24px; line-height: 1.7; text-align: center; }
+.flash-fallback p { margin: 6px 0; }
+.flash-note { color: #999; font-size: 12px; text-align: center; line-height: 1.6; margin: 0; }
+.video-meta { margin-right: auto; color: var(--text-tertiary); font-size: 12px; }
+.video-dialog .preview-footer { background: #1b1b1b; border-top-color: #333; }
+.spin { animation: spin 1s linear infinite; }
+
+/* Audio player */
+.audio-dialog { max-width: 980px; height: 78vh; max-height: 680px; min-height: 440px; background: #14161c; border-color: #2b303b; }
+.audio-header { background: #1b1e26; color: #fff; border-bottom-color: #2b303b; }
+.audio-header h3 { display: flex; align-items: center; gap: 8px; color: #fff; }
+.audio-close { color: #aaa; }
+.audio-close:hover { color: #fff; background: #2a2f3a; }
+.audio-body { flex: 1; min-height: 0; display: flex; overflow: hidden; background: radial-gradient(circle at 25% 20%, #25202c 0, #14161c 46%, #101217 100%); }
+.audio-main { flex: 1; min-width: 0; padding: 22px 26px; display: flex; flex-direction: column; align-items: center; overflow: auto; }
+.audio-art { width: 148px; height: 148px; flex: 0 0 148px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #e7c6ff; background: radial-gradient(circle at 35% 25%, #8b5cf6 0, #4c1d95 42%, #241033 100%); box-shadow: 0 20px 50px rgba(124, 58, 237, .28), inset 0 1px 0 rgba(255,255,255,.18); }
+.audio-art.playing { box-shadow: 0 20px 60px rgba(124, 58, 237, .5), inset 0 1px 0 rgba(255,255,255,.22); }
+.audio-wave { display: flex; align-items: flex-end; gap: 3px; height: 42px; margin-top: 4px; }
+.audio-wave span { width: 4px; border-radius: 3px; background: rgba(255,255,255,.6); transform-origin: bottom; }
+.audio-art.playing .audio-wave span { animation: audio-wave-pulse .75s ease-in-out infinite alternate; }
+.audio-wave span:nth-child(3n) { animation-delay: .15s; }
+.audio-wave span:nth-child(4n) { animation-delay: .3s; }
+@keyframes audio-wave-pulse { from { transform: scaleY(.35); opacity: .55; } to { transform: scaleY(1); opacity: 1; } }
+.audio-title { color: #f7f3ff; font-size: 18px; font-weight: 650; line-height: 1.4; text-align: center; margin: 18px 0 4px; max-width: 100%; overflow-wrap: anywhere; }
+.audio-sub { color: #858b9b; font-size: 12px; text-align: center; }
+.audio-el { display: none; }
+.audio-seek { width: 100%; max-width: 620px; margin-top: 20px; accent-color: #a78bfa; cursor: pointer; }
+.audio-times { width: 100%; max-width: 620px; display: flex; justify-content: space-between; color: #858b9b; font-size: 11px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.audio-controls { width: 100%; max-width: 620px; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; }
+.audio-ctrl { width: 38px; height: 38px; border: 1px solid transparent; border-radius: 50%; background: transparent; color: #c8cbd5; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: .18s; }
+.audio-ctrl:hover, .audio-ctrl.active { color: #ddd0ff; background: rgba(167,139,250,.16); border-color: rgba(167,139,250,.28); }
+.audio-play-main { width: 56px; height: 56px; border: 0; border-radius: 50%; background: linear-gradient(135deg, #a78bfa, #7c3aed); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 24px rgba(124,58,237,.4); transition: transform .18s, filter .18s; }
+.audio-play-main:hover { transform: scale(1.06); filter: brightness(1.1); }
+.audio-repeat-label { color: #a78bfa; font-size: 10px; width: 22px; }
+.audio-volume { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.audio-volume input { width: 74px; accent-color: #a78bfa; cursor: pointer; }
+.audio-status { margin-top: 12px; color: #c8cbd5; text-align: center; font-size: 12px; line-height: 1.6; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.audio-status p { margin: 0; max-width: 500px; }
+.audio-playlist { width: 290px; flex: 0 0 290px; border-left: 1px solid #2b303b; background: rgba(17,19,25,.82); display: flex; flex-direction: column; min-height: 0; }
+.audio-playlist-head { padding: 16px 16px 10px; display: flex; justify-content: space-between; align-items: center; color: #d9dce5; font-size: 12px; font-weight: 600; }
+.audio-playlist-head span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.audio-playlist-head span:last-child { color: #858b9b; font-weight: 400; }
+.audio-playlist-body { flex: 1; overflow: auto; padding: 0 8px 10px; }
+.audio-track { width: 100%; display: flex; align-items: center; gap: 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #aeb3c0; padding: 9px 8px; text-align: left; cursor: pointer; font-size: 12px; }
+.audio-track:hover { background: rgba(255,255,255,.05); color: #fff; }
+.audio-track.active { background: rgba(167,139,250,.14); border-color: rgba(167,139,250,.25); color: #e9e3ff; }
+.audio-track-index { width: 18px; flex: 0 0 18px; text-align: center; color: #777f91; font-variant-numeric: tabular-nums; }
+.audio-track.active .audio-track-index { color: #b9a6ff; }
+.audio-track-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-track-size { color: #6f7584; font-size: 10px; white-space: nowrap; }
+.audio-footer { background: #1b1e26; border-top-color: #2b303b; align-items: center; }
+.audio-footer .btn-sm { background: #2a2f3a; color: #e6e8ef; border-color: #3a4050; }
+.audio-footer .btn-sm:hover { background: #353b49; }
+.audio-footer-hint { margin-right: auto; color: #7c8292; font-size: 11px; }
+@media (max-width: 760px) {
+  .audio-dialog { width: 100vw; height: 92vh; max-height: none; border-radius: 0; }
+  .audio-body { flex-direction: column; }
+  .audio-main { padding: 18px 16px; }
+  .audio-art { width: 110px; height: 110px; flex-basis: 110px; border-radius: 20px; }
+  .audio-playlist { width: 100%; flex: 0 0 190px; border-left: none; border-top: 1px solid #2b303b; }
+  .audio-footer-hint { display: none; }
+}
+
 /* Text editor */
 .editor-dialog { max-width: 1200px; }
+.editor-menubar { display: flex; align-items: center; gap: 2px; padding: 4px 10px; background: #f7f7f9; border-bottom: 1px solid var(--border-base); position: relative; z-index: 30; flex: 0 0 auto; flex-wrap: wrap; overflow: visible; }
+.editor-menu { position: relative; flex: 0 0 auto; }
+.editor-menu-trigger { border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 3px 9px; border-radius: 5px; cursor: pointer; }
+.editor-menu-trigger:hover, .editor-menu-trigger.active { color: var(--brand); background: var(--bg-info); border-color: rgba(99,102,241,.18); }
+.editor-menu-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 260px; max-height: min(50vh, 420px); overflow: auto; background: #fff; border: 1px solid var(--border-base); border-radius: 9px; box-shadow: 0 14px 36px rgba(15,23,42,.16); padding: 4px; z-index: 60; }
+.editor-menu-entry { display: flex; align-items: center; width: 100%; gap: 4px; border: 0; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 7px 8px; border-radius: 5px; text-align: left; cursor: pointer; white-space: nowrap; }
+.editor-menu-entry:hover { background: var(--bg-info); color: var(--text-primary); }
+.editor-menu-entry.disabled { opacity: .38; cursor: default; background: transparent; }
+.editor-menu-check { width: 14px; flex: 0 0 14px; color: var(--brand); text-align: center; }
+.editor-menu-label { flex: 1; }
+.editor-menu-shortcut { color: var(--text-tertiary); font-size: 11px; margin-left: 20px; }
+.editor-menu-sep { height: 1px; background: var(--border-base); margin: 4px 5px; }
+.hash-bar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #f0f7ff; border-bottom: 1px solid var(--border-base); font-size: 12px; overflow-x: auto; flex: 0 0 auto; }
+.hash-label { color: var(--text-secondary); white-space: nowrap; }
+.hash-value { flex: 1; min-width: 0; color: var(--text-primary); font: 12px Consolas, "Cascadia Code", monospace; overflow-wrap: anywhere; }
+.goto-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #f8f8f8; border-bottom: 1px solid var(--border-base); font-size: 12px; color: var(--text-secondary); flex: 0 0 auto; }
+.goto-bar input { width: 100px; padding: 6px 8px; border: 1px solid var(--border-base); border-radius: 6px; outline: none; }
+.find-option { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 11px; white-space: nowrap; user-select: none; }
+.find-option input { accent-color: var(--brand); margin: 0; }
+
+.dirty-dot { color: var(--warning, #f59e0b); margin-left: 6px; font-size: 10px; }
+.editor-tabs { display: flex; gap: 2px; padding: 0 16px; background: #f3f3f3; border-bottom: 1px solid var(--border-base); overflow-x: auto; }
+.editor-tab { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-bottom: none; background: transparent; padding: 8px 12px; cursor: pointer; font-size: 12px; color: var(--text-secondary); white-space: nowrap; border-radius: 8px 8px 0 0; }
+.editor-tab.active { background: #fff; border-color: var(--border-base); color: var(--text-primary); }
+.tab-dirty { color: var(--warning, #f59e0b); }
+.tab-close { opacity: .55; padding: 0 2px; }
+.tab-close:hover { opacity: 1; color: var(--danger); }
+.editor-open-select { margin: 5px 8px; border: 1px solid var(--border-base); border-radius: 6px; font-size: 12px; background: #fff; }
+.find-bar { display: flex; flex-direction: column; gap: 6px; padding: 7px 14px; background: #f8f8f8; border-bottom: 1px solid var(--border-base); }
+.find-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.find-input { flex: 1; min-width: 120px; padding: 6px 10px; border: 1px solid var(--border-base); border-radius: 6px; outline: none; font-size: 12px; }
+.find-input-main { min-width: 150px; }
+.find-options-row { gap: 10px; }
+.find-count { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
+.line-numbers { width: 52px; flex: 0 0 52px; padding: 20px 8px; text-align: right; background: #f6f6f6; border-right: 1px solid var(--border-base); color: #999; font: 13px/1.7 Consolas, "Cascadia Code", monospace; white-space: pre; overflow: hidden; user-select: none; }
+.encoding-select { border: 1px solid var(--border-base); border-radius: 4px; background: #fff; font-size: 12px; padding: 2px 4px; }
+.remote-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--bg-info); color: var(--brand); font-size: 10px; vertical-align: middle; }
 .editor-header-actions { display: flex; align-items: center; gap: 6px; }
 .btn-icon-soft { border: 1px solid transparent; background: transparent; color: var(--text-secondary); width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .btn-icon-soft:hover, .btn-icon-soft.active { background: var(--bg-info); color: var(--brand); border-color: var(--border-base); }
-.editor-body { flex: 1; min-height: 0; background: #fff; overflow: auto; }
+.editor-workspace { flex: 1; min-height: 0; display: flex; }
+.editor-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.editor-body { flex: 1; min-height: 0; background: #fff; overflow: hidden; display: flex; }
 .editor-body.wrap-lines { overflow-x: hidden; }
-.code-view, .code-textarea { margin: 0; padding: 20px 24px; font: 13px/1.7 Consolas, "Cascadia Code", monospace; tab-size: 4; white-space: pre; overflow: auto; min-height: 100%; box-sizing: border-box; }
+.code-view, .code-textarea { flex: 1; min-width: 0; margin: 0; padding: 20px 24px; font: 13px/1.7 Consolas, "Cascadia Code", monospace; tab-size: 4; white-space: pre; overflow: auto; min-height: 100%; box-sizing: border-box; }
+.code-lines { flex: 1; min-width: 0; overflow: auto; padding: 14px 0; background: #fff; font-family: Consolas, "Cascadia Code", monospace; line-height: 1.7; }
+.code-line { display: flex; align-items: flex-start; min-height: 1.7em; white-space: pre; }
+.code-line:hover { background: #f7f8fb; }
+.code-line.folded { background: #f1f3ff; }
+.code-line-number { width: 46px; flex: 0 0 46px; padding-right: 9px; text-align: right; color: #a0a4ae; font-size: 11px; line-height: 1.7; user-select: none; }
+.code-fold-toggle { width: 18px; height: 18px; flex: 0 0 18px; margin-top: 1px; border: 0; border-radius: 4px; background: transparent; color: #8b93a5; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.code-fold-toggle:hover { color: var(--brand); background: var(--bg-info); }
+.code-fold-spacer { width: 18px; flex: 0 0 18px; }
+.code-line-text { flex: 1; min-width: 0; padding-right: 22px; font: inherit; white-space: pre; tab-size: 4; }
+.code-line-text .hljs { padding: 0; background: transparent; }
+.editor-body.wrap-lines .code-line { white-space: normal; }
+.editor-body.wrap-lines .code-line-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.editor-sidebar { width: 252px; flex: 0 0 252px; min-height: 0; border-left: 1px solid var(--border-base); background: #fbfbfc; display: flex; flex-direction: column; }
+.editor-sidebar-head { display: flex; align-items: center; gap: 2px; padding: 5px 6px; border-bottom: 1px solid var(--border-base); background: #f7f7f9; }
+.sidebar-tab { display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 11px; padding: 4px 7px; border-radius: 5px; cursor: pointer; }
+.sidebar-tab:hover, .sidebar-tab.active { color: var(--brand); background: var(--bg-info); border-color: rgba(99,102,241,.18); }
+.sidebar-close { margin-left: auto; width: 26px; height: 26px; }
+.editor-sidebar-body { flex: 1; min-height: 0; overflow: auto; padding: 5px; }
+.sidebar-item { width: 100%; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 5px; background: transparent; color: var(--text-secondary); padding: 6px 8px; text-align: left; font-size: 11px; cursor: pointer; }
+.sidebar-item:hover { background: var(--bg-info); color: var(--text-primary); }
+.sidebar-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-item-line { color: var(--text-tertiary); font-size: 10px; font-variant-numeric: tabular-nums; }
+.sidebar-item-icon { flex: 0 0 auto; color: var(--brand); }
+.sidebar-empty { color: var(--text-tertiary); font-size: 11px; line-height: 1.6; padding: 14px 10px; margin: 0; text-align: center; }
 .editor-body.wrap-lines .code-view, .editor-body.wrap-lines .code-textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-textarea { width: 100%; height: 100%; border: 0; outline: none; resize: none; background: #fff; color: var(--text-primary); }
 .editor-footer { align-items: center; }

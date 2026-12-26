@@ -1,0 +1,91 @@
+"""MCP tools: health/metrics, business-card OCR and free-time suggestions."""
+
+from __future__ import annotations
+
+import base64
+import os
+
+from mcp_tools.helpers import safe_json
+from utils.logger import logger
+
+
+def register(mcp):
+    @mcp.tool(description="获取服务器健康状态与实时资源指标（CPU、内存、网络、请求量）")
+    def get_system_health() -> str:
+        logger.info("MCP 调用: get_system_health")
+        try:
+            from services.stats_service import StatsService
+            from services.system_metrics import metrics_snapshot
+            data = StatsService().collect()
+            data.update(metrics_snapshot())
+            return safe_json(data)
+        except Exception as e:
+            logger.exception("MCP 异常: get_system_health")
+            return safe_json({"error": str(e)})
+
+    @mcp.tool(description="获取实时系统资源指标（CPU、内存、网络、活跃会话、请求统计）")
+    def get_system_metrics() -> str:
+        logger.info("MCP 调用: get_system_metrics")
+        try:
+            from services.system_metrics import metrics_snapshot
+            return safe_json(metrics_snapshot())
+        except Exception as e:
+            logger.exception("MCP 异常: get_system_metrics")
+            return safe_json({"error": str(e)})
+
+    @mcp.tool(description="在指定日期范围内推荐空闲会议时间，自动避开已有日程与重复日程")
+    def suggest_event_times(
+        date_from: str,
+        date_to: str,
+        duration_minutes: int = 60,
+        work_start: int = 9,
+        work_end: int = 18,
+        include_weekends: bool = False,
+        limit: int = 5,
+    ) -> str:
+        logger.info(
+            f"MCP 调用: suggest_event_times {date_from}..{date_to} "
+            f"{duration_minutes}min"
+        )
+        try:
+            from services.scheduling_service import SchedulingError, SchedulingService
+            try:
+                items = SchedulingService().suggest(
+                    date_from,
+                    date_to,
+                    duration_minutes,
+                    work_start,
+                    work_end,
+                    include_weekends,
+                    limit,
+                )
+            except SchedulingError as exc:
+                return safe_json({"error": str(exc)})
+            return safe_json({"items": items, "count": len(items)})
+        except Exception as e:
+            logger.exception("MCP 异常: suggest_event_times")
+            return safe_json({"error": str(e)})
+
+    @mcp.tool(description="识别名片图片，返回姓名、电话、邮箱、公司、地址等预填字段")
+    def recognize_business_card(image_path: str = "", image_base64: str = "") -> str:
+        logger.info("MCP 调用: recognize_business_card")
+        try:
+            if image_path:
+                if not os.path.isfile(image_path):
+                    return safe_json({"error": "图片文件不存在"})
+                with open(image_path, "rb") as f:
+                    raw = f.read()
+            elif image_base64:
+                payload = image_base64.split(",", 1)[-1]
+                raw = base64.b64decode(payload)
+            else:
+                return safe_json({"error": "请提供 image_path 或 image_base64"})
+            from services.ocr_service import OcrService, OcrUnavailable
+            try:
+                result = OcrService().recognize(raw)
+            except OcrUnavailable as exc:
+                return safe_json({"error": str(exc)})
+            return safe_json(result)
+        except Exception as e:
+            logger.exception("MCP 异常: recognize_business_card")
+            return safe_json({"error": str(e)})

@@ -43,12 +43,18 @@ dependencies = [
     "starlette>=1.2.1",
     "numpy>=2.4.6",
     "paramiko>=5.0.0",
-    "pysmb>=1.2.14"
+    "pysmb>=1.2.14",
+    "psutil>=5.9.0",
+    "pypinyin>=0.55.0",
+    "python-multipart>=0.0.9"
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=9.0.0",
+]
+ocr = [
+    "rapidocr_onnxruntime>=1.4.0",
 ]
 
 [tool.mypy]

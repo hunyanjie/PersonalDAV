@@ -51,6 +51,23 @@ export default {
   updateContact(uid, data) { return request('PUT', `/contacts/${uid}`, { body: data }) },
   deleteContact(uid) { return request('DELETE', `/contacts/${uid}`) },
   importContactVcf(vcardData) { return request('POST', '/contacts/import', { body: { vcard_data: vcardData } }) },
+  async ocrContactCard(file) {
+    const t = token()
+    const form = new FormData()
+    form.append('file', file)
+    const res = await fetch(`${BASE}/contacts/ocr`, {
+      method: 'POST',
+      headers: t ? { Authorization: `Bearer ${t}` } : {},
+      body: form,
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      const err = new Error(body.detail || '名片识别失败')
+      err.status = res.status
+      throw err
+    }
+    return res.json()
+  },
   searchContacts(q, offset = 0, limit = 50, group = '') { return request('GET', '/contacts/search', { params: qs({ q, offset, limit, group }) }) },
 
   // Events
@@ -76,6 +93,7 @@ export default {
   searchEvents(q, dateFrom = '', dateTo = '', offset = 0, limit = 200) {
     return request('GET', '/events/search', { params: qs({ q, date_from: dateFrom, date_to: dateTo, offset, limit }) })
   },
+  suggestEventTimes(params) { return request('GET', '/events/suggest', { params: qs(params) }) },
 
   // Trash
   listTrash() { return request('GET', '/trash') },
@@ -140,22 +158,32 @@ export default {
     const t = token()
     return `${BASE}/files/preview?path=${encodeURIComponent(path)}`
   },
-  async downloadFile(path) {
-    const t = token()
-    const url = `${BASE}/files/download?path=${encodeURIComponent(path)}`
-    const headers = t ? { Authorization: `Bearer ${t}` } : {}
-    const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('下载失败')
-    const blob = await res.blob()
-    const dlUrl = URL.createObjectURL(blob)
+  downloadFile(path) {
+    // 直接交给浏览器下载，避免把大文件先读成 Blob（大 GIF/视频会内存翻倍）。
+    const url = this.withToken(`${BASE}/files/download?path=${encodeURIComponent(path)}`)
     const a = document.createElement('a')
-    a.href = dlUrl
+    a.href = url
     a.download = path.split('/').pop() || 'download'
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    setTimeout(() => URL.revokeObjectURL(dlUrl), 1000)
   },
+  withToken(path) {
+    if (!path) return path
+    const t = token()
+    if (!t) return path
+    return path + (path.includes('?') ? '&' : '?') + `token=${encodeURIComponent(t)}`
+  },
+  mediaUrl(path) {
+    return this.withToken(`${BASE}/files/media?path=${encodeURIComponent(path)}`)
+  },
+  mediaInfo(path) { return request('GET', '/files/media/info', { params: { path } }) },
+  ffmpegStatus(path = null) {
+    return request('GET', '/files/media/ffmpeg', { params: path ? { path } : {} })
+  },
+  installFFmpeg() { return request('POST', '/files/media/ffmpeg/install') },
+  startMediaHls(path) { return request('POST', '/files/media/hls', { body: { path } }) },
+  mediaHlsStatus(path) { return request('GET', '/files/media/hls/status', { params: { path } }) },
   readText(path) { return request('GET', '/files/text', { params: { path } }) },
   saveText(path, content, encoding = 'utf-8', expectedMtime = null) {
     return request('PUT', '/files/text', { body: { path, content, encoding, expected_mtime: expectedMtime } })

@@ -54,7 +54,12 @@ async def get_current_token(
         raise HTTPException(401, "Authorization header required")
     if ctx.auth_type == "bypass":
         return "bypass"
-    return credentials.credentials if credentials is not None else "bypass"
+    if credentials is not None:
+        return credentials.credentials
+    # 媒体 <video> 标签无法设置请求头，GET 文件接口允许把令牌放在查询参数。
+    if request.method == "GET" and request.url.path.startswith("/api/files/"):
+        return request.query_params.get("token", "") or "bypass"
+    return "bypass"
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -67,7 +72,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             path.startswith("/assets") or path.startswith("/icons") or
             path == "/" or path == "/index.html" or
             path == "/manifest.json" or path == "/sw.js" or
-            path == "/api/auth/token"):
+            path == "/health" or path == "/api/auth/token"):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "127.0.0.1"

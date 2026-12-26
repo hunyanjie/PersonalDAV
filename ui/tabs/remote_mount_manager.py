@@ -20,7 +20,13 @@ class RemoteMountManager:
             return
         server_raw = self.tab.server_var.get().strip()
         default_port = "80" if self.tab._current_protocol == "WebDAV" else "21"
-        port_raw = int(self.tab.port_var.get().strip() or default_port)
+        try:
+            port_raw = int(self.tab.port_var.get().strip() or default_port)
+            if not 1 <= port_raw <= 65535:
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning("提示", "请输入有效的端口（1-65535）", parent=self.tab)
+            return
         username = self.tab.username_var.get().strip() or "anonymous"
         password = self.tab.password_var.get()
         encoding = self.tab.encoding_var.get()
@@ -49,11 +55,13 @@ class RemoteMountManager:
         result = self.smb_service.get_mounted_shares()
         if result["success"]:
             for m in result["data"]:
-                tree.insert("", tk.END, values=("SMB", m["server"], m["share"], m["mount_point"]))
+                tree.insert("", tk.END, values=(
+                    "SMB", m["server"], m.get("username", "guest"), m["share"], m["mount_point"]
+                ))
         for row in Database().query(
                 "SELECT protocol, server, port, username, label FROM remote_connections ORDER BY id DESC"):
             proto, srv, port, user, label = row
-            tree.insert("", tk.END, values=(proto, f"{srv}:{port}", user, label))
+            tree.insert("", tk.END, values=(proto, f"{srv}:{port}", user, label, "已保存连接"))
 
     def on_double_click(self):
         tree = self.tab.mounts_tree
@@ -206,7 +214,7 @@ class RemoteMountManager:
             if not values:
                 continue
             if values[0] == "SMB":
-                mount_point = values[3] if len(values) > 3 else ""
+                mount_point = values[4] if len(values) > 4 else ""
                 if mount_point:
                     self.smb_service.unmount(mount_point)
             else:

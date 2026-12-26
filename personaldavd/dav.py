@@ -11,6 +11,7 @@ from services.contact_service import ContactService
 from services.event_service import EventService
 from services.settings_service import SettingsService
 from utils.attachment_store import get_attachments_dir
+from utils.http_helpers import content_disposition
 
 dav_router = APIRouter(tags=["DAV 协议"])
 
@@ -268,7 +269,7 @@ async def attachment_asgi(request: Request, filename: str):
         headers = {
             "Content-Type": ct or "application/octet-stream",
             "Content-Length": str(len(data)),
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": content_disposition(filename),
         }
         if request.method == "HEAD":
             return Response(headers=headers)

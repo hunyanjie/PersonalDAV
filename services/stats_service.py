@@ -1,7 +1,10 @@
 """服务器统计：联系人/日程、所有挂载点文件、回收站与趋势。"""
 
+import copy
 import os
 import shutil
+import threading
+import time
 from datetime import date, datetime, timedelta
 
 from database.db_manager import Database
@@ -15,7 +18,36 @@ _MB = 1024 * 1024
 
 
 class StatsService:
-    def collect(self) -> dict:
+    # 概览页会定时轮询，而遍历全部文件在数据量大时很慢。
+    # 短 TTL 缓存既避免每 15 秒重复扫盘，又保证新增/删除文件后很快刷新。
+    _CACHE_TTL = 10.0
+    _cache: dict | None = None
+    _cache_at = 0.0
+    _cache_lock = threading.RLock()
+
+    @classmethod
+    def invalidate(cls) -> None:
+        with cls._cache_lock:
+            cls._cache = None
+            cls._cache_at = 0.0
+
+    def collect(self, force: bool = False) -> dict:
+        now = time.monotonic()
+        cls = type(self)
+        with cls._cache_lock:
+            if (
+                not force
+                and cls._cache is not None
+                and now - cls._cache_at < cls._CACHE_TTL
+            ):
+                return copy.deepcopy(cls._cache)
+        data = self._collect_uncached()
+        with cls._cache_lock:
+            cls._cache = copy.deepcopy(data)
+            cls._cache_at = time.monotonic()
+        return data
+
+    def _collect_uncached(self) -> dict:
         today = date.today()
         yesterday = today - timedelta(days=1)
         db = Database()

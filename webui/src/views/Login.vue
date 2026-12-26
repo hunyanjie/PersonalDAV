@@ -18,7 +18,7 @@
           <label>管理员密码</label>
           <div class="input-wrapper">
             <Lock :size="18" class="input-icon" />
-            <input v-model="password" type="password" placeholder="请输入密码..." autofocus />
+            <input v-model="password" type="password" placeholder="请输入密码..." />
           </div>
         </div>
         <button type="submit" class="login-btn" :disabled="loading">

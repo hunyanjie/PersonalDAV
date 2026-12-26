@@ -421,7 +421,9 @@ class EventDialog:
 
     def _edit_exdate(self):
         sel = self.exdate_listbox.curselection()
-        if not sel: return
+        if not sel:
+            Toast.warning(self.root, "请先选择要编辑的例外日期")
+            return
         idx = sel[0]
         old = self.exdate_listbox.get(idx)
         from tkcalendar import Calendar
@@ -443,6 +445,9 @@ class EventDialog:
 
     def _remove_exdate(self):
         sel = self.exdate_listbox.curselection()
+        if not sel:
+            Toast.warning(self.root, "请先选择要移除的例外日期")
+            return
         for i in reversed(sel):
             self.exdate_listbox.delete(i)
 
@@ -543,6 +548,9 @@ class EventDialog:
 
     def _attach_remove(self):
         sel = self.attach_tree.selection()
+        if not sel:
+            Toast.warning(self.root, "请先选择要移除的附件")
+            return
         for item in reversed(sel):
             idx = self.attach_tree.index(item)
             if 0 <= idx < len(self.attachments):
@@ -552,7 +560,9 @@ class EventDialog:
 
     def _attach_open(self):
         sel = self.attach_tree.selection()
-        if not sel: return
+        if not sel:
+            Toast.warning(self.root, "请先选择要打开的附件")
+            return
         idx = self.attach_tree.index(sel[0])
         if idx < 0 or idx >= len(self.attachments): return
         a = self.attachments[idx]
@@ -574,7 +584,9 @@ class EventDialog:
 
     def _attach_edit(self):
         sel = self.attach_tree.selection()
-        if not sel: return
+        if not sel:
+            Toast.warning(self.root, "请先选择要编辑的附件")
+            return
         idx = self.attach_tree.index(sel[0])
         if idx < 0 or idx >= len(self.attachments): return
         a = self.attachments[idx]
@@ -716,6 +728,7 @@ class EventDialog:
     def _other_duplicate(self):
         sel = self.other_tree.selection()
         if not sel:
+            Toast.warning(self.root, "请选择要复制的字段")
             return
         new_items = []
         for iid in sel:
@@ -902,7 +915,11 @@ class EventDialog:
 
     def delete_reminder(self):
         s = self.reminder_listbox.curselection()
-        if s: del self.alarms[s[0]]; self.update_reminder_listbox()
+        if not s:
+            Toast.warning(self.root, "请先选择要删除的提醒")
+            return
+        del self.alarms[s[0]]
+        self.update_reminder_listbox()
 
     def add_reminder(self): self.reminder_listbox.selection_clear(0, tk.END); self._edit_reminder(-1)
     def edit_reminder(self):
@@ -924,7 +941,9 @@ class EventDialog:
 
     def apply_preset_reminder(self, is_allday=False):
         lb = self.preset_allday_reminders_listbox if is_allday else self.preset_reminders_listbox; s = lb.curselection()
-        if not s: return
+        if not s:
+            Toast.warning(self.root, "请先选择预设提醒")
+            return
         p_text = lb.get(s[0])
         trigger = self.parse_reminder_string(p_text)
         if trigger is not None:
