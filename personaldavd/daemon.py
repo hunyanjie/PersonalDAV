@@ -190,7 +190,10 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
 
             @app.get("/", include_in_schema=False)
             async def serve_spa():
-                return FileResponse(os.path.join(webui_dist, "index.html"))
+                return FileResponse(
+                    os.path.join(webui_dist, "index.html"),
+                    headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+                )
 
             @app.get("/manifest.json", include_in_schema=False)
             async def serve_manifest():
@@ -198,7 +201,10 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
 
             @app.get("/sw.js", include_in_schema=False)
             async def serve_sw():
-                return FileResponse(os.path.join(webui_dist, "sw.js"))
+                return FileResponse(
+                    os.path.join(webui_dist, "sw.js"),
+                    headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+                )
 
     app.include_router(dav_router)
     return app
