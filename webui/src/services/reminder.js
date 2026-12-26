@@ -3,6 +3,7 @@ import { pad } from '../utils/format.js'
 
 const CHECK_INTERVAL = 60000
 const LOOKAHEAD_MINUTES = 15
+const ENABLED_KEY = 'pdav_browser_notifications'
 const _notified = new Set()
 
 function toYMD(d) {
@@ -21,13 +22,38 @@ function parseDT(raw) {
 
 let _timer = null
 
+export function isBrowserNotificationEnabled() {
+  try { return localStorage.getItem(ENABLED_KEY) === '1' } catch (e) { return false }
+}
+
+export async function requestReminderPermission() {
+  if (!('Notification' in window)) return 'unsupported'
+  if (Notification.permission === 'granted') {
+    try { localStorage.setItem(ENABLED_KEY, '1') } catch (e) {}
+    return 'granted'
+  }
+  if (Notification.permission === 'denied') return 'denied'
+  try {
+    const result = await Notification.requestPermission()
+    if (result === 'granted') {
+      try { localStorage.setItem(ENABLED_KEY, '1') } catch (e) {}
+    }
+    return result
+  } catch (e) {
+    return 'error'
+  }
+}
+
+export function setBrowserNotificationsEnabled(enabled) {
+  try { localStorage.setItem(ENABLED_KEY, enabled ? '1' : '0') } catch (e) {}
+  if (enabled) return requestReminderPermission()
+  return Promise.resolve('disabled')
+}
+
 export function startReminderCheck() {
   if (!('Notification' in window)) return
-  if (Notification.permission === 'default') {
-    Notification.requestPermission()
-  }
   stopReminderCheck()
-  check()
+  if (isBrowserNotificationEnabled() && Notification.permission === 'granted') check()
   _timer = setInterval(check, CHECK_INTERVAL)
 }
 
@@ -36,6 +62,8 @@ export function stopReminderCheck() {
 }
 
 async function check() {
+  // 页面最小化/切到后台时不要创建系统通知，避免浏览器被重新带回前台。
+  if (document.hidden || !isBrowserNotificationEnabled()) return
   if (Notification.permission !== 'granted') return
   const now = new Date()
   const later = new Date(now.getTime() + LOOKAHEAD_MINUTES * 60000)

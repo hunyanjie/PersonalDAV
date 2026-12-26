@@ -394,9 +394,10 @@ Windows 上 asyncio proactor 在客户端突然断开时抛出 `ConnectionResetE
 ### 桌面通知轮询
 
 `webui/src/services/reminder.js`：
-- 每 60 秒通过 `setInterval` 调用 `api.listEvents(0, 50, today, today)` 获取今日事件
-- 对每事件计算 `dtstart - now`，若在 0~15 分钟内且尚未通知过（`_notifiedUids` Set），弹 `new Notification(summary, {body: timeRange})`
-- 组件卸载时 `clearInterval` + 清空 Set
+- 每 60 秒调用 `api.listEvents(0, 200, today, tomorrow)` 检查未来 15 分钟内开始的日程
+- 浏览器通知默认关闭，必须在「设置 → 提醒设置 → 浏览器日程提醒」手动勾选并授权；启动时不再自动请求权限
+- 页面处于后台（`document.hidden`）或通知关闭时不创建 `Notification`，避免最小化时把浏览器带回前台
+- 已通知的 UID 记录在内存 Set 中，避免同一日程重复提醒
 
 ### 拖拽上传
 

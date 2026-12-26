@@ -136,6 +136,18 @@
               </div>
             </div>
 
+            <div class="reminder-card" style="margin-top: 20px;">
+              <h4>浏览器日程提醒</h4>
+              <label class="reminder-check-row">
+                <input type="checkbox" :checked="browserNotificationsEnabled"
+                  @change="toggleBrowserNotifications" />
+                页面可见时允许用系统通知提醒即将开始的日程
+              </label>
+              <p class="form-hint" style="margin: 6px 0 0;">
+                勾选后才会请求浏览器授权；页面最小化或切到后台时不会发送通知，也不会自动把浏览器带回前台。
+              </p>
+            </div>
+
             <button class="btn-sm btn-primary" style="margin-top: 24px;" @click="saveReminderSettings">保存提醒设置</button>
           </section>
 
@@ -514,6 +526,7 @@ import {
   RotateCw, RotateCcw, Download, Smartphone, Bell, Film
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [
   { name: '经典蓝', h: 210, s: 88, l: 52 },
@@ -611,6 +624,7 @@ export default {
     reminderAlldayPresets: [],
     defaultReminders: [],
     defaultAlldayReminders: [],
+    browserNotificationsEnabled: false,
     defaultReminderOptions: ["日程发生时", "5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"],
     defaultAlldayOptions: ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"],
     ffmpegStatus: {},
@@ -653,6 +667,7 @@ export default {
     }
   },
   async mounted() {
+    this.browserNotificationsEnabled = isBrowserNotificationEnabled()
     this.loadTheme()
     await this.load()
     await this.loadMounts()
@@ -762,6 +777,33 @@ export default {
       this.reminderAlldayPresets = parse(raw.preset_allday_reminders)
       this.defaultReminders = parse(raw.default_reminders)
       this.defaultAlldayReminders = parse(raw.default_allday_reminders)
+    },
+    async toggleBrowserNotifications(event) {
+      const wanted = event.target.checked
+      if (!wanted) {
+        await setBrowserNotificationsEnabled(false)
+        this.browserNotificationsEnabled = false
+        window.showToast('已关闭浏览器通知', 'info')
+        return
+      }
+      if (!('Notification' in window)) {
+        event.target.checked = false
+        window.showToast('当前浏览器不支持系统通知', 'warning')
+        return
+      }
+      const result = await setBrowserNotificationsEnabled(true)
+      if (result === 'granted') {
+        this.browserNotificationsEnabled = true
+        window.showToast('浏览器日程提醒已开启', 'success')
+      } else {
+        await setBrowserNotificationsEnabled(false)
+        this.browserNotificationsEnabled = false
+        event.target.checked = false
+        const message = result === 'denied'
+          ? '浏览器已拒绝通知权限，请在浏览器设置中允许此网站通知'
+          : '没有获得浏览器通知权限'
+        window.showToast(message, 'warning')
+      }
     },
     async saveReminderSettings() {
       const join = arr => arr.map(s => String(s || '').trim()).filter(Boolean).join(';')
