@@ -62,7 +62,7 @@ jobs:
         cache: 'pip'
     - name: Install dependencies
       run: |
-        pip install -r requirements.lock
+        pip install -r requirements-ocr.lock
         pip install --no-deps -e .
         pip install pyinstaller
     - name: Install UPX
@@ -88,7 +88,7 @@ jobs:
       shell: pwsh
       run: |
         $tkdnd = & python -c "import tkinterdnd2,os;print(os.path.join(os.path.dirname(tkinterdnd2.__file__),'tkdnd','win-x64'))"
-        & pyinstaller --onefile --clean -w --name "PersonalDAV-v$env:VERSION" --add-data "$tkdnd;tkinterdnd2/tkdnd/win-x64" --add-data "webui/dist;webui/dist" --hidden-import tkinterdnd2 --hidden-import qrcode.image.svg --hidden-import py7zr --hidden-import rarfile --hidden-import pyzipper --hidden-import pypinyin --collect-data pypinyin --collect-submodules pypinyin main.py
+        & pyinstaller --onefile --clean -w --name "PersonalDAV-v$env:VERSION" --add-data "$tkdnd;tkinterdnd2/tkdnd/win-x64" --add-data "webui/dist;webui/dist" --hidden-import tkinterdnd2 --hidden-import qrcode.image.svg --hidden-import py7zr --hidden-import rarfile --hidden-import pyzipper --hidden-import pypinyin --collect-data pypinyin --collect-submodules pypinyin --hidden-import rapidocr_onnxruntime --collect-all rapidocr_onnxruntime --hidden-import onnxruntime --collect-all onnxruntime --hidden-import cv2 --hidden-import pyclipper --hidden-import shapely main.py
     - name: Smoke test packaged EXE
       shell: pwsh
       run: |
@@ -195,6 +195,7 @@ jobs:
         push: true
         build-args: |
           INSTALL_FFMPEG=true
+          INSTALL_OCR=true
         tags: |
           ghcr.io/${{ steps.image.outputs.repository }}:${{ steps.image.outputs.version }}
           ghcr.io/${{ steps.image.outputs.repository }}:latest
