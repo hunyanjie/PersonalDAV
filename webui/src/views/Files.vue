@@ -193,7 +193,8 @@
                     @keydown="onTextKeydown"
                     @keydown.ctrl.s.prevent="saveText" @keydown.ctrl.f.prevent="openTextFind"
                     @keydown.ctrl.h.prevent="openTextFind" @keydown.esc="closeTextTab(activeTextIndex)"></textarea>
-                  <div v-else class="code-lines" :style="{ fontSize: textFontSize + 'px' }">
+                  <div v-else class="code-lines" :style="{ fontSize: textFontSize + 'px' }"
+                    @mouseup="onPreviewSelection" @keyup="onPreviewSelection">
                     <div v-for="line in textVisibleCodeLines" :key="line.index" class="code-line"
                       :class="{ folded: line.folded }" :data-line="line.index">
                       <span v-if="textLineNumbers" class="code-line-number">{{ line.number }}</span>
@@ -844,7 +845,7 @@ export default {
     textGotoOpen: false, textGotoLine: '',
     textLineNumbers: false, textFontSize: 13, textPickerOpen: false,
     editorMenu: '', textSelectionStart: 0, textSelectionEnd: 0,
-    textLanguageOverride: null, hashResult: null,
+    previewSelectionText: '', textLanguageOverride: null, hashResult: null,
     textUndoStack: [], textRedoStack: [],
     textEncodings: ['utf-8', 'utf-8-sig', 'utf-16', 'utf-16-le', 'utf-16-be', 'gb18030', 'big5', 'shift_jis', 'latin-1', 'cp1252'],
     editorMenuLabels: EDITOR_MENU_LABELS,
@@ -902,8 +903,8 @@ export default {
         { label: 'SHA-256 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-256' },
         { label: 'SHA-512 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-512' },
         { type: 'sep' },
-        { label: 'MD5 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'MD5', needSelection: true },
-        { label: 'SHA-256 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'SHA-256', needSelection: true },
+        { label: 'MD5 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'MD5', needAnySelection: true },
+        { label: 'SHA-256 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'SHA-256', needAnySelection: true },
       ],
     },
     // Archive browser
@@ -986,7 +987,10 @@ export default {
       return EDITOR_LANGUAGES.find(l => l.value === selected)?.label || '自动'
     },
     textHasSelection() {
-      return this.textSelectionEnd > this.textSelectionStart
+      return this.textEditing && this.textSelectionEnd > this.textSelectionStart
+    },
+    textHasPreviewSelection() {
+      return !!this.previewSelectionText
     },
     encodingMenuItems() {
       return this.textEncodings.map(enc => ({
@@ -1792,6 +1796,7 @@ export default {
       if (item.type === 'sep') return false
       if (item.needEdit && !this.textEditing) return true
       if (item.needSelection && (!this.textEditing || !this.textHasSelection)) return true
+      if (item.needAnySelection && !this.textHasSelection && !this.textHasPreviewSelection) return true
       return false
     },
     menuItemChecked(item) {
@@ -1932,7 +1937,21 @@ export default {
       if (el && el.selectionEnd > el.selectionStart) {
         return el.value.slice(el.selectionStart, el.selectionEnd)
       }
+      if (!this.textEditing) {
+        return this._previewSelectionText()
+      }
       return this.textContent.slice(this.textSelectionStart, this.textSelectionEnd)
+    },
+    onPreviewSelection() {
+      this.previewSelectionText = this._previewSelectionText()
+    },
+    _previewSelectionText() {
+      const sel = window.getSelection?.()
+      if (!sel || !sel.rangeCount || sel.isCollapsed) return ''
+      const dialog = this.$el?.querySelector('.editor-dialog')
+      const node = sel.anchorNode
+      if (!dialog || !node || !dialog.contains(node)) return ''
+      return sel.toString()
     },
     _applyContent(content, start, end) {
       const old = this.textContent || ''
@@ -1950,6 +1969,7 @@ export default {
     _setContentDirect(content, start, end) {
       this.textContent = content
       this.textFoldedStarts = []
+      this.previewSelectionText = ''
       this._markTextDirty()
       this.textEditing = true
       const el = this._textarea()
@@ -2046,6 +2066,7 @@ export default {
     },
     _focusTextarea() {
       this.textEditing = true
+      this.previewSelectionText = ''
       this.$nextTick(() => {
         const el = this._textarea()
         if (el) {
@@ -2405,6 +2426,7 @@ export default {
       this.textDirty = !!tab.dirty
       this.textSelectionStart = 0
       this.textSelectionEnd = 0
+      this.previewSelectionText = ''
       this.textUndoStack = []
       this.textRedoStack = []
       this.textFoldedStarts = []
