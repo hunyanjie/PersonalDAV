@@ -8,22 +8,26 @@ from services.plugin_manager import PluginManager
 from utils.event_bus import event_bus
 
 
-def _write_plugin(root, plugin_id, *, enabled_by_default=False, body=None, entry="plugin.py", manifest_extra=None):
+def _write_plugin(root, plugin_id, *, enabled_by_default=False, body=None, entry=None, manifest_extra=None):
     directory = os.path.join(root, plugin_id)
     os.makedirs(directory, exist_ok=True)
     manifest = {
         "id": plugin_id,
         "name": plugin_id,
         "version": "1.0.0",
-        "entry": entry,
         "enabled_by_default": enabled_by_default,
     }
+    if entry is not None:
+        manifest["entry"] = entry
     if manifest_extra:
         manifest.update(manifest_extra)
     with open(os.path.join(directory, "plugin.json"), "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, ensure_ascii=False)
     if body is not None:
-        with open(os.path.join(directory, entry), "w", encoding="utf-8") as handle:
+        actual_entry = entry or "main.py"
+        target = os.path.join(directory, actual_entry)
+        os.makedirs(os.path.dirname(target) or directory, exist_ok=True)
+        with open(target, "w", encoding="utf-8") as handle:
             handle.write(body)
 
 
@@ -51,6 +55,39 @@ class TestPluginSystem(unittest.TestCase):
         self.assertEqual([item["id"] for item in items], ["demo"])
         self.assertFalse(items[0]["loaded"])
         self.assertEqual(manager.load_enabled(enabled_ids=[]), [])
+
+    def test_default_entry_is_main_py(self):
+        _write_plugin(self.tmp, "defaultmain", body="def on_load(ctx):\n    pass\n")
+        manager = self._manager()
+        manager.load_plugin("defaultmain")
+        self.assertTrue(manager._records["defaultmain"].loaded)
+        self.assertEqual(manager._records["defaultmain"].entry.name, "main.py")
+
+    def test_entry_can_point_to_nested_path(self):
+        _write_plugin(
+            self.tmp,
+            "nested",
+            entry="src/plugin/main.py",
+            body="def on_load(ctx):\n    pass\n",
+        )
+        manager = self._manager()
+        manager.load_plugin("nested")
+        self.assertTrue(manager._records["nested"].loaded)
+        self.assertEqual(manager._records["nested"].entry.name, "main.py")
+
+    def test_entry_alias_main_is_supported(self):
+        _write_plugin(
+            self.tmp,
+            "aliasmain",
+            body="def on_load(ctx):\n    pass\n",
+            manifest_extra={"main": "custom/main.py"},
+        )
+        os.makedirs(os.path.join(self.tmp, "aliasmain", "custom"), exist_ok=True)
+        with open(os.path.join(self.tmp, "aliasmain", "custom", "main.py"), "w", encoding="utf-8") as handle:
+            handle.write("def on_load(ctx):\n    pass\n")
+        manager = self._manager()
+        manager.load_plugin("aliasmain")
+        self.assertTrue(manager._records["aliasmain"].loaded)
 
     def test_enabled_plugin_receives_event_and_unsubscribe_on_unload(self):
         body = (
@@ -114,7 +151,7 @@ class TestPluginSystem(unittest.TestCase):
         manager = self._manager()
         manager.load_plugin("reloadable")
         first = manager._records["reloadable"].module
-        with open(os.path.join(self.tmp, "reloadable", "plugin.py"), "w", encoding="utf-8") as handle:
+        with open(os.path.join(self.tmp, "reloadable", "main.py"), "w", encoding="utf-8") as handle:
             handle.write(
                 "events = []\n"
                 "def on_load(ctx):\n"

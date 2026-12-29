@@ -158,7 +158,8 @@ class PluginManager:
                         raise PluginError(f"非法插件 ID: {plugin_id}")
                     if plugin_id in records:
                         raise PluginError(f"插件 ID 重复: {plugin_id}")
-                    entry_name = str(manifest.get("entry") or "plugin.py")
+                    # 默认入口 main.py；entry（兼容别名 main）允许使用 / 指向子目录。
+                    entry_name = str(manifest.get("entry") or manifest.get("main") or "main.py").strip()
                     entry_path = (directory / entry_name).resolve()
                     if directory.resolve() not in entry_path.parents or not entry_path.is_file():
                         raise PluginError(f"插件入口不存在或越界: {entry_name}")
