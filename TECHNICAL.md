@@ -39,9 +39,30 @@
 
 > v3.5 变动：新增 Dockerfile、docker-compose.yml 与容器入口脚本，支持非 root、数据卷持久化、首次启动密码初始化和健康检查；新增 ASGI 请求指标中间件与系统指标服务，概览页展示 CPU、内存、活跃会话、网络速率和请求统计；新增可选 RapidOCR 名片识别，识别结果仅用于预填联系人表单；新增日程空闲时段推荐接口和新建日程页推荐按钮，并展开 RRULE/EXDATE 与跨天事件。文件管理新增视频在线播放（原生 Range 流 + ffmpeg HLS 转码缓存）、ffmpeg 环境助手（自动检测系统路径、可配置自定义路径、缺失时按需自动下载并给出安装指引）、远程连接统一浏览、文本编辑器多标签/查找替换/行号/编码选择；依赖改为 `uv.lock` + 锁定 requirements，Docker 镜像加入可选 ffmpeg 并在标签发布时构建 GHCR 多架构镜像。v3.5 计划项与后续打磨项均已完成。
 
+> v4.0 变动：新增 `plugins/` 目录与 `services/plugin_manager.py` 插件管理器，支持清单扫描、按 `enabled_plugins` 按需加载、EventBus 事件订阅/发布、卸载清理和热重载；`utils/event_bus.py` 增加 `unsubscribe`。插件默认不启用，单个插件失败不影响启动。正式 EXE 使用可执行文件同目录的 `plugins/`，源码运行使用项目根目录 `plugins/`，也可用 `PERSONALDAV_PLUGINS_DIR` 覆盖。
+
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
 ---
+
+## 插件系统（v4.0）
+
+插件放在项目根目录（打包版为 EXE 同目录）的 `plugins/` 下，每个插件一个子目录：
+
+```text
+plugins/my_plugin/
+├── plugin.json
+└── plugin.py
+```
+
+`plugin.json` 至少包含 `id`、`name`、`entry`（默认 `plugin.py`），可设置 `enabled_by_default`。管理器只加载：
+
+1. `enabled_plugins` 设置中的插件 ID（JSON 数组或逗号分隔字符串）；
+2. 清单中 `enabled_by_default: true` 的插件。
+
+入口支持 `on_load(ctx)`、`register(ctx)` 或 `setup(ctx)`，并可导出 `on_unload()`。`ctx` 提供 `on(event_type, callback)`、`emit()`、`get_setting()`、`plugin_dir`、`data_dir` 和 `log()`。`ctx.on()` 返回取消订阅函数；插件卸载时管理器也会自动取消它注册的全部监听，并清理模块缓存以支持热重载。
+
+插件管理器在 GUI 主窗口启动前和 headless daemon 初始化时调用 `load_enabled_plugins()`。插件代码属于本地受信任代码；清单入口路径会被限制在插件目录内，加载失败不会中断主程序启动。
 
 ## 启动流程
 
@@ -188,7 +209,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（107 项）
+1. pytest 单元测试（114 项）
 2. MCP 内部工具检查（58 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -1910,7 +1931,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 107 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 114 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1926,6 +1947,7 @@ pytest tests/ -v -q
 | `test_pinyin_helper.py` | 中文姓名单姓/复姓/多音字姓氏/空格分隔/西文姓名转名字与姓氏拼音 (v3.5) |
 | `test_contact_dialog_raw.py` | 新建联系人可预览实时生成的 vCard，OCR 字段预填，一键拼音写入两个拼音框 (v3.5) |
 | `test_http_helpers.py` | 中文文件名 Content-Disposition 使用 RFC 5987，响应头可 latin-1 编码 (v3.5) |
+| `test_plugin_system.py` | 插件清单扫描、按需加载、事件订阅/卸载、故障隔离、路径越界拦截和热重载 (v4.0) |
 | `test_preview_formats.py` | TIFF/TGA 预览转 PNG，AC3/DTS/MP2/M4R/WV/SWF 识别为媒体 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |

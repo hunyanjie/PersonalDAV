@@ -10,6 +10,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 ## 功能特性
 
+- 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化，默认关闭按需启用（v4.0 新增）
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
 - 📇 **名片识别** — 网页、桌面端、正式 EXE 和正式 Docker 镜像都支持上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；源码运行可按需安装 OCR 依赖，功能默认关闭（v3.5 新增）
@@ -164,7 +165,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（107 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（114 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -274,6 +275,12 @@ python tests/run_all.py
 - 服务器地址: `http://localhost:8000/events/`
 - 用户名: (任意)
 - 密码: (访问密码，如已设置)
+
+## 插件
+
+程序启动时会扫描 `plugins/` 目录（打包版为 EXE 同目录）。每个插件一个子目录，包含 `plugin.json` 和入口 Python 文件，入口支持 `on_load(ctx)` / `register(ctx)` / `setup(ctx)`，通过 `ctx.on(event_type, callback)` 监听事件总线。
+
+插件默认不启用，在设置 `enabled_plugins` 中填写插件 ID（JSON 数组或逗号分隔），或在 `plugin.json` 中设置 `enabled_by_default: true`。示例插件在 `plugins/example_plugin/`，默认不加载。详细说明见 `plugins/README.md`。
 
 ## MCP 可用工具
 
@@ -487,7 +494,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 107 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 114 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程
