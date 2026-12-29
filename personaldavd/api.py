@@ -1007,6 +1007,102 @@ async def mfa_disable(body: dict, request: Request, token: str = Depends(get_cur
         raise HTTPException(400, str(exc))
     return {"enabled": False}
 
+
+# ── WebAuthn 通行密钥（v4.0） ──
+
+@api_router.get("/auth/webauthn/credentials", summary="列出当前用户的通行密钥")
+async def list_webauthn_credentials(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    return {"credentials": UserService().list_webauthn(_require_mfa_user(request))}
+
+
+@api_router.post("/auth/webauthn/register/options", summary="获取通行密钥注册选项")
+async def webauthn_register_options(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    user_id = _require_mfa_user(request)
+    user = UserService().get_user(user_id)
+    if not user:
+        raise HTTPException(404, "用户不存在")
+    rp_id, origin = wa.rp_and_origin(dict(request.headers))
+    return wa.registration_options(user, rp_id, origin, UserService().webauthn_credential_ids(user_id))
+
+
+@api_router.post("/auth/webauthn/register/verify", summary="验证并保存通行密钥")
+async def webauthn_register_verify(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    user_id = _require_mfa_user(request)
+    credential = body.get("credential") or {}
+    name = str(body.get("name") or "通行密钥")[:60]
+    try:
+        verified = await asyncio.to_thread(wa.verify_registration, credential, user_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    saved = UserService().add_webauthn(
+        user_id, name, verified["credential_id"], verified["public_key"],
+        verified["sign_count"], verified["transports"],
+    )
+    return {"credential": saved}
+
+
+@api_router.delete("/auth/webauthn/credentials/{credential_id}", summary="删除通行密钥")
+async def delete_webauthn_credential(credential_id: str, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    if not UserService().delete_webauthn(_require_mfa_user(request), credential_id):
+        raise HTTPException(404, "通行密钥不存在")
+    return {"deleted": True}
+
+
+@api_router.post("/auth/webauthn/login/options", summary="获取通行密钥登录选项")
+async def webauthn_login_options(body: dict, request: Request):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    username = str(body.get("username") or "").strip()
+    user = UserService().get_by_username(username) if username else None
+    if not user or not user.get("is_active"):
+        raise HTTPException(401, "用户不存在或已停用")
+    cred_ids = UserService().webauthn_credential_ids(user["id"])
+    if not cred_ids:
+        raise HTTPException(400, "该账户尚未添加通行密钥")
+    rp_id, origin = wa.rp_and_origin(dict(request.headers))
+    return wa.login_options(user, rp_id, origin, cred_ids)
+
+
+@api_router.post("/auth/webauthn/login/verify", response_model=AuthTokenOut, summary="验证通行密钥并登录")
+async def webauthn_login_verify(body: dict, request: Request):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    svc = AuthService()
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    ua = request.headers.get("user-agent", "")
+    username = str(body.get("username") or "").strip()
+    credential = body.get("credential") or {}
+    user = UserService().get_by_username(username) if username else None
+    if not user or not user.get("is_active"):
+        raise HTTPException(401, "用户不存在或已停用")
+    raw_id = str((credential.get("id") or credential.get("rawId") or ""))
+    stored = UserService().get_webauthn_for_user(raw_id, user["id"])
+    if not stored:
+        await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", f"通行密钥不存在: {username}", user_agent=ua)
+        raise HTTPException(401, "通行密钥不存在")
+    try:
+        result = await asyncio.to_thread(
+            wa.verify_assertion, credential, stored["public_key"], stored["sign_count"], user["id"]
+        )
+    except ValueError as exc:
+        await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", f"通行密钥验证失败: {username}", user_agent=ua)
+        raise HTTPException(401, str(exc))
+    UserService().update_webauthn_sign_count(raw_id, result["sign_count"])
+    scopes = sorted(UserService().role_scopes(user["role"]))
+    from services.api_token_service import ApiTokenService
+    token = ApiTokenService().create_token(
+        scopes, note=f"WebUI session: {user['username']}", user_id=user["id"],
+    )["token"]
+    await asyncio.to_thread(svc.log_auth, True, client_ip, "WebUI", f"通行密钥登录成功: {username}", user_agent=ua)
+    return AuthTokenOut(token=token, scopes=scopes, username=user["username"], role=user["role"])
+
+
 def _apple_request_origin(request: Request) -> tuple[str, str, int]:
     """返回 (scheme, host, port)，优先使用当前请求的真实协议与端口。"""
     scheme = request.headers.get("x-forwarded-proto", request.url.scheme or "http").split(",")[0].strip()

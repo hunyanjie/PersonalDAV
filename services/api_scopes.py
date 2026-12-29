@@ -73,6 +73,10 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     # 双重验证（当前用户）
     ("GET", "/api/auth/mfa", "mfa:manage"),
     ("POST", "/api/auth/mfa", "mfa:manage"),
+    # WebAuthn 通行密钥（登录选项/验证为公开入口，由认证中间件放行）
+    ("GET", "/api/auth/webauthn/credentials", "mfa:manage"),
+    ("POST", "/api/auth/webauthn/register", "mfa:manage"),
+    ("DELETE", "/api/auth/webauthn/credentials", "mfa:manage"),
     # 令牌管理
     ("GET", "/api/auth/tokens", "tokens:manage"),
     ("POST", "/api/auth/tokens", "tokens:manage"),
@@ -165,7 +169,9 @@ def required_scope(method: str, path: str) -> str | None:
     未分类的 ``/api/*`` 路由按“仅管理员令牌可访问”处理（fail closed），
     避免以后新增管理接口时忘记补作用域而造成越权。
     """
-    if path == "/api/health":
+    if path == "/api/health" or path.startswith("/api/public/"):
+        return None
+    if path in ("/api/auth/webauthn/login/options", "/api/auth/webauthn/login/verify"):
         return None
 
     method = method.upper()

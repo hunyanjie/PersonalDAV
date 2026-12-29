@@ -139,6 +139,18 @@ class Database:
         except Exception:
             pass
 
+        # WebAuthn / 通行密钥（v4.0）
+        c.execute('''CREATE TABLE IF NOT EXISTS webauthn_credentials
+                     (id TEXT PRIMARY KEY,
+                      user_id TEXT NOT NULL,
+                      name TEXT DEFAULT '',
+                      credential_id TEXT UNIQUE NOT NULL,
+                      public_key TEXT NOT NULL,
+                      sign_count INTEGER DEFAULT 0,
+                      transports TEXT DEFAULT '',
+                      created_at TEXT,
+                      last_used_at TEXT DEFAULT '')''')
+
         # 多用户账户表（v4.0）
         c.execute('''CREATE TABLE IF NOT EXISTS users
                      (id TEXT PRIMARY KEY,

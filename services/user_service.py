@@ -339,6 +339,82 @@ class UserService:
             return True
         return False
 
+    # ── WebAuthn 通行密钥 ──
+    @staticmethod
+    def _webauthn_public(row: tuple) -> dict[str, Any]:
+        cred_id, name, transports, created_at, last_used_at = row
+        return {
+            "id": cred_id, "name": name or "通行密钥",
+            "transports": transports or "", "created_at": created_at or "",
+            "last_used_at": last_used_at or "",
+            "credential_id": cred_id,
+        }
+
+    def list_webauthn(self, user_id: str) -> list[dict[str, Any]]:
+        rows = self._db().query(
+            "SELECT credential_id, name, transports, created_at, last_used_at "
+            "FROM webauthn_credentials WHERE user_id=? ORDER BY created_at DESC",
+            (user_id,),
+        )
+        return [self._webauthn_public(row) for row in rows]
+
+    def webauthn_credential_ids(self, user_id: str) -> list[str]:
+        rows = self._db().query(
+            "SELECT credential_id FROM webauthn_credentials WHERE user_id=?", (user_id,)
+        )
+        return [row[0] for row in rows]
+
+    def get_webauthn(self, credential_id: str) -> dict[str, Any] | None:
+        row = self._db().query_one(
+            "SELECT id, user_id, credential_id, public_key, sign_count, name "
+            "FROM webauthn_credentials WHERE credential_id=?",
+            (credential_id,),
+        )
+        if not row:
+            return None
+        return {
+            "id": row[0], "user_id": row[1], "credential_id": row[2],
+            "public_key": row[3], "sign_count": int(row[4] or 0), "name": row[5] or "",
+        }
+
+    def get_webauthn_for_user(self, credential_id: str, user_id: str) -> dict[str, Any] | None:
+        cred = self.get_webauthn(credential_id)
+        if not cred or cred["user_id"] != user_id:
+            return None
+        return cred
+
+    def add_webauthn(self, user_id: str, name: str, credential_id: str,
+                     public_key: str, sign_count: int = 0, transports: str = "") -> dict[str, Any]:
+        record_id = str(uuid.uuid4())
+        now = datetime.now().isoformat()
+        self._db().execute(
+            "INSERT INTO webauthn_credentials (id, user_id, name, credential_id, public_key, "
+            "sign_count, transports, created_at) VALUES (?,?,?,?,?,?,?,?)",
+            (record_id, user_id, name or "通行密钥", credential_id, public_key,
+             int(sign_count or 0), transports or "", now),
+        )
+        return {
+            "id": credential_id, "name": name or "通行密钥",
+            "transports": transports or "", "created_at": now,
+            "last_used_at": "", "credential_id": credential_id,
+        }
+
+    def delete_webauthn(self, user_id: str, credential_id: str) -> bool:
+        existing = self.get_webauthn_for_user(credential_id, user_id)
+        if not existing:
+            return False
+        self._db().execute(
+            "DELETE FROM webauthn_credentials WHERE credential_id=? AND user_id=?",
+            (credential_id, user_id),
+        )
+        return True
+
+    def update_webauthn_sign_count(self, credential_id: str, sign_count: int) -> None:
+        self._db().execute(
+            "UPDATE webauthn_credentials SET sign_count=?, last_used_at=? WHERE credential_id=?",
+            (int(sign_count), datetime.now().isoformat(), credential_id),
+        )
+
     def files_root(self, user_id: str) -> str:
         from utils.path_helper import resolve_data_path
         root = os.path.join(resolve_data_path("users"), user_id, "files")

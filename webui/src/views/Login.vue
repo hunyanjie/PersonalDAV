@@ -39,6 +39,11 @@
           <span v-if="!loading">进入控制台</span>
           <span v-else class="loading-spinner"></span>
         </button>
+        <button v-if="passkeySupported" type="button" class="passkey-btn" :disabled="loading || passkeyLoading || !username.trim()" @click="doPasskeyLogin">
+          <Fingerprint :size="16" />
+          <span>{{ passkeyLoading ? '等待验证器...' : '使用通行密钥登录' }}</span>
+        </button>
+        <p v-if="passkeySupported && !username.trim()" class="passkey-hint">通行密钥登录需先填写用户名</p>
       </form>
 
       <div class="login-footer">
@@ -49,12 +54,16 @@
 </template>
 
 <script>
-import { Lock, User, ShieldCheck, AlertCircle } from 'lucide-vue-next'
+import { Lock, User, ShieldCheck, AlertCircle, Fingerprint } from 'lucide-vue-next'
 import api from '../api.js'
+import { isWebAuthnAvailable, getPasskeyCredential } from '../utils/webauthn.js'
 
 export default {
-  components: { Lock, User, ShieldCheck, AlertCircle },
-  data: () => ({ username: '', password: '', totp_code: '', loading: false, error: '' }),
+  components: { Lock, User, ShieldCheck, AlertCircle, Fingerprint },
+  data: () => ({
+    username: '', password: '', totp_code: '', loading: false, error: '',
+    passkeySupported: isWebAuthnAvailable(), passkeyLoading: false,
+  }),
   computed: {
     currentBrandColor() {
       // Access CSS variables or fallback
@@ -88,6 +97,21 @@ export default {
       } catch (e) {
         this.error = e.message || '登录失败，请检查密码'
       } finally { this.loading = false }
+    },
+    async doPasskeyLogin() {
+      const name = this.username.trim()
+      if (!name) { this.error = '请先填写用户名'; return }
+      this.passkeyLoading = true; this.error = ''
+      try {
+        const options = await api.passkeyLoginOptions(name)
+        const credential = await getPasskeyCredential(options)
+        const res = await api.verifyPasskeyLogin(name, credential)
+        localStorage.setItem('token', res.token)
+        localStorage.setItem('role', res.role || '')
+        this.$router.push(this.$route.query.redirect || '/')
+      } catch (e) {
+        this.error = (e && e.message) || '通行密钥登录失败'
+      } finally { this.passkeyLoading = false }
     },
   },
 }
@@ -204,6 +228,26 @@ export default {
 .login-btn:hover { background: var(--brand-hover); transform: translateY(-1px); box-shadow: 0 6px 16px hsla(var(--brand-hue) var(--brand-sat) var(--brand-lit) / 0.3); }
 .login-btn:active { transform: translateY(0); }
 .login-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+.passkey-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all .2s;
+}
+.passkey-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+.passkey-btn:disabled { opacity: .55; cursor: not-allowed; }
+.passkey-hint { margin: 6px 0 0; font-size: 12px; color: var(--text-tertiary); text-align: center; }
 
 .login-footer { margin-top: 32px; color: var(--text-quaternary); font-size: 12px; }
 

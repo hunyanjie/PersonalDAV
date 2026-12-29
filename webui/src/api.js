@@ -13,7 +13,7 @@ async function request(method, path, options = {}) {
   const params = options.params ? '?' + new URLSearchParams(options.params).toString() : ''
 
   const res = await fetch(`${BASE}${path}${params}`, { method, headers, body })
-  if (res.status === 401 || res.status === 403) {
+  if (!res.ok && (res.status === 401 || res.status === 403) && !options.noAuthRedirect) {
     localStorage.removeItem('token')
     window.location.hash = '#/login'
     throw new Error('密码错误或未登录')
@@ -120,6 +120,20 @@ export default {
   setupMfa() { return request('POST', '/auth/mfa/setup') },
   enableMfa(code) { return request('POST', '/auth/mfa/enable', { body: { code } }) },
   disableMfa(password) { return request('POST', '/auth/mfa/disable', { body: { password } }) },
+
+  // WebAuthn passkeys (v4.0)
+  listPasskeys() { return request('GET', '/auth/webauthn/credentials') },
+  passkeyRegisterOptions() { return request('POST', '/auth/webauthn/register/options') },
+  verifyPasskeyRegistration(credential, name) {
+    return request('POST', '/auth/webauthn/register/verify', { body: { credential, name } })
+  },
+  deletePasskey(credentialId) { return request('DELETE', `/auth/webauthn/credentials/${encodeURIComponent(credentialId)}`) },
+  passkeyLoginOptions(username) {
+    return request('POST', '/auth/webauthn/login/options', { body: { username }, noAuthRedirect: true })
+  },
+  verifyPasskeyLogin(username, credential) {
+    return request('POST', '/auth/webauthn/login/verify', { body: { username, credential }, noAuthRedirect: true })
+  },
 
   // File versions (v4.0)
   listFileVersions(path) { return request('GET', '/files/versions', { params: { path } }) },

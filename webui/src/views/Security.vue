@@ -52,22 +52,58 @@
           </div>
         </div>
       </div>
+
+      <div class="passkey-section">
+        <div class="passkey-head">
+          <div>
+            <h4><Fingerprint :size="18" /> 通行密钥（WebAuthn / 指纹 / 面容 / 安全密钥）</h4>
+            <p class="subtitle">添加后可在登录页免密码登录，或在支持的系统上配合生物识别使用。</p>
+          </div>
+        </div>
+        <div v-if="!passkeySupported" class="passkey-warn">
+          <AlertCircle :size="15" /> 当前浏览器不支持 WebAuthn（需要 HTTPS 或 localhost）。
+        </div>
+        <template v-else>
+          <div v-if="passkeys.length" class="passkey-list">
+            <div v-for="p in passkeys" :key="p.id" class="passkey-row">
+              <div>
+                <b>{{ p.name || '通行密钥' }}</b>
+                <span>添加于 {{ formatTime(p.created_at) }}{{ p.last_used_at ? ' · 最近使用 ' + formatTime(p.last_used_at) : '' }}</span>
+              </div>
+              <button class="btn-sm danger" @click="removePasskey(p)"><Trash2 :size="14" /> 删除</button>
+            </div>
+          </div>
+          <div v-else class="passkey-empty">还没有添加通行密钥</div>
+          <div class="inline passkey-add">
+            <input v-model="passkeyName" maxlength="60" placeholder="通行密钥名称，如：我的笔记本" />
+            <button class="btn-primary" @click="registerPasskey" :disabled="passkeyBusy">
+              <Plus :size="15" /> {{ passkeyBusy ? '等待验证器...' : '添加通行密钥' }}
+            </button>
+          </div>
+          <p v-if="passkeyError" class="error"><AlertCircle :size="14" /> {{ passkeyError }}</p>
+        </template>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
-import { ShieldCheck, AlertCircle, KeyRound, Copy } from 'lucide-vue-next'
+import { ShieldCheck, AlertCircle, KeyRound, Copy, Fingerprint, Trash2, Plus } from 'lucide-vue-next'
 import api from '../api.js'
 import { showToast } from '../utils/toast.js'
+import { isWebAuthnAvailable, createPasskeyCredential } from '../utils/webauthn.js'
 
 export default {
-  components: { ShieldCheck, AlertCircle, KeyRound, Copy },
+  components: { ShieldCheck, AlertCircle, KeyRound, Copy, Fingerprint, Trash2, Plus },
   data: () => ({
     status: { enabled: false, configured: false }, setupData: null, code: '', password: '',
     recoveryCodes: [], loading: false, error: '',
+    passkeys: [], passkeySupported: isWebAuthnAvailable(), passkeyName: '', passkeyBusy: false, passkeyError: '',
   }),
-  async mounted() { await this.load() },
+  async mounted() {
+    await this.load()
+    await this.loadPasskeys()
+  },
   methods: {
     async load() {
       try {
@@ -112,6 +148,39 @@ export default {
       try { await navigator.clipboard.writeText(this.recoveryCodes.join('\n')); showToast('已复制恢复码', 'success') }
       catch { showToast('复制失败，请手动选择', 'error') }
     },
+    formatTime(value) {
+      if (!value) return '-'
+      const d = new Date(value)
+      return isNaN(d) ? value : d.toLocaleString()
+    },
+    async loadPasskeys() {
+      try {
+        const res = await api.listPasskeys()
+        this.passkeys = res.credentials || []
+      } catch (e) { /* 单用户模式没有用户 ID 时忽略 */ }
+    },
+    async registerPasskey() {
+      if (!this.passkeySupported) return
+      this.passkeyBusy = true; this.passkeyError = ''
+      try {
+        const options = await api.passkeyRegisterOptions()
+        const credential = await createPasskeyCredential(options)
+        const name = (this.passkeyName || '').trim() || '通行密钥'
+        await api.verifyPasskeyRegistration(credential, name)
+        this.passkeyName = ''
+        showToast('通行密钥已添加', 'success')
+        await this.loadPasskeys()
+      } catch (e) {
+        this.passkeyError = (e && e.message) || '添加通行密钥失败'
+      } finally { this.passkeyBusy = false }
+    },
+    async removePasskey(p) {
+      try {
+        await api.deletePasskey(p.id)
+        this.passkeys = this.passkeys.filter(x => x.id !== p.id)
+        showToast('通行密钥已删除', 'success')
+      } catch (e) { this.passkeyError = (e && e.message) || '删除失败' }
+    },
   },
 }
 </script>
@@ -144,5 +213,17 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .recovery { padding: 14px; border-radius: var(--radius-sm); background: #fff8e6; border: 1px solid #f0d58c; }
 .codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .codes code { font-size: 14px; letter-spacing: 1px; }
+.passkey-section { border-top: 1px solid var(--border-subtle); padding-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+.passkey-head h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.passkey-warn { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm); background: #fff8e6; color: #8a5a00; font-size: 13px; }
+.passkey-list { display: flex; flex-direction: column; gap: 8px; }
+.passkey-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
+.passkey-row div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.passkey-row b { font-size: 13px; }
+.passkey-row span { font-size: 12px; color: var(--text-tertiary); }
+.passkey-empty { color: var(--text-tertiary); font-size: 13px; padding: 6px 0; }
+.passkey-add { margin-top: 2px; }
+.btn-sm { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border: 1px solid var(--border-base); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 12px; }
+.btn-sm.danger:hover { border-color: var(--danger); color: var(--danger); }
 @media (max-width: 700px) { .codes { grid-template-columns: 1fr; } }
 </style>
