@@ -16,30 +16,30 @@
         <div :key="activeSection">
           <!-- Server Settings -->
           <section v-if="activeSection === 'server'" class="config-section">
-            <h3><Server :size="20" /> 服务器核心配置</h3>
+            <h3><Server :size="20" /> {{ $t('set.serverTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>只读信息，如需修改请编辑配置文件或在 GUI 中调整。</span>
+              <span>{{ $t('set.serverBanner') }}</span>
             </div>
             <div class="form-grid">
               <div class="form-item">
-                <label>运行主机</label>
+                <label>{{ $t('set.host') }}</label>
                 <input :value="serverConfig.host" disabled />
               </div>
               <div class="form-item">
-                <label>监听端口</label>
+                <label>{{ $t('set.port') }}</label>
                 <input :value="serverConfig.port" disabled />
               </div>
               <div class="form-item">
-                <label>数据库路径</label>
+                <label>{{ $t('set.dbPath') }}</label>
                 <input :value="serverConfig.db_path" disabled />
               </div>
               <div class="form-item">
-                <label>文件根目录</label>
+                <label>{{ $t('set.davRoot') }}</label>
                 <input :value="serverConfig.dav_root" disabled />
               </div>
               <div class="form-item">
-                <label>日志级别</label>
+                <label>{{ $t('set.logLevel') }}</label>
                 <select :value="serverConfig.log_level" disabled>
                   <option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option>
                 </select>
@@ -49,41 +49,41 @@
 
           <!-- Apple Device Config -->
           <section v-if="activeSection === 'apple-config'" class="config-section">
-            <h3><Smartphone :size="20" /> Apple 设备一键配置</h3>
+            <h3><Smartphone :size="20" /> {{ $t('set.appleTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>生成 .mobileconfig 文件，在 iPhone/iPad 上用 Safari 打开即可自动配置 CardDAV（联系人）和 CalDAV（日历）账户。</span>
+              <span>{{ $t('set.appleBanner') }}</span>
             </div>
             <div class="form-grid">
               <div class="form-item full">
-                <label>服务器地址</label>
-                <input v-model="appleConfigHost" placeholder="例如: dav.example.com" />
-                <p class="help-text" style="color: var(--text-muted); font-size: 12px; margin-top: 4px;">填入外部可访问的域名或 IP 地址。留空使用当前主机名。</p>
+                <label>{{ $t('set.serverAddress') }}</label>
+                <input v-model="appleConfigHost" :placeholder="$t('set.serverAddressPlaceholder')" />
+                <p class="help-text" style="color: var(--text-muted); font-size: 12px; margin-top: 4px;">{{ $t('set.serverAddressHelp') }}</p>
               </div>
               <div class="form-item full" style="margin-top: 8px;">
                 <button class="btn-sm btn-primary" @click="downloadAppleConfig">
-                  <Download :size="16" /> 下载配置 (.mobileconfig)
+                  <Download :size="16" /> {{ $t('set.downloadConfig') }}
                 </button>
               </div>
             </div>
 
             <div class="apple-qr-card">
               <div class="apple-qr-head">
-                <h4>手机扫码安装</h4>
-                <p>用 iPhone 或 iPad 的相机扫描下方二维码，然后在 Safari 中打开并安装描述文件。</p>
+                <h4>{{ $t('set.qrTitle') }}</h4>
+                <p>{{ $t('set.qrDesc') }}</p>
               </div>
               <div class="apple-qr-body">
-                <img v-if="appleConfigQr" :src="appleConfigQr" class="apple-qr-img" alt="Apple 配置二维码" />
-                <div v-else class="apple-qr-empty">点击“生成二维码”后显示</div>
+                <img v-if="appleConfigQr" :src="appleConfigQr" class="apple-qr-img" alt="Apple config QR" />
+                <div v-else class="apple-qr-empty">{{ $t('set.qrEmpty') }}</div>
                 <button class="btn-sm" @click="loadAppleConfigQr" :disabled="appleQrLoading">
-                  <RotateCw :size="14" :class="{ spinning: appleQrLoading }" /> {{ appleConfigQr ? '刷新二维码' : '生成二维码' }}
+                  <RotateCw :size="14" :class="{ spinning: appleQrLoading }" /> {{ appleConfigQr ? $t('set.refreshQr') : $t('set.generateQr') }}
                 </button>
               </div>
-              <p class="apple-qr-tip">二维码包含临时下载凭证，默认 5 分钟内有效。安装前请确保手机能访问上方服务器地址。</p>
+              <p class="apple-qr-tip">{{ $t('set.qrTip') }}</p>
             </div>
 
             <div class="apple-guide">
-              <h4>安装与信任步骤</h4>
+              <h4>{{ $t('set.guideTitle') }}</h4>
               <ol>
                 <li><strong>iPhone / iPad：</strong>扫描二维码 → 在 Safari 中打开 → 点击“允许”下载描述文件。</li>
                 <li>打开“设置 → 通用 → VPN 与设备管理”，找到 PersonalDAV 描述文件并点击安装。</li>
@@ -95,41 +95,41 @@
 
           <!-- Reminder Presets -->
           <section v-if="activeSection === 'reminders'" class="config-section">
-            <h3><Bell :size="20" /> 提醒设置</h3>
+            <h3><Bell :size="20" /> {{ $t('set.remindersTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>这里维护新建日程时可快速选择的提醒预设。修改后请点击底部“保存提醒设置”。</span>
+              <span>{{ $t('set.remindersBanner') }}</span>
             </div>
 
             <div class="reminder-grid">
               <div class="reminder-card">
-                <h4>常规事件预设</h4>
+                <h4>{{ $t('set.presetsNormal') }}</h4>
                 <div v-for="(p, i) in reminderPresets" :key="'p'+i" class="reminder-edit-row">
-                  <input v-model="reminderPresets[i]" placeholder="例如: 15分钟前" />
-                  <button class="btn-icon-danger" @click="reminderPresets.splice(i, 1)" title="删除">×</button>
+                  <input v-model="reminderPresets[i]" :placeholder="$t('set.presetPlaceholder')" />
+                  <button class="btn-icon-danger" @click="reminderPresets.splice(i, 1)" :title="$t('set.delete')">×</button>
                 </div>
-                <button class="btn-sm" @click="reminderPresets.push('15分钟前')"><Plus :size="14" /> 添加预设</button>
+                <button class="btn-sm" @click="reminderPresets.push('15分钟前')"><Plus :size="14" /> {{ $t('set.addPreset') }}</button>
               </div>
 
               <div class="reminder-card">
-                <h4>全天事件预设</h4>
+                <h4>{{ $t('set.presetsAllDay') }}</h4>
                 <div v-for="(p, i) in reminderAlldayPresets" :key="'ap'+i" class="reminder-edit-row">
-                  <input v-model="reminderAlldayPresets[i]" placeholder="例如: 当天上午9点" />
-                  <button class="btn-icon-danger" @click="reminderAlldayPresets.splice(i, 1)" title="删除">×</button>
+                  <input v-model="reminderAlldayPresets[i]" :placeholder="$t('set.presetAllDayPlaceholder')" />
+                  <button class="btn-icon-danger" @click="reminderAlldayPresets.splice(i, 1)" :title="$t('set.delete')">×</button>
                 </div>
-                <button class="btn-sm" @click="reminderAlldayPresets.push('当天上午9点')"><Plus :size="14" /> 添加预设</button>
+                <button class="btn-sm" @click="reminderAlldayPresets.push('当天上午9点')"><Plus :size="14" /> {{ $t('set.addPreset') }}</button>
               </div>
             </div>
 
             <div class="reminder-grid" style="margin-top: 20px;">
               <div class="reminder-card">
-                <h4>新建日程时自动勾选（常规）</h4>
+                <h4>{{ $t('set.defaultsNormal') }}</h4>
                 <label v-for="opt in defaultReminderOptions" :key="opt" class="reminder-check-row">
                   <input type="checkbox" :value="opt" v-model="defaultReminders" /> {{ opt }}
                 </label>
               </div>
               <div class="reminder-card">
-                <h4>新建日程时自动勾选（全天）</h4>
+                <h4>{{ $t('set.defaultsAllDay') }}</h4>
                 <label v-for="opt in defaultAlldayOptions" :key="opt" class="reminder-check-row">
                   <input type="checkbox" :value="opt" v-model="defaultAlldayReminders" /> {{ opt }}
                 </label>
@@ -137,73 +137,73 @@
             </div>
 
             <div class="reminder-card" style="margin-top: 20px;">
-              <h4>浏览器日程提醒</h4>
+              <h4>{{ $t('set.browserReminders') }}</h4>
               <label class="reminder-check-row">
                 <input type="checkbox" :checked="browserNotificationsEnabled"
                   @change="toggleBrowserNotifications" />
-                页面可见时允许用系统通知提醒即将开始的日程
+                {{ $t('set.browserRemindersDesc') }}
               </label>
               <p class="form-hint" style="margin: 6px 0 0;">
-                勾选后才会请求浏览器授权；页面最小化或切到后台时不会发送通知，也不会自动把浏览器带回前台。
+                {{ $t('set.browserRemindersHint') }}
               </p>
             </div>
 
-            <button class="btn-sm btn-primary" style="margin-top: 24px;" @click="saveReminderSettings">保存提醒设置</button>
+            <button class="btn-sm btn-primary" style="margin-top: 24px;" @click="saveReminderSettings">{{ $t('set.saveReminders') }}</button>
           </section>
 
           <!-- Mount Settings -->
           <section v-if="activeSection === 'mounts'" class="config-section">
-            <h3><FolderTree :size="20" /> 文件挂载点管理</h3>
+            <h3><FolderTree :size="20" /> {{ $t('set.mountsTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>每个挂载点将作为根目录下的一个虚拟目录显示。单挂载点时 / 直接显示文件内容。</span>
+              <span>{{ $t('set.mountsBanner') }}</span>
             </div>
             <div class="mount-list" v-if="mounts.length">
               <div class="mount-header">
-                <span class="mh-name">挂载名称</span>
-                <span class="mh-path hide-mobile">文件系统路径</span>
-                <span class="mh-quota hide-mobile">空间上限</span>
-                <span class="mh-actions">操作</span>
+                <span class="mh-name">{{ $t('set.mountName') }}</span>
+                <span class="mh-path hide-mobile">{{ $t('set.fsPath') }}</span>
+                <span class="mh-quota hide-mobile">{{ $t('set.quota') }}</span>
+                <span class="mh-actions">{{ $t('set.actions') }}</span>
               </div>
               <div v-for="m in mounts" :key="m.name" class="mount-row" :class="{ editing: editingMount === m.name }">
                 <span class="mh-name">{{ m.name }}</span>
                 <span class="mh-path hide-mobile">{{ m.path }}</span>
-                <span class="mh-quota hide-mobile">{{ m.quota_mb ? m.quota_mb + ' MB' : '设备容量' }}</span>
+                <span class="mh-quota hide-mobile">{{ m.quota_mb ? m.quota_mb + ' MB' : $t('set.deviceCapacity') }}</span>
                 <span class="mh-actions">
-                  <button class="btn-edit-sm" @click="startEditMount(m)"><Pencil :size="12" /> <span class="hide-mobile">编辑</span></button>
-                  <button class="btn-edit-sm btn-danger" @click="doDeleteMount(m.name)"><Trash2 :size="12" /> <span class="hide-mobile">删除</span></button>
+                  <button class="btn-edit-sm" @click="startEditMount(m)"><Pencil :size="12" /> <span class="hide-mobile">{{ $t('set.edit') }}</span></button>
+                  <button class="btn-edit-sm btn-danger" @click="doDeleteMount(m.name)"><Trash2 :size="12" /> <span class="hide-mobile">{{ $t('set.delete') }}</span></button>
                 </span>
               </div>
             </div>
-            <div v-else class="empty-logs">暂无挂载点</div>
+            <div v-else class="empty-logs">{{ $t('set.noMounts') }}</div>
 
             <!-- Add Mount Form -->
             <transition name="modal">
               <div class="mount-form glass no-transition" v-if="showMountForm">
-                <h4>{{ editingMount ? '编辑挂载点' : '添加挂载点' }}</h4>
+                <h4>{{ editingMount ? $t('set.editMount') : $t('set.addMount') }}</h4>
                 <div class="form-grid">
                   <div class="form-item">
-                    <label>挂载名称</label>
-                    <input v-model="mountForm.name" placeholder="例如: Documents" />
+                    <label>{{ $t('set.mountName') }}</label>
+                    <input v-model="mountForm.name" :placeholder="$t('set.mountNamePlaceholder')" />
                   </div>
                   <div class="form-item full">
-                    <label>文件系统路径</label>
-                    <input v-model="mountForm.path" placeholder="例如: /home/user/Documents" />
+                    <label>{{ $t('set.fsPath') }}</label>
+                    <input v-model="mountForm.path" :placeholder="$t('set.fsPathPlaceholder')" />
                   </div>
                   <div class="form-item full">
-                    <label>空间上限（MB，留空表示使用设备容量）</label>
-                    <input v-model="mountForm.quota_mb" type="number" min="1" placeholder="例如: 10240，留空不限制" />
-                    <span class="form-hint">实际文件可以超过该上限，概览页会提示已超出分配空间。</span>
+                    <label>{{ $t('set.quotaLabel') }}</label>
+                    <input v-model="mountForm.quota_mb" type="number" min="1" :placeholder="$t('set.quotaPlaceholder')" />
+                    <span class="form-hint">{{ $t('set.quotaHint') }}</span>
                   </div>
                 </div>
                 <div class="dialog-actions" style="display:flex; margin-top:16px; gap: 12px;">
-                  <button class="btn-sm" @click="showMountForm = false; editingMount = null">取消</button>
-                  <button class="btn-sm btn-primary" @click="saveMount" :disabled="!mountForm.name || !mountForm.path">保存挂载点</button>
+                  <button class="btn-sm" @click="showMountForm = false; editingMount = null">{{ $t('set.cancel') }}</button>
+                  <button class="btn-sm btn-primary" @click="saveMount" :disabled="!mountForm.name || !mountForm.path">{{ $t('set.saveMount') }}</button>
                 </div>
               </div>
             </transition>
             <button class="btn-tool btn-primary" @click="showAddMountForm" style="margin-top:12px">
-              <Plus :size="18" /> 添加挂载点
+              <Plus :size="18" /> {{ $t('set.addMount') }}
             </button>
           </section>
 
@@ -214,26 +214,26 @@
               <div class="form-item full">
                 <label class="checkbox-label">
                   <input type="checkbox" :checked="serverConfig.mcp_enabled" disabled />
-                  启用 MCP 服务 (允许 AI 访问您的数据)
+                  {{ $t('set.mcpEnable') }}
                 </label>
               </div>
               <div class="form-item">
-                <label>MCP 端口</label>
+                <label>{{ $t('set.mcpPort') }}</label>
                 <input :value="serverConfig.mcp_port" disabled />
               </div>
               <div class="form-item">
-                <label>安全模式</label>
+                <label>{{ $t('set.mcpSafety') }}</label>
                 <input :value="mcpSafetyLabel" disabled />
               </div>
               <div class="form-item full">
                 <label class="checkbox-label">
                   <input type="checkbox" :checked="serverConfig.mcp_readonly" disabled />
-                  只读模式 (禁止 AI 修改数据)
+                  {{ $t('set.mcpReadonly') }}
                 </label>
               </div>
             </div>
             <div style="margin-top: 16px; border-top: 1px solid var(--border-base); padding-top: 12px;">
-              <h4 style="font-size: 14px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">API 令牌 <span style="font-weight:400; font-size:12px; color:var(--text-muted);">可自定义权限和有效期</span></h4>
+              <h4 style="font-size: 14px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">{{ $t('set.apiTokens') }} <span style="font-weight:400; font-size:12px; color:var(--text-muted);">{{ $t('set.apiTokensHint') }}</span></h4>
 
               <!-- 令牌列表 -->
               <div style="max-height: 250px; overflow-y: auto; padding-right: 8px;">
@@ -241,8 +241,8 @@
                   <div class="setting-info">
                     <div v-if="editingTokenId === t.id" style="display:flex; gap:8px; align-items:center; margin-right:16px;">
                       <input v-model="editingTokenNote" @keyup.enter="confirmUpdateTokenNote(t.id)" @keyup.esc="editingTokenId = null" style="flex:1; padding:4px 8px; border:1px solid var(--brand); border-radius:4px; font-size:13px;" ref="tokenNoteInput" />
-                      <button class="btn-edit-sm" @click="confirmUpdateTokenNote(t.id)">保存</button>
-                      <button class="btn-edit-sm" @click="editingTokenId = null">取消</button>
+                      <button class="btn-edit-sm" @click="confirmUpdateTokenNote(t.id)">{{ $t('set.save') }}</button>
+                      <button class="btn-edit-sm" @click="editingTokenId = null">{{ $t('set.cancel') }}</button>
                     </div>
                     <div v-else style="font-size:13px; font-weight:500; display:flex; align-items:center; gap:8px;">
                       <span>{{ t.note || t.id.slice(0,8)+'…' }}</span>
@@ -251,29 +251,29 @@
                     <div style="font-size:11px; color:var(--text-muted); display:flex; gap:8px; flex-wrap:wrap;">
                       <span v-for="s in t.scopes" :key="s" class="scope-badge">{{ s }}</span>
                       <span v-if="t.expires_at" style="color:#e67e22;">到期 {{ t.expires_at.slice(0,10) }}</span>
-                      <span v-else style="color:#27ae60;">永不过期</span>
+                      <span v-else style="color:#27ae60;">{{ $t('set.neverExpires') }}</span>
                       <span v-if="t.last_used_at">上次使用 {{ t.last_used_at.slice(0,10) }}</span>
                     </div>
                   </div>
                   <div class="setting-control">
-                    <button class="btn-sm btn-danger" @click="deleteApiToken(t.id)" style="border-color:#e74c3c; color:#e74c3c; padding:4px 10px; font-size:12px;">删除</button>
+                    <button class="btn-sm btn-danger" @click="deleteApiToken(t.id)" style="border-color:#e74c3c; color:#e74c3c; padding:4px 10px; font-size:12px;">{{ $t('set.delete') }}</button>
                   </div>
                 </div>
               </div>
-              <div v-if="!apiTokens.length" style="padding:8px 0; font-size:13px; color:var(--text-muted);">暂无 API 令牌</div>
+              <div v-if="!apiTokens.length" style="padding:8px 0; font-size:13px; color:var(--text-muted);">{{ $t('set.noTokens') }}</div>
 
-              <button class="btn-sm" @click="showCreateToken = true" style="margin-top:8px;">+ 创建令牌</button>
+              <button class="btn-sm" @click="showCreateToken = true" style="margin-top:8px;">{{ $t('set.createToken') }}</button>
 
               <!-- 创建令牌弹窗 -->
               <transition name="modal">
                 <div v-if="showCreateToken" class="modal-overlay" @click.self="closeTokenDialog()">
                   <div class="modal-dialog" style="max-width:560px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                      <h4 style="margin:0;">创建 API 令牌</h4>
+                      <h4 style="margin:0;">{{ $t('set.createTokenTitle') }}</h4>
                       <button class="btn-sm" @click="closeTokenDialog()" style="border:none; background:transparent; font-size:20px; cursor:pointer;">×</button>
                     </div>
                     <div v-if="!newTokenResult">
-                      <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">选择权限 (支持多选):</p>
+                      <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">{{ $t('set.selectScopes') }}</p>
                       <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; max-height:240px; overflow-y:auto; margin-bottom:12px;">
                         <label v-for="(label, scope) in scopeOptions" :key="scope" class="scope-checkbox">
                           <input type="checkbox" :value="scope" v-model="tokenFormScopes" />
@@ -282,36 +282,36 @@
                       </div>
                       <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:12px;">
                         <div style="display:flex; align-items:center; gap:8px;">
-                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">备注</label>
-                          <input v-model="tokenFormNote" placeholder="例如: 给 opencode 用" style="width:200px; padding:6px; border:1px solid var(--border-base); border-radius:4px; font-size:13px;" />
+                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">{{ $t('set.note') }}</label>
+                          <input v-model="tokenFormNote" :placeholder="$t('set.notePlaceholder')" style="width:200px; padding:6px; border:1px solid var(--border-base); border-radius:4px; font-size:13px;" />
                         </div>
                         <div style="display:flex; align-items:center; gap:8px;">
-                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">过期时间</label>
+                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">{{ $t('set.expires') }}</label>
                           <select v-model="tokenFormExpires" style="padding:6px; border:1px solid var(--border-base); border-radius:4px; font-size:13px;">
-                            <option value="">永不过期</option>
-                            <option value="7">7 天</option>
-                            <option value="30">30 天</option>
-                            <option value="90">90 天</option>
-                            <option value="365">1 年</option>
-                            <option value="custom">自定义</option>
+                            <option value="">{{ $t('set.neverExpires') }}</option>
+                            <option value="7">{{ $t('set.days7') }}</option>
+                            <option value="30">{{ $t('set.days30') }}</option>
+                            <option value="90">{{ $t('set.days90') }}</option>
+                            <option value="365">{{ $t('set.year') }}</option>
+                            <option value="custom">{{ $t('set.custom') }}</option>
                           </select>
                           <div v-if="tokenFormExpires==='custom'" style="display:flex; align-items:center; gap:4px;">
                              <input v-model="tokenFormCustomDate" type="number" min="1" style="width:60px; padding:4px; border:1px solid var(--border-base); border-radius:4px;" />
-                             <span style="font-size:12px; color:var(--text-muted);">天</span>
+                             <span style="font-size:12px; color:var(--text-muted);">{{ $t('set.days') }}</span>
                           </div>
                         </div>
                       </div>
-                      <button class="btn-sm btn-primary" @click="createApiToken" :disabled="!tokenFormScopes.length" style="background:var(--brand); color:white; border:none; padding:8px 20px;">生成令牌</button>
+                      <button class="btn-sm btn-primary" @click="createApiToken" :disabled="!tokenFormScopes.length" style="background:var(--brand); color:white; border:none; padding:8px 20px;">{{ $t('set.generateToken') }}</button>
                     </div>
                     <div v-else>
-                      <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">令牌已生成，请立即复制并保存。关闭弹窗后将无法再次查看。</p>
+                      <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">{{ $t('set.tokenGenerated') }}</p>
                       <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
                         <input :value="newTokenResult.token" readonly style="flex:1; font-family:monospace; font-size:12px; padding:8px; border:1px solid var(--brand); border-radius:4px; background:var(--bg-hover);" @click="$event.target.select()" />
-                        <button class="btn-sm" @click="copyToken(newTokenResult.token)" style="white-space:nowrap;">复制</button>
+                        <button class="btn-sm" @click="copyToken(newTokenResult.token)" style="white-space:nowrap;">{{ $t('set.copy') }}</button>
                       </div>
                       <p style="font-size:11px; color:var(--text-muted);">权限: {{ newTokenResult.scopes.join(', ') }}</p>
                       <p v-if="newTokenResult.expires_at" style="font-size:11px; color:var(--text-muted);">到期: {{ newTokenResult.expires_at.slice(0,10) }}</p>
-                      <button class="btn-sm" @click="closeTokenDialog()" style="margin-top:8px;">关闭</button>
+                      <button class="btn-sm" @click="closeTokenDialog()" style="margin-top:8px;">{{ $t('set.close') }}</button>
                     </div>
                   </div>
                 </div>
@@ -321,7 +321,7 @@
 
           <!-- App Settings -->
           <section v-if="activeSection === 'app'" class="config-section">
-            <h3><Sliders :size="20" /> 可配置选项</h3>
+            <h3><Sliders :size="20" /> {{ $t('set.appTitle') }}</h3>
             <div class="settings-list">
               <div v-for="def in editableDefs" :key="def.key">
                 <div v-if="!def.showIf || def.showIf(settings)" class="setting-row">
@@ -356,33 +356,33 @@
 
           <!-- Plugins -->
           <section v-if="activeSection === 'plugins'" class="config-section">
-            <h3><Puzzle :size="20" /> 本地插件</h3>
+            <h3><Puzzle :size="20" /> {{ $t('set.pluginsTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>插件放在项目根目录（或 EXE 同目录）的 plugins/ 文件夹中，每个插件包含 plugin.json。启用后立即加载，停用后卸载。</span>
+              <span>{{ $t('set.pluginsBanner') }}</span>
             </div>
             <div class="section-header">
-              <span class="plugin-count">共 {{ plugins.length }} 个插件</span>
+              <span class="plugin-count">{{ $t('set.pluginCount').replace('{n}', plugins.length) }}</span>
               <button class="btn-refresh" @click="loadPlugins" :disabled="pluginsLoading">
-                <RotateCw :size="14" :class="{ spinning: pluginsLoading }" /> 刷新
+                <RotateCw :size="14" :class="{ spinning: pluginsLoading }" /> {{ $t('set.refresh') }}
               </button>
             </div>
-            <div v-if="pluginsLoading" class="empty-logs">加载中...</div>
-            <div v-else-if="!plugins.length" class="empty-logs">plugins/ 目录中没有发现插件</div>
+            <div v-if="pluginsLoading" class="empty-logs">{{ $t('set.loadingPlugins') }}</div>
+            <div v-else-if="!plugins.length" class="empty-logs">{{ $t('set.noPlugins') }}</div>
             <div v-else class="plugin-list">
               <div v-for="p in plugins" :key="p.id" class="plugin-row glass">
                 <div class="plugin-info">
                   <b>{{ p.name || p.id }} <small>v{{ p.version || '0.0.0' }}</small></b>
-                  <span class="plugin-desc">{{ p.description || '无描述' }}</span>
-                  <span class="plugin-meta">ID：{{ p.id }} · 路径：{{ p.directory }}</span>
-                  <span v-if="p.error" class="plugin-error">加载失败：{{ p.error }}</span>
+                  <span class="plugin-desc">{{ p.description || $t('set.noDesc') }}</span>
+                  <span class="plugin-meta">ID: {{ p.id }} · {{ $t('set.pluginPath') }}{{ p.directory }}</span>
+                  <span v-if="p.error" class="plugin-error">{{ $t('set.loadFailed') }}{{ p.error }}</span>
                 </div>
                 <div class="plugin-actions">
                   <span class="status-tag" :class="{ off: !p.loaded }">
-                    {{ p.loaded ? '已加载' : (p.enabled ? '未加载' : '未启用') }}
+                    {{ p.loaded ? $t('set.loaded') : (p.enabled ? $t('set.notLoaded') : $t('set.disabled')) }}
                   </span>
-                  <button class="btn-sm" @click="togglePlugin(p)">{{ p.enabled ? '停用' : '启用' }}</button>
-                  <button class="btn-sm" @click="reloadPlugin(p)" :disabled="!p.enabled">重载</button>
+                  <button class="btn-sm" @click="togglePlugin(p)">{{ p.enabled ? $t('set.disable') : $t('set.enable') }}</button>
+                  <button class="btn-sm" @click="reloadPlugin(p)" :disabled="!p.enabled">{{ $t('set.reload') }}</button>
                 </div>
               </div>
             </div>
@@ -390,38 +390,38 @@
 
           <!-- Backup -->
           <section v-if="activeSection === 'backup'" class="config-section">
-            <h3><Download :size="20" /> 自动加密备份</h3>
+            <h3><Download :size="20" /> {{ $t('set.backupTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>定时备份数据库、设置和日历附件，可设置密码加密保存，也可上传到 WebDAV 目录。备份目录位于数据目录下的 backups 文件夹（或自定义）。</span>
+              <span>{{ $t('set.backupBanner') }}</span>
             </div>
             <div class="form-grid backup-grid">
               <div class="form-item full">
                 <label class="checkbox-label">
                   <input type="checkbox" v-model="backupForm.enabled" @change="saveBackupField('backup_enabled', backupForm.enabled ? 'True' : 'False')" />
-                  启用定时备份
+                  {{ $t('set.backupEnable') }}
                 </label>
               </div>
               <div class="form-item">
-                <label>备份间隔（小时）</label>
+                <label>{{ $t('set.backupInterval') }}</label>
                 <input type="number" min="1" v-model="backupForm.interval_hours" @change="saveBackupField('backup_interval_hours', backupForm.interval_hours)" />
               </div>
               <div class="form-item">
-                <label>保留备份数量</label>
+                <label>{{ $t('set.backupKeep') }}</label>
                 <input type="number" min="1" v-model="backupForm.keep_count" @change="saveBackupField('backup_keep_count', backupForm.keep_count)" />
               </div>
               <div class="form-item full">
-                <label>备份保存目录（留空使用数据目录/backups）</label>
-                <input v-model="backupForm.dir" placeholder="留空为默认目录" @change="saveBackupField('backup_dir', backupForm.dir)" />
+                <label>{{ $t('set.backupDir') }}</label>
+                <input v-model="backupForm.dir" :placeholder="$t('set.backupDirPlaceholder')" @change="saveBackupField('backup_dir', backupForm.dir)" />
               </div>
               <div class="form-item full">
-                <label>加密密码（留空不加密）</label>
-                <input type="password" v-model="backupForm.password" :placeholder="backupPasswordSet ? '已设置，留空保持不变' : '输入加密密码'" @change="saveBackupPassword('backup_password', backupForm.password)" />
+                <label>{{ $t('set.backupPassword') }}</label>
+                <input type="password" v-model="backupForm.password" :placeholder="backupPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupPasswordInput')" @change="saveBackupPassword('backup_password', backupForm.password)" />
               </div>
               <div class="form-item">
-                <label>远程备份目标</label>
+                <label>{{ $t('set.backupRemote') }}</label>
                 <select v-model="backupForm.remote_type" @change="saveBackupField('backup_remote_type', backupForm.remote_type)">
-                  <option value="">不启用</option>
+                  <option value="">{{ $t('set.backupRemoteNone') }}</option>
                   <option value="webdav">WebDAV</option>
                   <option value="ftp">FTP / FTPS</option>
                   <option value="sftp">SFTP</option>
@@ -498,17 +498,17 @@
             </div>
             <div class="backup-actions">
               <button class="btn-sm btn-primary" @click="runBackupNow" :disabled="backupRunning">
-                <Download :size="14" /> {{ backupRunning ? '正在备份...' : '立即备份' }}
+                <Download :size="14" /> {{ backupRunning ? $t('set.backingUp') : $t('set.runBackupNow') }}
               </button>
               <button class="btn-sm" @click="loadBackupStatus">
-                <RotateCw :size="14" /> 刷新状态
+                <RotateCw :size="14" /> {{ $t('set.refreshStatus') }}
               </button>
-              <span v-if="backupStatus.last_run" class="backup-last">上次备份：{{ backupStatus.last_run.replace('T', ' ').split('.')[0] }}</span>
+              <span v-if="backupStatus.last_run" class="backup-last">{{ $t('set.lastBackup') }}{{ backupStatus.last_run.replace('T', ' ').split('.')[0] }}</span>
             </div>
-            <div v-if="backupStatus.last_error" class="ffmpeg-error">备份错误：{{ backupStatus.last_error }}</div>
-            <div v-if="backupStatus.remote_status" class="backup-remote">远程：{{ backupStatus.remote_status }}</div>
+            <div v-if="backupStatus.last_error" class="ffmpeg-error">{{ $t('set.backupError') }}{{ backupStatus.last_error }}</div>
+            <div v-if="backupStatus.remote_status" class="backup-remote">{{ $t('set.remoteStatus') }}{{ backupStatus.remote_status }}</div>
             <div v-if="backupStatus.files && backupStatus.files.length" class="backup-files">
-              <h4>最近的备份文件</h4>
+              <h4>{{ $t('set.recentBackups') }}</h4>
               <div v-for="f in backupStatus.files" :key="f.name" class="backup-file-row">
                 <span>{{ f.name }}</span>
                 <span class="backup-size">{{ (f.size / 1024).toFixed(1) }} KB · {{ (f.mtime || '').replace('T', ' ').split('.')[0] }}</span>
@@ -519,58 +519,58 @@
 
           <!-- Media tools -->
           <section v-if="activeSection === 'media'" class="config-section">
-            <h3><Film :size="20" /> 媒体工具</h3>
+            <h3><Film :size="20" /> {{ $t('set.mediaTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>mp4/webm 等浏览器原生支持的格式可直接播放；mkv、avi、wmv 等格式需要 ffmpeg 转码。程序会先自动检测系统里已有的 ffmpeg。</span>
+              <span>{{ $t('set.mediaBanner') }}</span>
             </div>
 
             <div class="ffmpeg-status-card glass">
               <div class="ffmpeg-status-head">
                 <span class="status-dot" :class="ffmpegStatus.available ? 'ok' : 'fail'"></span>
-                <strong>{{ ffmpegStatus.available ? 'ffmpeg 已就绪' : '未检测到 ffmpeg' }}</strong>
+                <strong>{{ ffmpegStatus.available ? $t('set.ffmpegReady') : $t('set.ffmpegMissing') }}</strong>
                 <span v-if="ffmpegStatus.version" class="ffmpeg-version">{{ ffmpegStatus.version }}</span>
               </div>
-              <div v-if="ffmpegStatus.path" class="ffmpeg-path">路径：<code>{{ ffmpegStatus.path }}</code></div>
+              <div v-if="ffmpegStatus.path" class="ffmpeg-path">{{ $t('set.ffmpegPath') }}<code>{{ ffmpegStatus.path }}</code></div>
               <div v-if="ffmpegStatus.install && ffmpegStatus.install.status === 'downloading'" class="ffmpeg-install-line">
-                {{ ffmpegStatus.install.message || '正在下载 ffmpeg…' }}
-                <span v-if="ffmpegStatus.install.progress">（{{ ffmpegStatus.install.progress }}%）</span>
+                {{ ffmpegStatus.install.message || $t('set.ffmpegDownloading') }}
+                <span v-if="ffmpegStatus.install.progress">({{ ffmpegStatus.install.progress }}%)</span>
               </div>
               <div v-if="ffmpegStatus.install && ffmpegStatus.install.status === 'error'" class="ffmpeg-error">
-                自动下载失败：{{ ffmpegStatus.install.error }}
+                {{ $t('set.ffmpegDownloadError') }}{{ ffmpegStatus.install.error }}
               </div>
               <div class="ffmpeg-actions">
                 <button class="btn-sm" @click="loadFFmpeg" :disabled="ffmpegChecking">
-                  <RotateCw :size="14" :class="{ spinning: ffmpegChecking }" /> 重新检测
+                  <RotateCw :size="14" :class="{ spinning: ffmpegChecking }" /> {{ $t('set.recheck') }}
                 </button>
                 <button v-if="!ffmpegStatus.available && ffmpegStatus.download_supported" class="btn-sm btn-primary"
                   @click="installFFmpeg" :disabled="ffmpegInstalling">
-                  <Download :size="14" /> {{ ffmpegInstalling ? '下载中…' : `自动下载（约 ${ffmpegStatus.download_size_mb || 150} MB）` }}
+                  <Download :size="14" /> {{ ffmpegInstalling ? $t('set.downloading') : $t('set.autoDownload').replace('{n}', ffmpegStatus.download_size_mb || 150) }}
                 </button>
-                <span v-if="!ffmpegStatus.download_supported" class="ffmpeg-hint">当前平台请按下方指引手动安装。</span>
+                <span v-if="!ffmpegStatus.download_supported" class="ffmpeg-hint">{{ $t('set.manualInstallHint') }}</span>
               </div>
             </div>
 
             <div class="ffmpeg-form">
-              <label>ffmpeg 路径</label>
+              <label>{{ $t('set.ffmpegPathLabel') }}</label>
               <div class="ffmpeg-path-input">
-                <input v-model="ffmpegPath" placeholder="留空自动检测；可填写 ffmpeg.exe 完整路径或所在目录" />
-                <button class="btn-sm" @click="saveFFmpegPath">保存并检测</button>
+                <input v-model="ffmpegPath" :placeholder="$t('set.ffmpegPathPlaceholder')" />
+                <button class="btn-sm" @click="saveFFmpegPath">{{ $t('set.saveAndDetect') }}</button>
               </div>
               <p class="ffmpeg-hint">
-                填写后会优先使用该路径；留空时依次查找系统 PATH 和程序数据目录。
+                {{ $t('set.ffmpegPathHint') }}
                 <span v-if="ffmpegStatus.configured_path && !ffmpegStatus.configured_valid" class="ffmpeg-warn">
-                  当前填写的路径无法执行 ffmpeg，请检查。
+                  {{ $t('set.ffmpegInvalid') }}
                 </span>
               </p>
               <label class="ffmpeg-check">
                 <input type="checkbox" v-model="ffmpegAutoDownload" @change="saveFFmpegAutoDownload" />
-                找不到 ffmpeg 时自动下载（下载到数据目录的 tools/ffmpeg）
+                {{ $t('set.ffmpegAutoCheck') }}
               </label>
             </div>
 
             <div class="ffmpeg-guide">
-              <h4>安装指引</h4>
+              <h4>{{ $t('set.installGuide') }}</h4>
               <ul>
                 <li v-for="(line, i) in (ffmpegStatus.guide || [])" :key="i">{{ line }}</li>
               </ul>
@@ -580,12 +580,12 @@
           <!-- Auth Logs -->
           <section v-if="activeSection === 'logs'" class="config-section">
             <div class="section-header">
-              <h3><ShieldCheck :size="20" /> 鉴权审计日志</h3>
-              <button class="btn-refresh" @click="loadLogs"><RotateCw :size="14" :class="{spinning: loading}" /> 刷新</button>
+              <h3><ShieldCheck :size="20" /> {{ $t('set.logsTitle') }}</h3>
+              <button class="btn-refresh" @click="loadLogs"><RotateCw :size="14" :class="{spinning: loading}" /> {{ $t('set.refresh') }}</button>
             </div>
             <div class="logs-wrapper">
               <table v-if="authLogs.length" class="logs-table">
-                <thead><tr><th>时间</th><th>协议</th><th class="hide-mobile">详情</th><th>结果</th></tr></thead>
+                <thead><tr><th>{{ $t('set.time') }}</th><th>{{ $t('set.protocol') }}</th><th class="hide-mobile">{{ $t('set.detail') }}</th><th>{{ $t('set.result') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="log in authLogs" :key="log.id" :class="{ 'log-fail': !log.success }">
                     <td class="nowrap">{{ log.time.replace('T', ' ').split(' ')[1].split('.')[0] }}</td>
@@ -593,20 +593,20 @@
                     <td :title="log.user_agent" class="hide-mobile">{{ log.detail }}</td>
                     <td>
                       <span class="status-dot" :class="log.success ? 'ok' : 'fail'"></span>
-                      {{ log.success ? '通过' : '拒绝' }}
+                      {{ log.success ? $t('set.passed') : $t('set.denied') }}
                     </td>
                   </tr>
                 </tbody>
               </table>
-              <div v-else class="empty-logs">暂无最近鉴权记录</div>
+              <div v-else class="empty-logs">{{ $t('set.noLogs') }}</div>
             </div>
           </section>
 
           <!-- System Logs -->
           <section v-if="activeSection === 'syslogs'" class="config-section">
             <div class="section-header">
-              <h3><Terminal :size="20" /> 系统运行日志</h3>
-              <button class="btn-refresh" @click="loadSystemLogs"><RotateCw :size="14" :class="{spinning: loading}" /> 刷新</button>
+              <h3><Terminal :size="20" /> {{ $t('set.syslogsTitle') }}</h3>
+              <button class="btn-refresh" @click="loadSystemLogs"><RotateCw :size="14" :class="{spinning: loading}" /> {{ $t('set.refresh') }}</button>
             </div>
             <div class="syslogs-wrapper" ref="syslogContainer">
               <div v-for="(l, i) in systemLogs" :key="i" class="syslog-line" :class="'lv-' + l.level.toLowerCase()">
@@ -615,16 +615,16 @@
                 <span class="sl-name">[{{ l.name }}]</span>
                 <span class="sl-msg">{{ l.message }}</span>
               </div>
-              <div v-if="!systemLogs.length" class="empty-logs">暂无系统日志</div>
+              <div v-if="!systemLogs.length" class="empty-logs">{{ $t('set.noSyslogs') }}</div>
             </div>
           </section>
 
           <!-- Theme -->
           <section v-if="activeSection === 'theme'" class="config-section">
-            <h3><Palette :size="20" /> 主题自定义</h3>
+            <h3><Palette :size="20" /> {{ $t('set.themeTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>选择预设主题或自定义 HSL 调色板。修改后即时生效。</span>
+              <span>{{ $t('set.themeBanner') }}</span>
             </div>
 
             <div class="theme-presets">
@@ -636,7 +636,7 @@
             </div>
 
             <div class="theme-presets">
-              <div class="preset-label">预设色板</div>
+              <div class="preset-label">{{ $t('set.presets') }}</div>
               <div class="preset-grid">
                 <button v-for="p in presets" :key="p.name"
                   class="preset-btn"
@@ -648,28 +648,28 @@
             </div>
 
             <div class="theme-custom">
-              <h4>自定义调色</h4>
+              <h4>{{ $t('set.customColor') }}</h4>
               <div class="hsl-row">
-                <label>色相 <span class="hsl-val">{{ themeH }}°</span></label>
+                <label>{{ $t('set.hue') }} <span class="hsl-val">{{ themeH }}°</span></label>
                 <div class="slider-track hue-track" :style="{ background: hueTrackBg }">
                   <input type="range" min="0" max="360" v-model.number="themeH" class="hsl-range" @input="applyCustom" />
                 </div>
               </div>
               <div class="hsl-row">
-                <label>饱和度 <span class="hsl-val">{{ themeS }}%</span></label>
+                <label>{{ $t('set.saturation') }} <span class="hsl-val">{{ themeS }}%</span></label>
                 <div class="slider-track" :style="{ background: `linear-gradient(to right, hsl(${themeH}deg 0% ${themeL}%), hsl(${themeH}deg 100% ${themeL}%))` }">
                   <input type="range" min="0" max="100" v-model.number="themeS" class="hsl-range" @input="applyCustom" />
                 </div>
               </div>
               <div class="hsl-row">
-                <label>明度 <span class="hsl-val">{{ themeL }}%</span></label>
+                <label>{{ $t('set.lightness') }} <span class="hsl-val">{{ themeL }}%</span></label>
                 <div class="slider-track" :style="{ background: `linear-gradient(to right, hsl(${themeH}deg ${themeS}% 0%), hsl(${themeH}deg ${themeS}% 100%))` }">
                   <input type="range" min="0" max="100" v-model.number="themeL" class="hsl-range" @input="applyCustom" />
                 </div>
               </div>
 
               <div class="theme-preview glass">
-                <div class="preview-label">品牌色预览</div>
+                <div class="preview-label">{{ $t('set.brandPreview') }}</div>
                 <div class="preview-block">
                   <div class="preview-swatch no-transition" :style="{ background: currentBrandColor }"></div>
                   <div class="preview-samples">
@@ -681,7 +681,7 @@
                 <div class="preview-code">hsl({{ themeH }}deg {{ themeS }}% {{ themeL }}%)</div>
               </div>
 
-              <button class="btn-sm" @click="resetTheme" style="margin-top:20px"><RotateCcw :size="14" /> 恢复默认蓝色</button>
+              <button class="btn-sm" @click="resetTheme" style="margin-top:20px"><RotateCcw :size="14" /> {{ $t('set.resetBlue') }}</button>
             </div>
           </section>
         </div>
