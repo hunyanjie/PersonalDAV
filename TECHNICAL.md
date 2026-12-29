@@ -68,6 +68,14 @@
 - **公开分享/上传**：`share_links` 表保存 `token / token_hash / owner_id / kind / target_path / password_hash / expires_at / max_uses / use_count`；管理接口 `/api/shares` 需要 `shares:manage`。公开路由 `/api/public/share/{token}` 支持文件下载或目录 ZIP，`/api/public/upload/{token}` 返回 HTML 上传页并接受 multipart 上传；公开路由在认证中间件中按令牌自行鉴权，不要求登录，仍受 IP 和频率限制。上传写入必须在链接所有者的用户目录内并检查配额
 - **文件管理页入口**：`webui/src/views/Files.vue` 增加文件右键“历史版本/分享”、工具栏“分享”管理弹窗，以及版本下载/还原/删除和分享链接复制/撤销
 
+## 桌面端启动流程（v4.0）
+
+- GUI 模式先在主线程创建 `TkinterDnD.Tk()` 并立即显示 `ui/splash.py:SplashScreen`（Canvas 绘制，约 0.5 秒内可见，带平滑进度条和流动高光）
+- 数据库初始化、设置读取、数据迁移（`main.py:_prepare_gui_backend`）在后台线程 `pdav-startup` 执行，通过 `queue.Queue` 向主线程汇报 `(进度, 状态文字)`
+- 初始化完成后在主线程构建 `DAVServerApp`，调用 `center_window`、`deiconify` 后关闭启动画面；`_deferred_startup` 由 `after(50, ...)` 触发，避免在窗口隐藏时弹出首次设置向导
+- 性能处理：`_migrate_inline_attachments` 完成后写入 `inline_attachments_migrated=True` 设置，后续启动不再全表 `LIKE '%ATTACH%'` 扫描；`BaseService.get_all_raw_items()` 一次读取 `(uid, raw)`，日历页面不再逐条 `get_by_uid`；`StatusBarManager.refresh` 检测到非主线程调用时通过 `root.after(0, ...)` 回到主线程更新
+- `ContactsTab` / `CalendarTab` 的首次刷新延迟到 `after(150, ...)`，主窗口先显示再加载大列表
+
 ## VFS 统一文件抽象层（v4.0）
 
 `services/vfs/` 把本地挂载点与远程连接抽象成统一接口：
@@ -2008,6 +2016,7 @@ pytest tests/ -v -q
 | `test_shares.py` | 下载分享、上传请求、次数限制、密码和用户隔离 (v4.0) |
 | `test_webauthn.py` | WebAuthn 注册/断言验证、挑战校验、来源校验、用户隔离和请求头 RP 推断 (v4.0) |
 | `test_mcp_security_tools.py` | MCP 双重验证、文件历史版本和公开分享工具 (v4.0) |
+| `test_startup_helpers.py` | 旧附件迁移完成标记与 (uid, raw) 批量读取 (v4.0) |
 | `test_preview_formats.py` | TIFF/TGA 预览转 PNG，AC3/DTS/MP2/M4R/WV/SWF 识别为媒体 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |
