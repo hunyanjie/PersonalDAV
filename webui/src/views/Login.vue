@@ -13,38 +13,83 @@
         <span>{{ error }}</span>
       </div>
 
-      <form @submit.prevent="doLogin" class="login-form">
-        <div class="input-group">
-          <label>用户名</label>
-          <div class="input-wrapper">
-            <User :size="18" class="input-icon" />
-            <input v-model="username" type="text" autocomplete="username" placeholder="多用户模式填写，单用户可留空" />
-          </div>
+      <template v-if="setupMode">
+        <div class="setup-intro">
+          <h3>首次使用：创建管理员账户</h3>
+          <p>还没有任何用户账户。创建管理员后即可登录网页端并管理其他用户，原有联系人和日程会自动归入该管理员。</p>
         </div>
-        <div class="input-group">
-          <label>密码</label>
-          <div class="input-wrapper">
-            <Lock :size="18" class="input-icon" />
-            <input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码..." />
+        <form @submit.prevent="doSetup" class="login-form">
+          <div class="input-group">
+            <label>管理员用户名</label>
+            <div class="input-wrapper">
+              <User :size="18" class="input-icon" />
+              <input v-model="setupUsername" type="text" autocomplete="username" placeholder="3-32 位小写字母、数字、_ . -" />
+            </div>
           </div>
-        </div>
-        <div class="input-group">
-          <label>双重验证码（如已开启）</label>
-          <div class="input-wrapper">
-            <ShieldCheck :size="18" class="input-icon" />
-            <input v-model="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码或恢复码，可留空" />
+          <div class="input-group">
+            <label>显示名（可选）</label>
+            <div class="input-wrapper">
+              <User :size="18" class="input-icon" />
+              <input v-model="setupDisplay" type="text" placeholder="例如：管理员" />
+            </div>
           </div>
-        </div>
-        <button type="submit" class="login-btn" :disabled="loading">
-          <span v-if="!loading">进入控制台</span>
-          <span v-else class="loading-spinner"></span>
-        </button>
-        <button v-if="passkeySupported" type="button" class="passkey-btn" :disabled="loading || passkeyLoading || !username.trim()" @click="doPasskeyLogin">
-          <Fingerprint :size="16" />
-          <span>{{ passkeyLoading ? '等待验证器...' : '使用通行密钥登录' }}</span>
-        </button>
-        <p v-if="passkeySupported && !username.trim()" class="passkey-hint">通行密钥登录需先填写用户名</p>
-      </form>
+          <div class="input-group">
+            <label>密码</label>
+            <div class="input-wrapper">
+              <Lock :size="18" class="input-icon" />
+              <input v-model="setupPassword" type="password" autocomplete="new-password" placeholder="至少 6 位" />
+            </div>
+          </div>
+          <div class="input-group">
+            <label>确认密码</label>
+            <div class="input-wrapper">
+              <Lock :size="18" class="input-icon" />
+              <input v-model="setupConfirm" type="password" autocomplete="new-password" placeholder="再次输入密码" />
+            </div>
+          </div>
+          <button type="submit" class="login-btn" :disabled="setupLoading">
+            <span v-if="!setupLoading">创建管理员账户并登录</span>
+            <span v-else class="loading-spinner"></span>
+          </button>
+          <button type="button" class="passkey-btn" :disabled="setupLoading" @click="skipSetup">
+            暂不创建，继续单用户模式
+          </button>
+        </form>
+      </template>
+      <template v-else>
+        <form @submit.prevent="doLogin" class="login-form">
+          <div class="input-group">
+            <label>用户名</label>
+            <div class="input-wrapper">
+              <User :size="18" class="input-icon" />
+              <input v-model="username" type="text" autocomplete="username" placeholder="多用户模式填写，单用户可留空" />
+            </div>
+          </div>
+          <div class="input-group">
+            <label>密码</label>
+            <div class="input-wrapper">
+              <Lock :size="18" class="input-icon" />
+              <input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码..." />
+            </div>
+          </div>
+          <div class="input-group">
+            <label>双重验证码（如已开启）</label>
+            <div class="input-wrapper">
+              <ShieldCheck :size="18" class="input-icon" />
+              <input v-model="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码或恢复码，可留空" />
+            </div>
+          </div>
+          <button type="submit" class="login-btn" :disabled="loading">
+            <span v-if="!loading">进入控制台</span>
+            <span v-else class="loading-spinner"></span>
+          </button>
+          <button v-if="passkeySupported" type="button" class="passkey-btn" :disabled="loading || passkeyLoading || !username.trim()" @click="doPasskeyLogin">
+            <Fingerprint :size="16" />
+            <span>{{ passkeyLoading ? '等待验证器...' : '使用通行密钥登录' }}</span>
+          </button>
+          <p v-if="passkeySupported && !username.trim()" class="passkey-hint">通行密钥登录需先填写用户名</p>
+        </form>
+      </template>
 
       <div class="login-footer">
         <p>安全连接已建立</p>
@@ -63,6 +108,8 @@ export default {
   data: () => ({
     username: '', password: '', totp_code: '', loading: false, error: '',
     passkeySupported: isWebAuthnAvailable(), passkeyLoading: false,
+    setupMode: false, setupChecked: false, setupUsername: 'admin', setupDisplay: '',
+    setupPassword: '', setupConfirm: '', setupLoading: false,
   }),
   computed: {
     currentBrandColor() {
@@ -70,7 +117,45 @@ export default {
       return 'var(--brand)'
     }
   },
+  async mounted() {
+    await this.checkSetup()
+  },
   methods: {
+    async checkSetup() {
+      try {
+        const status = await api.setupStatus()
+        this.setupMode = !!(status && status.needs_setup)
+      } catch (e) { this.setupMode = false }
+      this.setupChecked = true
+    },
+    async doSetup() {
+      this.error = ''
+      const username = this.setupUsername.trim()
+      if (!username) { this.error = '请填写管理员用户名'; return }
+      if (this.setupPassword !== this.setupConfirm) { this.error = '两次输入的密码不一致'; return }
+      this.setupLoading = true
+      try {
+        await api.setupAdmin({
+          username,
+          password: this.setupPassword,
+          display_name: this.setupDisplay.trim() || '管理员',
+        })
+        const res = await api.login(this.setupPassword, this.browserFingerprint(), username, '')
+        localStorage.setItem('token', res.token)
+        localStorage.setItem('role', res.role || 'admin')
+        localStorage.setItem('username', res.username || username)
+        this.$router.push(this.$route.query.redirect || '/')
+      } catch (e) {
+        this.error = (e && e.message) || '创建管理员账户失败'
+      } finally { this.setupLoading = false }
+    },
+    async skipSetup() {
+      this.error = ''
+      try {
+        await api.skipSetup()
+        this.setupMode = false
+      } catch (e) { this.error = (e && e.message) || '操作失败' }
+    },
     browserFingerprint() {
       const parts = [
         navigator.userAgent || '',
@@ -230,6 +315,10 @@ export default {
 .login-btn:hover { background: var(--brand-hover); transform: translateY(-1px); box-shadow: 0 6px 16px hsla(var(--brand-hue) var(--brand-sat) var(--brand-lit) / 0.3); }
 .login-btn:active { transform: translateY(0); }
 .login-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+.setup-intro { margin-bottom: 14px; }
+.setup-intro h3 { margin: 0 0 6px; font-size: 15px; color: var(--text-primary); }
+.setup-intro p { margin: 0; font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
 
 .passkey-btn {
   width: 100%;

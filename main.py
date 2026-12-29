@@ -171,6 +171,14 @@ def _prepare_gui_backend(args, report):
     else:
         from services.backend import LocalBackend
         backend = LocalBackend()
+        # 桌面端 = 服务端 + 管理员控制台：绑定首位管理员，隔离其他用户数据。
+        try:
+            from services.user_service import UserService
+            from services.user_context import set_default_user_id
+            admin = UserService().get_admin()
+            set_default_user_id(admin["id"] if admin else None)
+        except Exception:
+            pass
 
     report(0.88, "正在加载界面组件...")
     from ui.app import DAVServerApp  # noqa: F401  在后台预加载模块

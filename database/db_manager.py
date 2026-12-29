@@ -164,7 +164,8 @@ class Database:
                       updated_at TEXT,
                       totp_secret TEXT DEFAULT '',
                       totp_enabled INTEGER NOT NULL DEFAULT 0,
-                      recovery_codes TEXT DEFAULT '[]')''')
+                      recovery_codes TEXT DEFAULT '[]',
+                      files_root TEXT DEFAULT '')''')
         
         # 迁移: 为已有数据库添加时间戳列
         for table in ['contacts', 'events']:
@@ -206,6 +207,7 @@ class Database:
             ('totp_secret', "TEXT DEFAULT ''"),
             ('totp_enabled', "INTEGER NOT NULL DEFAULT 0"),
             ('recovery_codes', "TEXT DEFAULT '[]'"),
+            ('files_root', "TEXT DEFAULT ''"),
         ):
             try: c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
             except Exception: pass

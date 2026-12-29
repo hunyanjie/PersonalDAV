@@ -173,6 +173,10 @@ def required_scope(method: str, path: str) -> str | None:
         return None
     if path in ("/api/auth/webauthn/login/options", "/api/auth/webauthn/login/verify"):
         return None
+    if path == "/api/auth/password":
+        return None
+    if path.startswith("/api/auth/setup/"):
+        return None
 
     method = method.upper()
     for rule_method, prefix, scope in _SCOPE_RULES:

@@ -180,7 +180,11 @@ class FileMountService:
             if not user_id:
                 return None
             from services.user_service import UserService
-            return UserService().files_root(user_id)
+            user_svc = UserService()
+            if user_svc.uses_legacy_file_mounts(user_id):
+                # 首位管理员继承升级前的挂载目录（可能包含多个挂载点）。
+                return None
+            return user_svc.files_root(user_id)
         except Exception:
             return None
 

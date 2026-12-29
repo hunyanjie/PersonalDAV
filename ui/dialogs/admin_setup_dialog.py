@@ -74,10 +74,9 @@ class AdminSetupDialog(tk.Toplevel):
             messagebox.showwarning("提示", "两次输入的密码不一致", parent=self)
             return
         try:
-            user = UserService().create_user(
+            user = UserService().create_first_admin(
                 username=self.username_var.get().strip(),
                 password=password,
-                role="admin",
                 display_name=self.display_var.get().strip() or "管理员",
             )
         except ValueError as exc:
@@ -87,6 +86,11 @@ class AdminSetupDialog(tk.Toplevel):
             messagebox.showerror("创建失败", f"创建管理员失败：{exc}", parent=self)
             return
         self.created = True
+        try:
+            from services.user_context import set_default_user_id
+            set_default_user_id(user["id"])
+        except Exception:
+            pass
         try:
             SettingsService().set_setting("admin_setup_skipped", "False")
         except Exception:

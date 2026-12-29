@@ -46,6 +46,8 @@ class TestUsers(unittest.TestCase):
         SettingsService().set_setting("data_dir", self.tmp)
 
     def tearDown(self):
+        from services.user_context import clear_default_user
+        clear_default_user()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_role_scopes(self):
@@ -118,6 +120,65 @@ class TestUsers(unittest.TestCase):
             names = [item["name"] for item in FileMountService().get_root_entries()]
             self.assertEqual(names, ["note.txt"])
         with user_context(admin["id"]):
+            self.assertEqual(FileMountService().get_root_entries(), [])
+
+    def test_first_admin_only_once_and_password_mfa_reset(self):
+        import time as _time
+        from services import totp as _totp
+        us = UserService()
+        admin = us.create_first_admin("admin", "secret123", "管理员")
+        self.assertEqual(admin["role"], "admin")
+        with self.assertRaises(ValueError):
+            us.create_first_admin("other", "secret123")
+        setup = us.setup_totp(admin["id"])
+        us.enable_totp(admin["id"], _totp.totp(setup["secret"], timestamp=_time.time()))
+        us.add_webauthn(admin["id"], "key", "cred-1", "public-key-data")
+        self.assertTrue(us.mfa_status(admin["id"])["enabled"])
+        result = us.reset_mfa(admin["id"])
+        self.assertEqual(result["passkeys_deleted"], 1)
+        self.assertFalse(us.mfa_status(admin["id"])["enabled"])
+        self.assertEqual(us.list_webauthn(admin["id"]), [])
+        with self.assertRaises(ValueError):
+            us.change_password(admin["id"], "wrong", "newpass123")
+        us.change_password(admin["id"], "secret123", "newpass123")
+        self.assertIsNotNone(us.verify_credentials("admin", "newpass123"))
+        self.assertIsNone(us.verify_credentials("admin", "secret123"))
+
+    def test_desktop_default_user_scopes_data_and_writes(self):
+        from services.user_context import set_default_user_id
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor")
+        set_default_user_id(admin["id"])
+        # 模拟桌面端：没有请求级上下文，使用进程默认管理员
+        ContactService().add_contact(_vcard("desktop-1", "Desktop Contact"))
+        row = Database().query_one("SELECT owner_id FROM contacts WHERE uid=?", ("desktop-1",))
+        self.assertEqual(row[0], admin["id"])
+        with user_context(editor["id"]):
+            self.assertEqual(ContactService().get_all_raw(), [])
+        # 删除当前默认用户后，默认上下文自动切回现存管理员
+        from services.user_context import get_default_user_id
+        set_default_user_id(editor["id"])
+        self.assertTrue(us.delete_user(editor["id"]))
+        self.assertEqual(get_default_user_id(), admin["id"])
+
+    def test_first_admin_inherits_legacy_file_mounts(self):
+        import json
+        from services.settings_service import SettingsService
+        from services.user_context import set_default_user_id
+        legacy_dir = os.path.join(self.tmp, "legacy_mount")
+        os.makedirs(legacy_dir, exist_ok=True)
+        with open(os.path.join(legacy_dir, "old.txt"), "w", encoding="utf-8") as f:
+            f.write("legacy")
+        SettingsService().set_setting("file_mounts", json.dumps([{"name": "legacy", "path": legacy_dir}]))
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor")
+        FileMountService._instance = None
+        set_default_user_id(admin["id"])
+        names = [item["name"] for item in FileMountService().get_root_entries()]
+        self.assertIn("old.txt", names)
+        with user_context(editor["id"]):
             self.assertEqual(FileMountService().get_root_entries(), [])
 
     def test_legacy_schema_migration_supports_same_uid_per_user(self):

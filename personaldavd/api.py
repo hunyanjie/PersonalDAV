@@ -963,11 +963,72 @@ async def delete_user(user_id: str, token: str = Depends(get_current_token)):
     return {"deleted": True}
 
 
+@api_router.post("/users/{user_id}/reset-mfa", summary="管理员重置用户的双重验证与通行密钥")
+async def reset_user_mfa(user_id: str, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    try:
+        return await asyncio.to_thread(UserService().reset_mfa, user_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@api_router.post("/auth/password", summary="当前用户修改自己的密码")
+async def change_own_password(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    ctx = get_auth_context(request)
+    if not ctx or not ctx.user_id:
+        raise HTTPException(400, "单用户模式请在设置中修改访问密码")
+    try:
+        await asyncio.to_thread(
+            UserService().change_password,
+            ctx.user_id,
+            str(body.get("old_password") or ""),
+            str(body.get("new_password") or ""),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"changed": True}
+
+
 def _require_mfa_user(request: Request) -> str:
     ctx = get_auth_context(request)
     if not ctx or not ctx.user_id:
         raise HTTPException(400, "仅多用户模式支持双重验证")
     return ctx.user_id
+
+
+@api_router.get("/auth/setup/status", summary="首次启动是否需要创建管理员账户")
+async def auth_setup_status():
+    from services.user_service import UserService
+    from services.settings_service import SettingsService
+    has_users = await asyncio.to_thread(UserService().has_users)
+    skipped = SettingsService().get_setting("web_admin_setup_skipped", "False") == "True"
+    return {"needs_setup": (not has_users) and (not skipped), "has_users": has_users}
+
+
+@api_router.post("/auth/setup/admin", summary="首次启动创建管理员账户")
+async def auth_setup_admin(body: dict):
+    from services.user_service import UserService
+    try:
+        user = await asyncio.to_thread(
+            UserService().create_first_admin,
+            str(body.get("username") or ""),
+            str(body.get("password") or ""),
+            str(body.get("display_name") or "管理员"),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"created": True, "username": user["username"], "role": user["role"]}
+
+
+@api_router.post("/auth/setup/skip", summary="暂不创建管理员（保持单用户模式）")
+async def auth_setup_skip():
+    from services.user_service import UserService
+    from services.settings_service import SettingsService
+    if await asyncio.to_thread(UserService().has_users):
+        raise HTTPException(400, "管理员账户已存在")
+    SettingsService().set_setting("web_admin_setup_skipped", "True")
+    return {"skipped": True}
 
 
 @api_router.get("/auth/me", summary="当前登录用户信息")

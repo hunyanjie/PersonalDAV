@@ -150,6 +150,7 @@ class UserManagerDialog(tk.Toplevel):
         ttk.Button(btns, text="编辑", command=self._edit_user).pack(side=tk.LEFT, padx=3)
         ttk.Button(btns, text="重置密码", command=self._reset_password).pack(side=tk.LEFT, padx=3)
         ttk.Button(btns, text="启用 / 停用", command=self._toggle_active).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btns, text="解除 MFA", command=self._reset_mfa).pack(side=tk.LEFT, padx=3)
         ttk.Button(btns, text="删除", command=self._delete_user).pack(side=tk.LEFT, padx=3)
         ttk.Button(btns, text="刷新", command=self.refresh).pack(side=tk.RIGHT, padx=3)
 
@@ -175,6 +176,7 @@ class UserManagerDialog(tk.Toplevel):
         self._menu.add_command(label="编辑", command=self._edit_user)
         self._menu.add_command(label="重置密码", command=self._reset_password)
         self._menu.add_command(label="启用 / 停用", command=self._toggle_active)
+        self._menu.add_command(label="解除双重验证", command=self._reset_mfa)
         self._menu.add_separator()
         self._menu.add_command(label="删除", command=self._delete_user)
 
@@ -272,6 +274,25 @@ class UserManagerDialog(tk.Toplevel):
         try:
             self.svc.update_user(user["id"], is_active=target)
             self.refresh()
+        except Exception as exc:
+            messagebox.showerror("失败", str(exc), parent=self)
+
+    def _reset_mfa(self):
+        user = self._selected()
+        if not user:
+            return
+        if not ConfirmDialog.ask(
+            self, "解除双重验证",
+            f"确定解除用户「{user['username']}」的双重验证并删除其所有通行密钥吗？\n解除后该用户可只用密码登录。",
+        ):
+            return
+        try:
+            result = self.svc.reset_mfa(user["id"])
+            messagebox.showinfo(
+                "完成",
+                f"已解除双重验证，并删除 {result.get('passkeys_deleted', 0)} 个通行密钥。",
+                parent=self,
+            )
         except Exception as exc:
             messagebox.showerror("失败", str(exc), parent=self)
 

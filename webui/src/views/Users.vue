@@ -46,6 +46,7 @@
               <td class="muted">{{ formatTime(u.created_at) }}</td>
               <td class="actions">
                 <button class="btn-icon" title="编辑" @click="openEdit(u)"><Pencil :size="15" /></button>
+                <button class="btn-icon" title="解除双重验证与通行密钥" @click="resetMfa(u)"><ShieldCheck :size="15" /></button>
                 <button class="btn-icon danger" title="删除" @click="removeUser(u)"><Trash2 :size="15" /></button>
               </td>
             </tr>
@@ -113,7 +114,7 @@
 </template>
 
 <script>
-import { UserCog, UserPlus, Pencil, Trash2, RotateCw, X, Save, AlertCircle } from 'lucide-vue-next'
+import { UserCog, UserPlus, Pencil, Trash2, RotateCw, X, Save, AlertCircle, ShieldCheck } from 'lucide-vue-next'
 import api from '../api.js'
 import { showToast } from '../utils/toast.js'
 import { showConfirm } from '../utils/confirm.js'
@@ -123,7 +124,7 @@ const emptyForm = () => ({
 })
 
 export default {
-  components: { UserCog, UserPlus, Pencil, Trash2, RotateCw, X, Save, AlertCircle },
+  components: { UserCog, UserPlus, Pencil, Trash2, RotateCw, X, Save, AlertCircle, ShieldCheck },
   data: () => ({
     users: [], loading: false, error: '', showModal: false, saving: false, formError: '', editing: null, form: emptyForm(),
   }),
@@ -188,6 +189,18 @@ export default {
       } catch (e) {
         this.formError = (e && e.message) || '保存失败'
       } finally { this.saving = false }
+    },
+    async resetMfa(u) {
+      const ok = await showConfirm({
+        title: '解除双重验证',
+        message: `确定解除用户「${u.username}」的双重验证并删除其所有通行密钥吗？解除后该用户可只用密码登录。`,
+        type: 'danger', confirmText: '解除',
+      })
+      if (!ok) return
+      try {
+        await api.resetUserMfa(u.id)
+        showToast('已解除双重验证和通行密钥', 'success')
+      } catch (e) { showToast((e && e.message) || '操作失败', 'error') }
     },
     async removeUser(u) {
       const ok = await showConfirm({

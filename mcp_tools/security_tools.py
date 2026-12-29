@@ -92,6 +92,20 @@ def register(mcp):
             logger.exception("MCP 异常: mfa_disable")
             return safe_json(_error(exc))
 
+    @mcp.tool(description="管理员重置指定用户的双重验证与所有通行密钥")
+    def mfa_reset(user_id: str, confirmed: bool = False) -> str:
+        if check_readonly():
+            return safe_json({"error": "只读模式不支持此操作"})
+        blocked = check_safety(f"重置用户 {user_id} 的双重验证", confirmed)
+        if blocked:
+            return safe_json({"error": blocked})
+        try:
+            from services.user_service import UserService
+            return safe_json(UserService().reset_mfa(user_id))
+        except Exception as exc:
+            logger.exception("MCP 异常: mfa_reset")
+            return safe_json(_error(exc))
+
     @mcp.tool(description="列出指定文件的历史版本")
     def file_version_list(path: str) -> str:
         try:

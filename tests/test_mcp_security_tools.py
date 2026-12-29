@@ -63,6 +63,13 @@ class TestMCPSecurityTools(unittest.TestCase):
         self.assertTrue(self.call("mfa_status")["enabled"])
         self.assertIn("error", self.call("mfa_disable", password="wrong"))
         self.assertFalse(self.call("mfa_disable", password="secret123")["enabled"])
+        # 重新开启后测试管理员重置
+        setup2 = self.call("mfa_setup")
+        code2 = totp.totp(setup2["secret"], timestamp=time.time())
+        self.call("mfa_enable", code=code2)
+        self.assertIn("error", self.call("mfa_reset", user_id=self.user["id"]))
+        self.assertTrue(self.call("mfa_reset", user_id=self.user["id"], confirmed=True)["mfa_reset"])
+        self.assertFalse(self.call("mfa_status")["enabled"])
 
     def test_file_version_tools(self):
         with user_context(self.user["id"]):

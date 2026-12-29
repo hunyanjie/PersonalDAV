@@ -81,7 +81,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
             path == "/manifest.json" or path == "/sw.js" or
             path == "/health" or path == "/api/auth/token" or
             path == "/api/auth/webauthn/login/options" or
-            path == "/api/auth/webauthn/login/verify"):
+            path == "/api/auth/webauthn/login/verify" or
+            path.startswith("/api/auth/setup/")):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "127.0.0.1"

@@ -101,6 +101,16 @@ def _init_environment(cfg: "DaemonConfig"):
     admin_password = os.environ.get("PDAV_ADMIN_PASSWORD", "")
     if admin_password and not AuthService().is_enabled():
         AuthService().set_password(admin_password)
+    # v4.0 多用户：使用同一个环境变量创建首位管理员账户（已有用户时跳过）。
+    if admin_password:
+        try:
+            from services.user_service import UserService
+            if not UserService().has_users():
+                admin_username = os.environ.get("PDAV_ADMIN_USERNAME", "").strip().lower() or "admin"
+                UserService().create_first_admin(admin_username, admin_password, "管理员")
+                getLogger("personaldavd").info(f"已根据环境变量创建管理员账户: {admin_username}")
+        except Exception as exc:
+            getLogger("personaldavd").warning(f"自动创建管理员账户失败: {exc}")
     force_password = os.environ.get("PDAV_FORCE_PASSWORD", "").strip()
     if force_password:
         SettingsService().set_setting(

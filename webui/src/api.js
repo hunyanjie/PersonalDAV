@@ -43,6 +43,9 @@ export default {
     return request('POST', '/auth/token', { body: { password, fingerprint, username, totp_code } })
   },
   me() { return request('GET', '/auth/me') },
+  setupStatus() { return request('GET', '/auth/setup/status', { noAuthRedirect: true }) },
+  setupAdmin(data) { return request('POST', '/auth/setup/admin', { body: data, noAuthRedirect: true }) },
+  skipSetup() { return request('POST', '/auth/setup/skip', { noAuthRedirect: true }) },
 
   // Contacts
   listContacts(offset = 0, limit = 50, group = '') { return request('GET', '/contacts', { params: qs({ offset, limit, group }) }) },
@@ -115,12 +118,16 @@ export default {
   createUser(data) { return request('POST', '/users', { body: data }) },
   updateUser(id, data) { return request('PUT', `/users/${id}`, { body: data }) },
   deleteUser(id) { return request('DELETE', `/users/${id}`) },
+  resetUserMfa(id) { return request('POST', `/users/${id}/reset-mfa`) },
 
   // MFA (v4.0)
   mfaStatus() { return request('GET', '/auth/mfa/status') },
   setupMfa() { return request('POST', '/auth/mfa/setup') },
   enableMfa(code) { return request('POST', '/auth/mfa/enable', { body: { code } }) },
   disableMfa(password) { return request('POST', '/auth/mfa/disable', { body: { password } }) },
+  changePassword(oldPassword, newPassword) {
+    return request('POST', '/auth/password', { body: { old_password: oldPassword, new_password: newPassword } })
+  },
 
   // WebAuthn passkeys (v4.0)
   listPasskeys() { return request('GET', '/auth/webauthn/credentials') },

@@ -57,6 +57,24 @@
         </div>
       </div>
 
+      <div v-if="!me.single_user" class="passkey-section">
+        <div class="passkey-head">
+          <div>
+            <h4><KeyRound :size="18" /> 修改我的密码</h4>
+            <p class="subtitle">当前账户：{{ me.username }}</p>
+          </div>
+        </div>
+        <div class="pw-form">
+          <input v-model="oldPassword" type="password" placeholder="当前密码" autocomplete="current-password" />
+          <input v-model="newPassword" type="password" placeholder="新密码（至少 6 位）" autocomplete="new-password" />
+          <input v-model="confirmPassword" type="password" placeholder="确认新密码" autocomplete="new-password" />
+          <button class="btn-primary" @click="changeOwnPassword" :disabled="passwordBusy || !oldPassword || !newPassword">
+            <KeyRound :size="15" /> {{ passwordBusy ? '保存中...' : '修改密码' }}
+          </button>
+        </div>
+        <p v-if="passwordError" class="error"><AlertCircle :size="14" /> {{ passwordError }}</p>
+      </div>
+
       <div class="passkey-section">
         <div class="passkey-head">
           <div>
@@ -103,10 +121,13 @@ export default {
     status: { enabled: false, configured: false }, setupData: null, code: '', password: '',
     recoveryCodes: [], loading: false, error: '',
     passkeys: [], passkeySupported: isWebAuthnAvailable(), passkeyName: '', passkeyBusy: false, passkeyError: '',
+    me: { username: '', role: '', single_user: false },
+    oldPassword: '', newPassword: '', confirmPassword: '', passwordBusy: false, passwordError: '',
   }),
   async mounted() {
     await this.load()
     await this.loadPasskeys()
+    try { this.me = await api.me() } catch (e) { /* 保持默认隐藏 */ }
   },
   methods: {
     async load() {
@@ -185,6 +206,17 @@ export default {
         showToast('通行密钥已删除', 'success')
       } catch (e) { this.passkeyError = (e && e.message) || '删除失败' }
     },
+    async changeOwnPassword() {
+      this.passwordError = ''
+      if (this.newPassword !== this.confirmPassword) { this.passwordError = '两次输入的新密码不一致'; return }
+      this.passwordBusy = true
+      try {
+        await api.changePassword(this.oldPassword, this.newPassword)
+        this.oldPassword = ''; this.newPassword = ''; this.confirmPassword = ''
+        showToast('密码已修改', 'success')
+      } catch (e) { this.passwordError = (e && e.message) || '修改密码失败' }
+      finally { this.passwordBusy = false }
+    },
   },
 }
 </script>
@@ -221,6 +253,10 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .codes code { font-size: 14px; letter-spacing: 1px; }
 .passkey-section { border-top: 1px solid var(--border-subtle); padding-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+.pw-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pw-form input { padding: 9px 10px; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); font-size: 13px; }
+.pw-form button { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 640px) { .pw-form { grid-template-columns: 1fr; } }
 .passkey-head h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .passkey-warn { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm); background: #fff8e6; color: #8a5a00; font-size: 13px; }
 .passkey-list { display: flex; flex-direction: column; gap: 8px; }

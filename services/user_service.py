@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import uuid
 from datetime import datetime
 from typing import Any
@@ -224,7 +225,19 @@ class UserService:
             "UPDATE users SET display_name=?, password_hash=?, role=?, is_active=?, quota_mb=?, updated_at=? WHERE id=?",
             (display_name, password_hash, role, is_active, quota, now, user_id),
         )
+        if role != "admin" or not is_active:
+            self._refresh_default_user_if(user_id)
         return self.public(self.get_user(user_id))
+
+    def _refresh_default_user_if(self, user_id: str) -> None:
+        try:
+            from services import user_context
+            if user_context.get_default_user_id() != user_id:
+                return
+            admin = self.get_admin()
+            user_context.set_default_user_id(admin["id"] if admin else None)
+        except Exception:
+            pass
 
     def delete_user(self, user_id: str) -> bool:
         user = self.get_user(user_id)
@@ -236,6 +249,7 @@ class UserService:
                 raise ValueError("不能删除最后一个管理员")
         self._db().execute("DELETE FROM api_tokens WHERE user_id=?", (user_id,))
         self._db().execute("DELETE FROM users WHERE id=?", (user_id,))
+        self._refresh_default_user_if(user_id)
         return True
 
     def verify_credentials(self, username: str, password: str) -> dict[str, Any] | None:
@@ -245,6 +259,19 @@ class UserService:
         if not verify_password(password, user.get("_password_hash", "")):
             return None
         return user
+
+    def has_users(self) -> bool:
+        row = self._db().query_one("SELECT COUNT(*) FROM users")
+        return bool(row and int(row[0] or 0) > 0)
+
+    _first_admin_lock = threading.Lock()
+
+    def create_first_admin(self, username: str, password: str, display_name: str = "") -> dict[str, Any]:
+        """仅在没有任何用户时创建首位管理员，避免并发重复创建。"""
+        with self._first_admin_lock:
+            if self.has_users():
+                raise ValueError("管理员账户已创建，请直接登录")
+            return self.create_user(username, password, role="admin", display_name=display_name)
 
     # ── TOTP 双重验证 ──
     def _mfa_row(self, user_id: str) -> tuple[str, int, str] | None:
@@ -314,6 +341,34 @@ class UserService:
         self._db().execute(
             "UPDATE users SET totp_secret='', totp_enabled=0, recovery_codes='[]' WHERE id=?",
             (user_id,),
+        )
+
+    def reset_mfa(self, user_id: str) -> dict[str, Any]:
+        """管理员重置用户的双重验证与所有通行密钥。"""
+        user = self.get_user(user_id)
+        if not user:
+            raise ValueError("用户不存在")
+        row = self._db().query_one(
+            "SELECT COUNT(*) FROM webauthn_credentials WHERE user_id=?", (user_id,)
+        )
+        passkeys = int(row[0] or 0) if row else 0
+        self._db().execute(
+            "UPDATE users SET totp_secret='', totp_enabled=0, recovery_codes='[]' WHERE id=?",
+            (user_id,),
+        )
+        self._db().execute("DELETE FROM webauthn_credentials WHERE user_id=?", (user_id,))
+        return {"mfa_reset": True, "passkeys_deleted": passkeys}
+
+    def change_password(self, user_id: str, old_password: str, new_password: str) -> None:
+        user = self.get_user(user_id)
+        if not user:
+            raise ValueError("用户不存在")
+        if not verify_password(old_password, user.get("_password_hash", "")):
+            raise ValueError("当前密码错误")
+        new_hash = hash_password(self._validate_password(new_password))
+        self._db().execute(
+            "UPDATE users SET password_hash=?, updated_at=? WHERE id=?",
+            (new_hash, datetime.now().isoformat(), user_id),
         )
 
     def verify_mfa_code(self, user_id: str, code: str) -> bool:
@@ -417,9 +472,35 @@ class UserService:
 
     def files_root(self, user_id: str) -> str:
         from utils.path_helper import resolve_data_path
-        root = os.path.join(resolve_data_path("users"), user_id, "files")
+        custom = ""
+        try:
+            row = self._db().query_one("SELECT files_root FROM users WHERE id=?", (user_id,))
+            if row and row[0]:
+                custom = str(row[0])
+        except Exception:
+            custom = ""
+        root = custom or os.path.join(resolve_data_path("users"), user_id, "files")
+        root = os.path.abspath(root)
         os.makedirs(root, exist_ok=True)
         return root
+
+    def uses_legacy_file_mounts(self, user_id: str) -> bool:
+        """首位管理员沿用升级前的多挂载文件目录，避免升级后旧文件消失。"""
+        if not user_id:
+            return False
+        try:
+            admin = self.get_admin()
+            if not admin or admin["id"] != user_id:
+                return False
+            from services.settings_service import SettingsService
+            raw = SettingsService().get_setting("file_mounts", "")
+            if not raw:
+                return False
+            import json as _json
+            mounts = _json.loads(raw) if isinstance(raw, str) else raw
+            return isinstance(mounts, list) and len(mounts) > 0
+        except Exception:
+            return False
 
     def usage_bytes(self, user_id: str) -> int:
         try:
