@@ -37,7 +37,8 @@ class ContactsTab(BaseTreeTab):
         self._tk_queue = queue.Queue()
 
         self.create_widgets()
-        self.refresh_contacts()
+        # 首次加载放到主窗口显示后执行，避免启动阶段争抢资源。
+        self.after(150, self.refresh_contacts)
         self.after(100, self._poll_tk_queue)
 
         # 订阅数据变更事件

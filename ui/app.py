@@ -58,7 +58,7 @@ class DAVServerApp:
 
         self.status_bar_mgr.tick(self.root)
 
-        self.root.after_idle(self._deferred_startup)
+        self.root.after(50, self._deferred_startup)
 
         self.root.after(100, self.process_log_queue)
 
@@ -150,6 +150,7 @@ class DAVServerApp:
         self.status_bar_mgr = StatusBarManager(
             self.status_bar, self.contact_service, self.event_service,
             lambda: self.mcp_server, self.server_tab)
+        self.status_bar_mgr._root = self.root
 
         self.status_bar_mgr.refresh()
 

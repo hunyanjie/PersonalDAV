@@ -1,5 +1,6 @@
 import time
 import os
+import threading
 from database.db_manager import Database
 
 
@@ -13,6 +14,7 @@ class StatusBarManager:
         self._get_mcp_server = get_mcp_server
         self.server_tab = server_tab
         self._pending_update = None
+        self._root = None
 
     def get_pending_update(self):
         return self._pending_update
@@ -21,6 +23,15 @@ class StatusBarManager:
         self._pending_update = version
 
     def refresh(self, *args):
+        # EventBus 事件可能来自后台线程（服务器/FTP 等），Tk 控件只能在主线程更新。
+        if threading.current_thread() is not threading.main_thread():
+            root = self._root
+            if root is not None:
+                try:
+                    root.after(0, lambda: self.refresh())
+                except Exception:
+                    pass
+            return
         c_count = self.contact_service.count()
         e_count = self.event_service.count()
         mcp_server = self._get_mcp_server()

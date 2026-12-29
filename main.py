@@ -1,8 +1,10 @@
 import argparse
 import logging
 import os
+import queue
 import shutil
 import sys
+import threading
 import base64
 
 # PyInstaller -w（无控制台）打包后 sys.stdout/stderr 为 None，
@@ -67,16 +69,34 @@ def _migrate_attachment_folder(target_dir: str = "data"):
 
 
 def _migrate_inline_attachments():
+    """把旧版内联附件迁移为独立文件。迁移完成后写入标记，避免每次启动扫描全部事件。"""
+    settings = None
+    try:
+        from services.settings_service import SettingsService
+        settings = SettingsService()
+        if settings.get_setting("inline_attachments_migrated", "False") == "True":
+            return
+    except Exception:
+        settings = None
+
+    def _mark_done():
+        if settings is None:
+            return
+        try:
+            settings.set_setting("inline_attachments_migrated", "True")
+        except Exception:
+            pass
+
     try:
         from database.db_manager import Database
         db = Database()
         rows = db.query("SELECT id, uid, ical FROM events WHERE ical LIKE '%ATTACH%'")
         if not rows:
             logging.getLogger(__name__).info("无内联附件需要迁移")
+            _mark_done()
             return
         from services.ical_builder import parse_ical_event, build_ical
         from utils import attachment_store
-        import vobject
         migrated = 0
         for row_id, uid, ical_text in rows:
             if 'X-PERSONALDAV-ATTACH' in ical_text:
@@ -105,8 +125,56 @@ def _migrate_inline_attachments():
             migrated += 1
         if migrated:
             logging.getLogger(__name__).info(f"内联附件迁移完成: {migrated} 条事件")
+        _mark_done()
     except Exception as e:
         logging.getLogger(__name__).warning(f"内联附件迁移失败: {e}")
+
+
+def _prepare_gui_backend(args, report):
+    """后台线程初始化：数据库、设置、迁移和服务。
+
+    report(value, text) 用于向启动画面汇报进度；不会触碰任何 Tk 对象。
+    """
+    db_path = args.db_path
+    if not db_path and args.data_dir:
+        os.makedirs(args.data_dir, exist_ok=True)
+        db_path = os.path.join(args.data_dir, "dav_data.db")
+
+    report(0.12, "正在打开数据库...")
+    from database.db_manager import Database
+    if db_path:
+        Database(db_path=db_path)
+    else:
+        Database()
+
+    report(0.42, "正在读取设置...")
+    from services.settings_service import SettingsService
+    settings = SettingsService()
+    if args.data_dir:
+        # 数据库路径已经确定后再写入 data_dir，供附件/回收站/日志使用。
+        settings.set_setting("data_dir", args.data_dir)
+    target_data_dir = args.data_dir or settings.get_setting("data_dir", "data") or "data"
+
+    report(0.54, "正在检查数据目录...")
+    from utils.path_helper import migrate_legacy_local_paths
+    migrate_legacy_local_paths()
+    _migrate_old_files(target_data_dir)
+    _migrate_attachment_folder(target_data_dir)
+
+    report(0.68, "正在迁移数据...")
+    _migrate_inline_attachments()
+
+    report(0.78, "正在准备服务...")
+    if args.remote:
+        from services.backend import RemoteBackend
+        backend = RemoteBackend(base_url=args.remote_url, token=args.remote_token)
+    else:
+        from services.backend import LocalBackend
+        backend = LocalBackend()
+
+    report(0.88, "正在加载界面组件...")
+    from ui.app import DAVServerApp  # noqa: F401  在后台预加载模块
+    return backend
 
 
 def main():
@@ -161,41 +229,66 @@ def main():
         run_daemon(cfg)
         return
 
-    db_path = args.db_path
-    if not db_path and args.data_dir:
-        os.makedirs(args.data_dir, exist_ok=True)
-        db_path = os.path.join(args.data_dir, "dav_data.db")
-    if db_path:
-        from database.db_manager import Database
-        Database(db_path=db_path)
-
-    from services.settings_service import SettingsService
-    if args.data_dir:
-        # 数据库路径已经确定后再写入 data_dir，供附件/回收站/日志使用。
-        SettingsService().set_setting("data_dir", args.data_dir)
-    target_data_dir = args.data_dir or SettingsService().get_setting("data_dir", "data") or "data"
-
-    from utils.path_helper import migrate_legacy_local_paths
-    migrate_legacy_local_paths()
-
-    _migrate_old_files(target_data_dir)
-    _migrate_attachment_folder(target_data_dir)
-    _migrate_inline_attachments()
-
+    # GUI 模式：先显示启动画面，再在后台线程完成数据库/迁移/服务初始化，
+    # 避免用户长时间盯着空白等待窗口出现。
     from tkinterdnd2 import TkinterDnD
-    from ui.app import DAVServerApp
+    from ui.splash import SplashScreen
+    from config import SOFTWARE_NAME, SOFTWARE_VERSION
+
     root = TkinterDnD.Tk()
-    if args.remote:
-        from services.backend import RemoteBackend
-        backend = RemoteBackend(base_url=args.remote_url, token=args.remote_token)
-    else:
-        backend = None
-    app = DAVServerApp(root, backend=backend, cli_port=args.port, cli_log_level=args.log_level)
-    root.protocol("WM_DELETE_WINDOW", app.on_closing)
-    from services.plugin_manager import load_enabled_plugins
-    load_enabled_plugins()
-    from utils.window_utils import center_window
-    center_window(root)
+    root.withdraw()
+    splash = SplashScreen(root, SOFTWARE_NAME, SOFTWARE_VERSION, "正在启动...")
+
+    progress_queue: queue.Queue = queue.Queue()
+
+    def _report(value, text):
+        progress_queue.put(("progress", value, text))
+
+    def _worker():
+        try:
+            backend = _prepare_gui_backend(args, _report)
+            progress_queue.put(("ready", backend))
+        except Exception as exc:  # pragma: no cover - 启动失败路径
+            logging.getLogger(__name__).exception("启动初始化失败")
+            progress_queue.put(("error", exc))
+
+    threading.Thread(target=_worker, name="pdav-startup", daemon=True).start()
+
+    def _poll_startup():
+        try:
+            while True:
+                item = progress_queue.get_nowait()
+                kind = item[0]
+                if kind == "progress":
+                    splash.set_progress(item[1], item[2])
+                elif kind == "ready":
+                    splash.set_progress(0.94, "正在构建主界面...")
+                    splash.update_now()
+                    from ui.app import DAVServerApp
+                    app = DAVServerApp(root, backend=item[1], cli_port=args.port,
+                                       cli_log_level=args.log_level)
+                    root.protocol("WM_DELETE_WINDOW", app.on_closing)
+                    from utils.window_utils import center_window
+                    # 先完成布局并居中，再显示主窗口、关闭启动画面，避免小窗口闪一下。
+                    center_window(root)
+                    root.deiconify()
+                    splash.close()
+                    from services.plugin_manager import load_enabled_plugins
+                    load_enabled_plugins()
+                    root.lift()
+                    root.focus_force()
+                    return
+                elif kind == "error":
+                    splash.close()
+                    root.destroy()
+                    from tkinter import messagebox
+                    messagebox.showerror("启动失败", f"{SOFTWARE_NAME} 启动失败：{item[1]}")
+                    return
+        except queue.Empty:
+            pass
+        root.after(40, _poll_startup)
+
+    root.after(30, _poll_startup)
     root.mainloop()
 
 if __name__ == "__main__":

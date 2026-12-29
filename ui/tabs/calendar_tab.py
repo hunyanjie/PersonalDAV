@@ -45,7 +45,8 @@ class CalendarTab(BaseTreeTab):
         self._import_type = 'events'
 
         self.create_widgets()
-        self.refresh_events()
+        # 首次加载放到主窗口显示后执行，避免启动阶段争抢资源。
+        self.after(150, self.refresh_events)
 
         event_bus.subscribe(EVENT_EVENTS_CHANGED, self.refresh_events)
 
@@ -297,18 +298,31 @@ class CalendarTab(BaseTreeTab):
             cats = set()
             self._raw_by_uid = {}
             cat_re = re.compile(r'^CATEGORIES:(.*)$', re.IGNORECASE | re.MULTILINE)
-            
-            for event in raw:
-                if self._cancel_token != token: return
-                uid = event[0]
-                ical = self.db.get_by_uid(uid)
-                if ical:
+            raw_items = self.db.get_all_raw_items() if hasattr(self.db, 'get_all_raw_items') else None
+
+            if raw_items is not None:
+                for uid, ical in raw_items:
+                    if self._cancel_token != token: return
+                    if not ical:
+                        continue
                     self._raw_by_uid[uid] = ical
                     m = cat_re.search(ical)
                     if m:
                         for c in m.group(1).split(","):
                             c = c.strip()
                             if c: cats.add(c)
+            else:
+                for event in raw:
+                    if self._cancel_token != token: return
+                    uid = event[0]
+                    ical = self.db.get_by_uid(uid)
+                    if ical:
+                        self._raw_by_uid[uid] = ical
+                        m = cat_re.search(ical)
+                        if m:
+                            for c in m.group(1).split(","):
+                                c = c.strip()
+                                if c: cats.add(c)
             
             def _done():
                 if self._cancel_token != token: return

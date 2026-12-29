@@ -39,6 +39,13 @@ class BaseService:
     def get_all_raw(self) -> list[str]:
         return [getattr(c, self._raw_field) for c in self.repo.get_all()]
 
+    def get_all_raw_items(self) -> list[tuple[Any, str]]:
+        """一次性取出 (uid, 原始数据)，避免逐条查询导致的 N+1 开销。"""
+        if hasattr(self.repo, 'get_selected_columns'):
+            rows = self.repo.get_selected_columns(['uid', self._raw_field])
+            return [(row[0], row[1]) for row in rows]
+        return [(getattr(c, 'uid'), getattr(c, self._raw_field)) for c in self.repo.get_all()]
+
     def get_all_raw_paginated(self, offset: int = 0, limit: int = 50) -> tuple[list[str], int]:
         items = [getattr(c, self._raw_field) for c in self.repo.get_all_paginated(offset, limit)]
         total = self.count()
