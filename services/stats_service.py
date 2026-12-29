@@ -23,6 +23,7 @@ class StatsService:
     _CACHE_TTL = 10.0
     _cache: dict | None = None
     _cache_at = 0.0
+    _cache_user: str | None = None
     _cache_lock = threading.RLock()
 
     @classmethod
@@ -30,14 +31,18 @@ class StatsService:
         with cls._cache_lock:
             cls._cache = None
             cls._cache_at = 0.0
+            cls._cache_user = None
 
     def collect(self, force: bool = False) -> dict:
         now = time.monotonic()
         cls = type(self)
+        from services.user_context import current_user_id
+        user_key = current_user_id()
         with cls._cache_lock:
             if (
                 not force
                 and cls._cache is not None
+                and cls._cache_user == user_key
                 and now - cls._cache_at < cls._CACHE_TTL
             ):
                 return copy.deepcopy(cls._cache)
@@ -45,6 +50,7 @@ class StatsService:
         with cls._cache_lock:
             cls._cache = copy.deepcopy(data)
             cls._cache_at = time.monotonic()
+            cls._cache_user = user_key
         return data
 
     def _collect_uncached(self) -> dict:
@@ -55,11 +61,23 @@ class StatsService:
         contacts_count = ContactService().count()
         events_count = EventService().count()
 
-        mounts = FileMountService().get_mounts()
-        if not mounts:
-            dav_root = SettingsService().get_setting("dav_root", "./dav_root")
-            if dav_root:
-                mounts = [{"name": "dav_root", "path": dav_root}]
+        from services.user_context import current_user_id
+        user_id = current_user_id()
+        if user_id:
+            from services.user_service import UserService
+            user = UserService().get_user(user_id)
+            user_root = UserService().files_root(user_id)
+            mounts = [{
+                "name": "user",
+                "path": user_root,
+                "quota_mb": user.get("quota_mb") if user else None,
+            }]
+        else:
+            mounts = FileMountService().get_mounts()
+            if not mounts:
+                dav_root = SettingsService().get_setting("dav_root", "./dav_root")
+                if dav_root:
+                    mounts = [{"name": "dav_root", "path": dav_root}]
 
         file_count = 0
         total_size = 0
@@ -217,16 +235,20 @@ class StatsService:
 
     @staticmethod
     def _trend(db: Database, table: str, today: date, yesterday: date) -> str:
-        """按创建日期比较今天与昨天新增数量。表名由内部常量传入。"""
+        """按创建日期比较今天与昨天新增数量。多用户时只统计当前用户。"""
         try:
+            from services.user_context import current_user_id
+            owner = current_user_id() if table in ("contacts", "events") else None
+            owner_sql = " AND owner_id=?" if owner is not None else ""
+            owner_params = (owner,) if owner is not None else ()
             row = db.query_one(
-                f"SELECT COUNT(*) FROM {table} WHERE date(created_at)=?",
-                (today.isoformat(),),
+                f"SELECT COUNT(*) FROM {table} WHERE date(created_at)=?{owner_sql}",
+                (today.isoformat(), *owner_params),
             )
             today_count = row[0] if row else 0
             row = db.query_one(
-                f"SELECT COUNT(*) FROM {table} WHERE date(created_at)=?",
-                (yesterday.isoformat(),),
+                f"SELECT COUNT(*) FROM {table} WHERE date(created_at)=?{owner_sql}",
+                (yesterday.isoformat(), *owner_params),
             )
             yesterday_count = row[0] if row else 0
             return f"{today_count - yesterday_count:+d}"

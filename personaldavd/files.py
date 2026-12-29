@@ -38,11 +38,13 @@ def _vfs_svc():
 
 
 def _raise_vfs_http_error(exc: Exception):
-    from services.vfs import VFSAccessDenied, VFSNotFound, VFSProviderError, VFSReadOnly
+    from services.vfs import VFSAccessDenied, VFSNotFound, VFSProviderError, VFSQuotaExceeded, VFSReadOnly
     if isinstance(exc, VFSNotFound):
         raise HTTPException(404, str(exc)) from exc
     if isinstance(exc, (VFSAccessDenied, VFSReadOnly)):
         raise HTTPException(403, str(exc)) from exc
+    if isinstance(exc, VFSQuotaExceeded):
+        raise HTTPException(413, str(exc)) from exc
     if isinstance(exc, VFSProviderError):
         raise HTTPException(502, str(exc)) from exc
     if isinstance(exc, ValueError):
@@ -59,6 +61,18 @@ def _resolve_read_abs(path: str, want_file: bool = False) -> str:
     if want_file and not os.path.isfile(abs_path):
         raise HTTPException(404, "文件不存在")
     return abs_path
+
+
+def _check_user_quota(abs_path: str, additional_bytes: int) -> None:
+    from services.user_context import current_user_id
+    user_id = current_user_id()
+    if not user_id:
+        return
+    from services.user_service import UserService
+    try:
+        UserService().check_quota(user_id, additional_bytes, replacing=abs_path)
+    except ValueError as exc:
+        raise HTTPException(413, str(exc))
 
 
 def _resolve_abs(path: str, want_file: bool = False) -> str:
@@ -138,6 +152,7 @@ def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8", line_
         data = content.encode(encoding)
     except UnicodeEncodeError:
         raise HTTPException(400, f"内容包含 {encoding} 无法表示的字符，未保存")
+    _check_user_quota(abs_path, len(data))
     if len(data) > _MAX_TEXT_BYTES:
         raise HTTPException(413, f"文本内容超过 {_MAX_TEXT_BYTES // (1024 * 1024)} MB，未保存")
     fd, tmp_path = tempfile.mkstemp(prefix=".pdav-edit-", dir=os.path.dirname(abs_path))
@@ -791,6 +806,7 @@ async def archive_extract(
             while os.path.exists(os.path.join(target_abs, f"{base}({counter}){ext}")):
                 counter += 1
             dest = os.path.join(target_abs, f"{base}({counter}){ext}")
+        _check_user_quota(dest, len(raw))
         with open(dest, "wb") as f:
             f.write(raw)
         return {"path": dest, "name": os.path.basename(dest), "size": len(raw)}
@@ -906,20 +922,25 @@ async def upload_file(
         dest = os.path.join(target_dir, file.filename)
         if os.path.exists(dest):
             if overwrite:
-                os.remove(dest)
+                pass
             else:
                 base, ext = os.path.splitext(file.filename)
                 counter = 1
                 while os.path.exists(os.path.join(target_dir, f"{base}({counter}){ext}")):
                     counter += 1
                 dest = os.path.join(target_dir, f"{base}({counter}){ext}")
-
+        _check_user_quota(dest, len(content))
+        if os.path.exists(dest) and overwrite:
+            os.remove(dest)
         try:
             with open(dest, "wb") as f:
                 f.write(content)
         except Exception as e:
             raise HTTPException(500, f"上传失败: {e}")
-        rel = mount_name + "/" + os.path.basename(dest)
+        if mount_name == "user":
+            rel = os.path.basename(dest)
+        else:
+            rel = mount_name + "/" + os.path.basename(dest)
         return {"path": "/" + rel, "size": len(content)}
 
     return await asyncio.to_thread(_upload)

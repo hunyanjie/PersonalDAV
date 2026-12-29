@@ -1,0 +1,158 @@
+"""多用户 RBAC 与数据隔离（v4.0）。"""
+
+import os
+import shutil
+import tempfile
+import unittest
+
+from database.db_manager import Database
+from fastapi import HTTPException
+from services.contact_service import ContactService
+from services.event_service import EventService
+from services.file_mount_service import FileMountService
+from services.settings_service import SettingsService
+from services.user_context import user_context
+from services.user_service import UserService
+from tests._test_db import init_temp_db
+
+
+def _vcard(uid: str, name: str) -> str:
+    return (
+        "BEGIN:VCARD\r\nVERSION:3.0\r\n"
+        f"UID:{uid}\r\nFN:{name}\r\nEND:VCARD\r\n"
+    )
+
+
+def _ical(uid: str, summary: str) -> str:
+    return (
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+        "BEGIN:VEVENT\r\n"
+        f"UID:{uid}\r\nSUMMARY:{summary}\r\n"
+        "DTSTART:20260101T090000\r\nDTEND:20260101T100000\r\n"
+        "END:VEVENT\r\nEND:VCALENDAR\r\n"
+    )
+
+
+class TestUsers(unittest.TestCase):
+    def setUp(self):
+        init_temp_db("pdav-users-")
+        UserService._instance = None
+        SettingsService._instance = None
+        SettingsService._cache.clear()
+        ContactService._instance = None
+        EventService._instance = None
+        FileMountService._instance = None
+        self.tmp = tempfile.mkdtemp(prefix="pdav-users-")
+        SettingsService().set_setting("data_dir", self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_role_scopes(self):
+        admin = UserService.role_scopes("admin")
+        editor = UserService.role_scopes("editor")
+        viewer = UserService.role_scopes("viewer")
+        self.assertIn("users:manage", admin)
+        self.assertNotIn("users:manage", editor)
+        self.assertIn("contacts:create", editor)
+        self.assertNotIn("contacts:update", viewer)
+        self.assertIn("contacts:read", viewer)
+
+    def test_first_admin_adopts_legacy_data(self):
+        ContactService().add_contact(_vcard("legacy-1", "Legacy"))
+        user = UserService().create_user("admin", "secret123", "admin")
+        row = Database().query_one("SELECT owner_id FROM contacts WHERE uid=?", ("legacy-1",))
+        self.assertEqual(row[0], user["id"])
+        with user_context(user["id"]):
+            self.assertEqual(len(ContactService().get_all_raw()), 1)
+
+    def test_first_user_must_be_admin(self):
+        with self.assertRaises(ValueError):
+            UserService().create_user("viewer", "secret123", "viewer")
+
+    def test_same_uid_is_isolated_per_user(self):
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor")
+        with user_context(admin["id"]):
+            ContactService().add_contact(_vcard("shared-uid", "Admin Contact"))
+            EventService().add_event(_ical("shared-event", "Admin Event"))
+        with user_context(editor["id"]):
+            ContactService().add_contact(_vcard("shared-uid", "Editor Contact"))
+            EventService().add_event(_ical("shared-event", "Editor Event"))
+
+        with user_context(admin["id"]):
+            self.assertEqual(len(ContactService().get_all_raw()), 1)
+            self.assertIn("Admin Contact", ContactService().get_all_raw()[0])
+            self.assertIn("Admin Event", EventService().get_all_raw()[0])
+        with user_context(editor["id"]):
+            self.assertEqual(len(ContactService().get_all_raw()), 1)
+            self.assertIn("Editor Contact", ContactService().get_all_raw()[0])
+            self.assertIn("Editor Event", EventService().get_all_raw()[0])
+
+    def test_credentials_and_last_admin_protection(self):
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        self.assertIsNone(us.verify_credentials("admin", "wrong"))
+        self.assertEqual(us.verify_credentials("admin", "secret123")["id"], admin["id"])
+        with self.assertRaises(ValueError):
+            us.delete_user(admin["id"])
+        with self.assertRaises(ValueError):
+            us.update_user(admin["id"], role="viewer")
+        updated = us.update_user(admin["id"], display_name="Root", quota_mb=512)
+        self.assertEqual(updated["display_name"], "Root")
+        self.assertEqual(updated["quota_mb"], 512.0)
+
+    def test_user_file_root_isolated_and_quota_enforced(self):
+        from personaldavd.files import _write_text_file
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor", quota_mb=0.001)
+        FileMountService._instance = None
+        with user_context(editor["id"]):
+            _, target = FileMountService().resolve("/note.txt")
+            with self.assertRaises(HTTPException) as ctx:
+                _write_text_file(target, "x" * 2000)
+            self.assertEqual(ctx.exception.status_code, 413)
+            _write_text_file(target, "small")
+            names = [item["name"] for item in FileMountService().get_root_entries()]
+            self.assertEqual(names, ["note.txt"])
+        with user_context(admin["id"]):
+            self.assertEqual(FileMountService().get_root_entries(), [])
+
+    def test_legacy_schema_migration_supports_same_uid_per_user(self):
+        import sqlite3
+        path = os.path.join(self.tmp, "legacy.db")
+        c = sqlite3.connect(path)
+        c.execute("CREATE TABLE contacts (id INTEGER PRIMARY KEY, uid TEXT UNIQUE, full_name TEXT, email TEXT, phone TEXT, vcard TEXT, created_at TEXT, updated_at TEXT)")
+        c.execute("CREATE TABLE events (id INTEGER PRIMARY KEY, uid TEXT UNIQUE, summary TEXT, dtstart TEXT, dtend TEXT, ical TEXT, created_at TEXT, updated_at TEXT)")
+        c.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
+        c.execute("INSERT INTO contacts (uid, full_name, vcard) VALUES ('legacy','Old','VC')")
+        c.commit()
+        c.close()
+        Database.reset()
+        db = Database(path)
+        try:
+            rows = db.query("SELECT uid, owner_id FROM contacts")
+            self.assertEqual(rows, [("legacy", "")])
+            db.execute("INSERT INTO contacts (uid, full_name, vcard, owner_id) VALUES ('legacy','New','VC2','u1')")
+            self.assertEqual(len(db.query("SELECT uid FROM contacts WHERE uid='legacy'")), 2)
+        finally:
+            db.close()
+            Database.reset()
+            init_temp_db("pdav-users-restore-")
+
+    def test_deleted_user_tokens_are_removed(self):
+        from services.api_token_service import ApiTokenService
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor")
+        token = ApiTokenService().create_token(["contacts:read"], "editor token", user_id=editor["id"])
+        self.assertEqual(ApiTokenService().verify_token(token["token"])["user_id"], editor["id"])
+        us.delete_user(editor["id"])
+        self.assertIsNone(ApiTokenService().verify_token(token["token"]))
+        self.assertEqual(len(us.list_users()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

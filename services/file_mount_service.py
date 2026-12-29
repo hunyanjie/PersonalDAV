@@ -171,6 +171,19 @@ class FileMountService:
 
     # ── path resolution ──
 
+    @staticmethod
+    def _user_file_root() -> str | None:
+        """多用户请求返回该用户的独立文件根目录；单用户返回 None。"""
+        try:
+            from services.user_context import current_user_id
+            user_id = current_user_id()
+            if not user_id:
+                return None
+            from services.user_service import UserService
+            return UserService().files_root(user_id)
+        except Exception:
+            return None
+
     def resolve(self, api_path: str) -> tuple[str, str]:
         """Resolve an API path to (mount_name, absolute_filesystem_path).
 
@@ -183,6 +196,14 @@ class FileMountService:
 
         Raises ValueError on mount-not-found or path traversal.
         """
+        user_root = self._user_file_root()
+        if user_root is not None:
+            root = os.path.normpath(user_root)
+            rel = str(api_path or "/").lstrip("/")
+            abs_path = os.path.normpath(os.path.join(root, rel))
+            if abs_path != root and not abs_path.startswith(root + os.sep):
+                raise ValueError("Path traversal")
+            return ("user", abs_path)
         self._ensure_migrated()
         with self._instance_lock:
             if not self._mounts:
@@ -219,6 +240,9 @@ class FileMountService:
         Single mount  → list actual files from mount root
         Multiple mounts → list mount point entries
         """
+        user_root = self._user_file_root()
+        if user_root is not None:
+            return self._list_fs(user_root, "")
         self._ensure_migrated()
         with self._instance_lock:
             if not self._mounts:

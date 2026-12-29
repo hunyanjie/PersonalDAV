@@ -106,10 +106,13 @@ class HealthOut(BaseModel):
 class AuthTokenOut(BaseModel):
     token: str
     scopes: list[str] = []
+    username: str = ""
+    role: str = ""
 
 
 class AuthTokenRequest(BaseModel):
     password: str
+    username: str = ""
     fingerprint: str = ""
     scopes: list[str] = []
 

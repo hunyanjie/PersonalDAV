@@ -22,6 +22,8 @@ class TestRequiredScope(unittest.TestCase):
         self.assertEqual(required_scope("PUT", "/api/settings/theme_color"), "settings:write")
         self.assertEqual(required_scope("GET", "/api/auth/tokens"), "tokens:manage")
         self.assertEqual(required_scope("POST", "/api/auth/tokens"), "tokens:manage")
+        self.assertEqual(required_scope("GET", "/api/users"), "users:manage")
+        self.assertEqual(required_scope("POST", "/api/users"), "users:manage")
         self.assertEqual(required_scope("GET", "/api/apple/qr"), "settings:read")
         self.assertEqual(required_scope("GET", "/api/trash"), "trash:read")
         self.assertEqual(required_scope("DELETE", "/api/trash"), "trash:write")
@@ -52,6 +54,7 @@ class TestSensitiveSettings(unittest.TestCase):
     def test_all_scopes_have_labels(self):
         self.assertIn("tokens:manage", ALL_SCOPES)
         self.assertIn("files:manage", ALL_SCOPES)
+        self.assertIn("users:manage", ALL_SCOPES)
 
 
 class TestTokenUpdate(unittest.TestCase):

@@ -289,7 +289,30 @@ async def get_token(body: AuthTokenRequest, request: Request):
             await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", "浏览器指纹被拒绝", user_agent=ua, fingerprint=fp)
             raise HTTPException(403, "浏览器指纹被拒绝")
 
-    # IP 本机免密或未设密码时直接放行
+    from services.user_service import UserService
+    user_svc = UserService()
+    if user_svc.is_multi_user_enabled():
+        user = None
+        if body.username.strip():
+            user = await asyncio.to_thread(user_svc.verify_credentials, body.username, body.password)
+        else:
+            # 兼容旧客户端：未填用户名时允许用全局主密码登录首位管理员。
+            if await asyncio.to_thread(svc.verify_password, body.password):
+                user = user_svc.get_admin()
+        if not user:
+            await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", "用户名或密码错误", user_agent=ua, fingerprint=fp)
+            raise HTTPException(401, "用户名或密码错误")
+        scopes = sorted(user_svc.role_scopes(user["role"]))
+        from services.api_token_service import ApiTokenService
+        token = ApiTokenService().create_token(
+            scopes,
+            note=f"WebUI session: {user['username']}",
+            user_id=user["id"],
+        )["token"]
+        await asyncio.to_thread(svc.log_auth, True, client_ip, "WebUI", f"用户登录成功: {user['username']}", user_agent=ua, fingerprint=fp)
+        return AuthTokenOut(token=token, scopes=scopes, username=user["username"], role=user["role"])
+
+    # 单用户模式：IP 本机免密或未设密码时直接放行
     bypass = await asyncio.to_thread(svc.ip_bypasses_auth, client_ip)
     pw_not_required = await asyncio.to_thread(svc.is_password_required)
     if bypass or not pw_not_required:
@@ -833,8 +856,12 @@ async def trash_purge(days: int = Query(30), token: str = Depends(get_current_to
     return {"purged": True}
 
 @api_router.get("/auth/tokens", summary="列出 API 令牌（不含原始令牌）")
-async def list_api_tokens(token: str = Depends(get_current_token)):
-    return ApiTokenService().list_tokens()
+async def list_api_tokens(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    svc = UserService()
+    ctx = get_auth_context(request)
+    user_id = ctx.user_id if (svc.is_multi_user_enabled() and ctx) else None
+    return ApiTokenService().list_tokens(user_id=user_id)
 
 @api_router.post("/auth/tokens", summary="创建 API 令牌")
 async def create_api_token(body: dict, request: Request, token: str = Depends(get_current_token)):
@@ -860,19 +887,76 @@ async def create_api_token(body: dict, request: Request, token: str = Depends(ge
     scopes = list(dict.fromkeys(scopes))
     note = body.get("note", "")
     expires_at = body.get("expires_at", "")
-    result = ApiTokenService().create_token(scopes, note, expires_at)
+    from services.user_service import UserService
+    us = UserService()
+    user_id = ctx.user_id if us.is_multi_user_enabled() else ""
+    if us.is_multi_user_enabled() and not user_id:
+        raise HTTPException(401, "当前令牌没有绑定用户")
+    result = ApiTokenService().create_token(scopes, note, expires_at, user_id=user_id or "")
     return result
 
 @api_router.delete("/auth/tokens/{token_id}", summary="删除 API 令牌")
-async def delete_api_token(token_id: str, token: str = Depends(get_current_token)):
-    ApiTokenService().delete_token(token_id)
+async def delete_api_token(token_id: str, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    us = UserService()
+    ctx = get_auth_context(request)
+    user_id = ctx.user_id if (us.is_multi_user_enabled() and ctx) else None
+    ApiTokenService().delete_token(token_id, user_id=user_id)
     return {"deleted": True}
 
 @api_router.put("/auth/tokens/{token_id}/note", summary="更新 API 令牌备注")
-async def update_api_token_note(token_id: str, body: dict, token: str = Depends(get_current_token)):
+async def update_api_token_note(token_id: str, body: dict, request: Request, token: str = Depends(get_current_token)):
     note = body.get("note", "")
-    ApiTokenService().update_token_note(token_id, note)
+    from services.user_service import UserService
+    us = UserService()
+    ctx = get_auth_context(request)
+    user_id = ctx.user_id if (us.is_multi_user_enabled() and ctx) else None
+    ApiTokenService().update_token_note(token_id, note, user_id=user_id)
     return {"updated": True}
+
+
+@api_router.get("/users", summary="列出用户（多用户模式）")
+async def list_users(token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    return UserService().list_users()
+
+
+@api_router.post("/users", summary="创建用户（多用户模式）")
+async def create_user(body: dict, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    try:
+        user = UserService().create_user(
+            username=str(body.get("username", "")),
+            password=str(body.get("password", "")),
+            role=str(body.get("role", "viewer")),
+            display_name=str(body.get("display_name", "")),
+            quota_mb=body.get("quota_mb"),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return user
+
+
+@api_router.put("/users/{user_id}", summary="更新用户（多角色/密码/空间）")
+async def update_user(user_id: str, body: dict, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    fields = {k: body[k] for k in ("display_name", "role", "password", "is_active", "quota_mb") if k in body}
+    try:
+        return UserService().update_user(user_id, **fields)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@api_router.delete("/users/{user_id}", summary="删除用户")
+async def delete_user(user_id: str, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    try:
+        ok = UserService().delete_user(user_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    if not ok:
+        raise HTTPException(404, "用户不存在")
+    return {"deleted": True}
 
 def _apple_request_origin(request: Request) -> tuple[str, str, int]:
     """返回 (scheme, host, port)，优先使用当前请求的真实协议与端口。"""

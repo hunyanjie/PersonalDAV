@@ -29,6 +29,7 @@ SCOPE_LABELS: Final[dict[str, str]] = {
     "logs:read": "日志(只读)",
     "stats:read": "统计(只读)",
     "tokens:manage": "API 令牌管理",
+    "users:manage": "用户管理",
 }
 
 ALL_SCOPES: Final[frozenset[str]] = frozenset(SCOPE_LABELS)
@@ -58,6 +59,11 @@ def mask_setting(key: str, value):
 # 顺序很重要：更具体的路径必须排在其父路径之前。
 # (HTTP 方法, 路径前缀, 所需作用域)
 _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
+    # 用户管理（v4.0）
+    ("GET", "/api/users", "users:manage"),
+    ("POST", "/api/users", "users:manage"),
+    ("PUT", "/api/users", "users:manage"),
+    ("DELETE", "/api/users", "users:manage"),
     # 令牌管理
     ("GET", "/api/auth/tokens", "tokens:manage"),
     ("POST", "/api/auth/tokens", "tokens:manage"),

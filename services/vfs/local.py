@@ -113,6 +113,15 @@ class LocalVFSProvider(VFSProvider):
         if not os.path.isdir(parent):
             raise VFSNotFound(f"父目录不存在: {path}")
         try:
+            from services.user_context import current_user_id
+            user_id = current_user_id()
+            if user_id:
+                from services.user_service import UserService
+                try:
+                    UserService().check_quota(user_id, len(data), replacing=abs_path)
+                except ValueError as exc:
+                    from .base import VFSQuotaExceeded
+                    raise VFSQuotaExceeded(str(exc)) from exc
             with open(abs_path, "wb") as handle:
                 handle.write(data)
         except OSError as exc:

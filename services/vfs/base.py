@@ -28,6 +28,10 @@ class VFSProviderError(VFSError):
     """底层存储/远端服务调用失败。"""
 
 
+class VFSQuotaExceeded(VFSError):
+    """写入会超过用户文件配额。"""
+
+
 def normalize_vfs_path(path: str | None) -> str:
     """标准化虚拟路径，拒绝 ``..`` 等越过根目录的片段。"""
     raw = str(path or "/").replace("\\", "/").strip()

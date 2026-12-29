@@ -1,0 +1,292 @@
+"""多用户账户、角色权限与用户文件空间（v4.0）。"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import secrets
+import uuid
+from datetime import datetime
+from typing import Any
+
+from database.db_manager import Database
+from services.api_scopes import ALL_SCOPES
+from utils.logger import logger
+
+_USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,31}$")
+ROLES = ("admin", "editor", "viewer")
+
+_EDITOR_SCOPES = [
+    "contacts:read", "contacts:create", "contacts:update", "contacts:delete",
+    "events:read", "events:create", "events:update", "events:delete",
+    "files:read", "files:upload", "files:rename", "files:delete",
+    "dav:read", "dav:write",
+    "trash:read", "trash:write",
+    "stats:read",
+]
+_VIEWER_SCOPES = [
+    "contacts:read", "events:read", "files:read", "dav:read",
+    "trash:read", "stats:read",
+]
+ROLE_SCOPES: dict[str, frozenset[str]] = {
+    "admin": frozenset(ALL_SCOPES),
+    "editor": frozenset(_EDITOR_SCOPES),
+    "viewer": frozenset(_VIEWER_SCOPES),
+}
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 600000).hex()
+    return f"{salt}${digest}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    if not stored or "$" not in stored:
+        return False
+    salt, expected = stored.split("$", 1)
+    computed = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 600000).hex()
+    return secrets.compare_digest(computed, expected)
+
+
+class UserService:
+    _instance: "UserService | None" = None
+
+    def __new__(cls) -> "UserService":
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def _db(self) -> Database:
+        return Database()
+
+    @staticmethod
+    def role_scopes(role: str) -> frozenset[str]:
+        return ROLE_SCOPES.get(role, frozenset())
+
+    def is_multi_user_enabled(self) -> bool:
+        try:
+            from services.settings_service import SettingsService
+            if SettingsService().get_setting("multi_user_enabled", "False") == "True":
+                return True
+            row = self._db().query_one("SELECT COUNT(*) FROM users")
+            return bool(row and int(row[0] or 0) > 0)
+        except Exception:
+            return False
+
+    @staticmethod
+    def _to_dict(row: tuple) -> dict[str, Any]:
+        user_id, username, display_name, pw_hash, role, active, quota, created, updated = row
+        return {
+            "id": user_id,
+            "username": username,
+            "display_name": display_name or username,
+            "role": role,
+            "is_active": bool(active),
+            "quota_mb": float(quota) if quota is not None else None,
+            "created_at": created or "",
+            "updated_at": updated or "",
+            "_password_hash": pw_hash,
+        }
+
+    @staticmethod
+    def public(user: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not user:
+            return None
+        return {k: v for k, v in user.items() if not k.startswith("_")}
+
+    def list_users(self) -> list[dict[str, Any]]:
+        rows = self._db().query(
+            "SELECT id, username, display_name, password_hash, role, is_active, quota_mb, created_at, updated_at "
+            "FROM users ORDER BY created_at ASC, username ASC"
+        )
+        return [self.public(self._to_dict(row)) for row in rows]
+
+    def get_user(self, user_id: str) -> dict[str, Any] | None:
+        if not user_id:
+            return None
+        row = self._db().query_one(
+            "SELECT id, username, display_name, password_hash, role, is_active, quota_mb, created_at, updated_at "
+            "FROM users WHERE id=?",
+            (user_id,),
+        )
+        return self._to_dict(row) if row else None
+
+    def get_by_username(self, username: str) -> dict[str, Any] | None:
+        username = str(username or "").strip().lower()
+        if not username:
+            return None
+        row = self._db().query_one(
+            "SELECT id, username, display_name, password_hash, role, is_active, quota_mb, created_at, updated_at "
+            "FROM users WHERE lower(username)=?",
+            (username,),
+        )
+        return self._to_dict(row) if row else None
+
+    def get_admin(self) -> dict[str, Any] | None:
+        row = self._db().query_one(
+            "SELECT id, username, display_name, password_hash, role, is_active, quota_mb, created_at, updated_at "
+            "FROM users WHERE role='admin' AND is_active=1 ORDER BY created_at ASC LIMIT 1"
+        )
+        return self._to_dict(row) if row else None
+
+    def _validate_username(self, username: str) -> str:
+        username = str(username or "").strip().lower()
+        if not _USERNAME_RE.match(username):
+            raise ValueError("用户名需为 3-32 位小写字母、数字、下划线、点或短横线")
+        if self.get_by_username(username):
+            raise ValueError("用户名已存在")
+        return username
+
+    @staticmethod
+    def _validate_role(role: str) -> str:
+        role = str(role or "viewer").strip().lower()
+        if role not in ROLE_SCOPES:
+            raise ValueError(f"无效角色: {role}")
+        return role
+
+    @staticmethod
+    def _validate_password(password: str) -> str:
+        password = str(password or "")
+        if len(password) < 6:
+            raise ValueError("密码至少需要 6 位")
+        return password
+
+    def create_user(
+        self,
+        username: str,
+        password: str,
+        role: str = "viewer",
+        display_name: str = "",
+        quota_mb: Any = None,
+    ) -> dict[str, Any]:
+        username = self._validate_username(username)
+        password = self._validate_password(password)
+        role = self._validate_role(role)
+        quota = self._clean_quota(quota_mb)
+        count = self._db().query_one("SELECT COUNT(*) FROM users")
+        is_first = not count or int(count[0] or 0) == 0
+        if is_first and role != "admin":
+            raise ValueError("第一个用户必须是管理员")
+        now = datetime.now().isoformat()
+        user_id = str(uuid.uuid4())
+        self._db().execute(
+            "INSERT INTO users (id, username, display_name, password_hash, role, is_active, quota_mb, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            (user_id, username, display_name or username, hash_password(password), role, 1, quota, now, now),
+        )
+        if is_first:
+            # 单用户时代的数据归入首位管理员，保证升级后数据不丢失。
+            self._db().execute("UPDATE contacts SET owner_id=? WHERE owner_id IS NULL OR owner_id=''", (user_id,))
+            self._db().execute("UPDATE events SET owner_id=? WHERE owner_id IS NULL OR owner_id=''", (user_id,))
+            self._db().execute("UPDATE api_tokens SET user_id=? WHERE user_id IS NULL OR user_id=''", (user_id,))
+            try:
+                from services.settings_service import SettingsService
+                SettingsService().set_setting("multi_user_enabled", "True")
+            except Exception:
+                pass
+        logger.info(f"已创建用户: {username} role={role}")
+        return self.public(self.get_user(user_id))
+
+    @staticmethod
+    def _clean_quota(value: Any) -> float | None:
+        if value is None or value == "":
+            return None
+        try:
+            quota = float(value)
+        except (TypeError, ValueError):
+            raise ValueError("quota_mb 必须是数字")
+        if quota <= 0:
+            return None
+        return quota
+
+    def update_user(self, user_id: str, **fields: Any) -> dict[str, Any]:
+        user = self.get_user(user_id)
+        if not user:
+            raise ValueError("用户不存在")
+        username = user["username"]
+        display_name = fields.get("display_name", user["display_name"])
+        role = self._validate_role(fields.get("role", user["role"]))
+        is_active = 1 if fields.get("is_active", user["is_active"]) else 0
+        quota = user["quota_mb"] if "quota_mb" not in fields else self._clean_quota(fields["quota_mb"])
+        password_hash = user["_password_hash"]
+        if fields.get("password"):
+            password_hash = hash_password(self._validate_password(fields["password"]))
+        if user["role"] == "admin" and (role != "admin" or not is_active):
+            admins = self._db().query_one("SELECT COUNT(*) FROM users WHERE role='admin' AND is_active=1")
+            if int(admins[0] or 0) <= 1:
+                raise ValueError("不能停用或降级最后一个管理员")
+        now = datetime.now().isoformat()
+        self._db().execute(
+            "UPDATE users SET display_name=?, password_hash=?, role=?, is_active=?, quota_mb=?, updated_at=? WHERE id=?",
+            (display_name, password_hash, role, is_active, quota, now, user_id),
+        )
+        return self.public(self.get_user(user_id))
+
+    def delete_user(self, user_id: str) -> bool:
+        user = self.get_user(user_id)
+        if not user:
+            return False
+        if user["role"] == "admin":
+            admins = self._db().query_one("SELECT COUNT(*) FROM users WHERE role='admin' AND is_active=1")
+            if int(admins[0] or 0) <= 1:
+                raise ValueError("不能删除最后一个管理员")
+        self._db().execute("DELETE FROM api_tokens WHERE user_id=?", (user_id,))
+        self._db().execute("DELETE FROM users WHERE id=?", (user_id,))
+        return True
+
+    def verify_credentials(self, username: str, password: str) -> dict[str, Any] | None:
+        user = self.get_by_username(username)
+        if not user or not user.get("is_active"):
+            return None
+        if not verify_password(password, user.get("_password_hash", "")):
+            return None
+        return user
+
+    def files_root(self, user_id: str) -> str:
+        from utils.path_helper import resolve_data_path
+        root = os.path.join(resolve_data_path("users"), user_id, "files")
+        os.makedirs(root, exist_ok=True)
+        return root
+
+    def usage_bytes(self, user_id: str) -> int:
+        try:
+            root = self.files_root(user_id)
+        except Exception:
+            return 0
+        total = 0
+        for dirpath, _dirs, files in os.walk(root):
+            for name in files:
+                try:
+                    total += os.path.getsize(os.path.join(dirpath, name))
+                except OSError:
+                    pass
+        return total
+
+    def quota_bytes(self, user_id: str) -> int | None:
+        user = self.get_user(user_id)
+        if not user or user.get("quota_mb") is None:
+            return None
+        return int(float(user["quota_mb"]) * 1024 * 1024)
+
+    def check_quota(self, user_id: str, additional_bytes: int, replacing: str | None = None) -> None:
+        """写入前检查配额；覆盖已有文件时扣除其原大小。"""
+        limit = self.quota_bytes(user_id)
+        if limit is None:
+            return
+        usage = self.usage_bytes(user_id)
+        if replacing and os.path.isfile(replacing):
+            try:
+                root = os.path.normpath(self.files_root(user_id))
+                target = os.path.normpath(replacing)
+                if target == root or target.startswith(root + os.sep):
+                    usage -= os.path.getsize(target)
+            except OSError:
+                pass
+        if max(0, usage) + max(0, int(additional_bytes)) > limit:
+            raise ValueError("用户文件空间配额已用尽")
+
+
+def reset_user_service() -> None:
+    UserService._instance = None
