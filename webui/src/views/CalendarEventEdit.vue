@@ -2,54 +2,54 @@
   <div class="edit-page">
     <div class="form-card glass">
       <div class="form-header">
-        <h3>{{ isNew ? '新建日程事件' : '编辑日程事件' }}</h3>
-        <p class="form-subtitle">管理您的个人日程并跨设备同步</p>
+        <h3>{{ isNew ? $t('event.newTitle') : $t('event.editTitle') }}</h3>
+        <p class="form-subtitle">{{ $t('event.subtitle') }}</p>
       </div>
 
       <form @submit.prevent="save" @dragover.prevent @drop.prevent="onFileDrop">
         <div class="form-grid">
           <div class="form-item full" :class="{ focused: focusedField === 'summary' }">
-            <label>日程标题</label>
-            <input v-model="form.summary" required placeholder="例如：团队周会" @focus="focusedField='summary'" @blur="focusedField=null" />
-            <span v-if="form.summary && form.summary.length < 2" class="field-error">标题至少 2 个字符</span>
+            <label>{{ $t('event.summary') }}</label>
+            <input v-model="form.summary" required :placeholder="$t('event.summaryPlaceholder')" @focus="focusedField='summary'" @blur="focusedField=null" />
+            <span v-if="form.summary && form.summary.length < 2" class="field-error">{{ $t('event.summaryError') }}</span>
           </div>
 
           <div class="form-item" :class="{ focused: focusedField === 'categories' }">
-            <label>分类</label>
-            <input v-model="form.categories" placeholder="MEETING, WORK (逗号分隔)" @focus="focusedField='categories'" @blur="focusedField=null" />
+            <label>{{ $t('event.categories') }}</label>
+            <input v-model="form.categories" :placeholder="$t('event.categoriesPlaceholder')" @focus="focusedField='categories'" @blur="focusedField=null" />
           </div>
 
           <div class="form-item" :class="{ focused: focusedField === 'location' }">
-            <label>地点</label>
+            <label>{{ $t('event.location') }}</label>
             <div class="input-with-icon">
               <MapPin :size="16" class="inner-icon" />
-              <input v-model="form.location" placeholder="会议室或地理位置" @focus="focusedField='location'" @blur="focusedField=null" />
+              <input v-model="form.location" :placeholder="$t('event.locationPlaceholder')" @focus="focusedField='location'" @blur="focusedField=null" />
             </div>
           </div>
 
           <div class="form-item full checkbox-row">
             <label class="checkbox-label">
               <input type="checkbox" v-model="form.allDay" />
-              <span>全天事件</span>
+              <span>{{ $t('event.allDay') }}</span>
             </label>
           </div>
 
           <div class="form-item" :class="{ focused: focusedField === 'dtstart' }">
-            <label>开始时间</label>
+            <label>{{ $t('event.start') }}</label>
             <input v-model="form.dtstart" :type="form.allDay ? 'date' : 'datetime-local'" required @focus="focusedField='dtstart'" @blur="focusedField=null" />
           </div>
 
           <div class="form-item" :class="{ focused: focusedField === 'dtend' }">
-            <label>结束时间</label>
+            <label>{{ $t('event.end') }}</label>
             <input v-model="form.dtend" :type="form.allDay ? 'date' : 'datetime-local'" required @focus="focusedField='dtend'" @blur="focusedField=null" />
           </div>
 
           <div v-if="!form.allDay" class="form-item full">
             <div class="suggest-row">
               <button type="button" class="btn-sm" :disabled="suggesting" @click="suggestTimes">
-                <Sparkles :size="14" /> {{ suggesting ? '正在查找...' : '推荐空闲时间' }}
+                <Sparkles :size="14" /> {{ suggesting ? $t('event.suggesting') : $t('event.suggest') }}
               </button>
-              <span class="suggest-hint">根据未来一周已有日程推荐，不会自动创建</span>
+              <span class="suggest-hint">{{ $t('event.suggestHint') }}</span>
             </div>
             <div v-if="suggestions.length" class="suggest-list">
               <button v-for="slot in suggestions" :key="slot.start" type="button" class="suggest-chip" @click="applySuggestion(slot)">
@@ -59,14 +59,14 @@
           </div>
 
           <div class="form-item full" :class="{ focused: focusedField === 'description' }">
-            <label>日程描述</label>
-            <textarea v-model="form.description" rows="4" placeholder="添加更多关于此日程的详细备注..." @focus="focusedField='description'" @blur="focusedField=null"></textarea>
+            <label>{{ $t('event.description') }}</label>
+            <textarea v-model="form.description" rows="4" :placeholder="$t('event.descriptionPlaceholder')" @focus="focusedField='description'" @blur="focusedField=null"></textarea>
           </div>
         </div>
 
         <!-- Reminders -->
         <div class="section-block">
-          <h4 class="section-title">提醒</h4>
+          <h4 class="section-title">{{ $t('event.reminders') }}</h4>
           <div v-for="(r, i) in form.reminders" :key="i" class="reminder-chip">
             <span class="reminder-text">{{ r.action }} · {{ r.triggerDesc }}</span>
             <button type="button" class="chip-btn" @click="editReminder(i)"><Pencil :size="14" /></button>
@@ -74,30 +74,30 @@
           </div>
           <div v-if="reminderForm" class="reminder-form glass">
             <div class="rf-row">
-              <label>动作</label>
+              <label>{{ $t('event.action') }}</label>
               <select v-model="reminderForm.action">
                 <option>AUDIO</option><option>DISPLAY</option><option>EMAIL</option>
               </select>
             </div>
             <div class="rf-row">
-              <label>触发</label>
+              <label>{{ $t('event.trigger') }}</label>
               <select v-model="reminderForm.triggerType" style="width:80px;">
-                <option value="before">之前</option><option value="after">之后</option>
+                <option value="before">{{ $t('event.before') }}</option><option value="after">{{ $t('event.after') }}</option>
               </select>
               <input v-model.number="reminderForm.triggerValue" type="number" min="1" style="width:60px;" />
               <select v-model="reminderForm.triggerUnit" style="width:80px;">
-                <option value="M">分钟</option><option value="H">小时</option><option value="D">天</option>
+                <option value="M">{{ $t('event.minutes') }}</option><option value="H">{{ $t('event.hours') }}</option><option value="D">{{ $t('event.days') }}</option>
               </select>
             </div>
             <div class="rf-actions">
-              <button type="button" class="btn-sm" @click="reminderForm=null; editingReminderIdx=-1">取消</button>
-              <button type="button" class="btn-sm btn-primary" @click="confirmReminder">{{ editingReminderIdx>=0 ? '修改' : '添加' }}</button>
+              <button type="button" class="btn-sm" @click="reminderForm=null; editingReminderIdx=-1">{{ $t('event.cancel') }}</button>
+              <button type="button" class="btn-sm btn-primary" @click="confirmReminder">{{ editingReminderIdx>=0 ? $t('event.edit') : $t('event.add') }}</button>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap;">
-            <button v-if="!reminderForm" type="button" class="btn-sm" @click="addReminder">+ 添加提醒</button>
+            <button v-if="!reminderForm" type="button" class="btn-sm" @click="addReminder">{{ $t('event.addReminder') }}</button>
             <select v-if="!reminderForm && availablePresets.length" v-model="presetChoice" @change="applyPreset" class="preset-select">
-              <option value="">从预设添加...</option>
+              <option value="">{{ $t('event.fromPreset') }}</option>
               <option v-for="p in availablePresets" :key="p" :value="p">{{ p }}</option>
             </select>
           </div>
@@ -105,15 +105,15 @@
 
         <!-- Repeat -->
         <div class="section-block">
-          <h4 class="section-title">重复规则</h4>
+          <h4 class="section-title">{{ $t('event.repeatRule') }}</h4>
           <div class="rf-row">
             <select v-model="form.repeatType" @change="onRepeatChange" style="min-width:100px;">
-              <option>不重复</option><option>每日</option><option>每周</option><option>每月</option><option>每年</option>
+              <option value="不重复">{{ $t('event.repeatNone') }}</option><option value="每日">{{ $t('event.repeatDaily') }}</option><option value="每周">{{ $t('event.repeatWeekly') }}</option><option value="每月">{{ $t('event.repeatMonthly') }}</option><option value="每年">{{ $t('event.repeatYearly') }}</option>
             </select>
             <template v-if="form.repeatType !== '不重复'">
-              <label style="margin:0 8px;">每</label>
+              <label style="margin:0 8px;">{{ $t('event.every') }}</label>
               <input v-model.number="form.repeatInterval" type="number" min="1" style="width:50px;" />
-              <label>{{ form.repeatType === '每日' ? '天' : form.repeatType === '每周' ? '周' : form.repeatType === '每月' ? '个月' : '年' }}</label>
+              <label>{{ form.repeatType === '每日' ? $t('event.day') : form.repeatType === '每周' ? $t('event.week') : form.repeatType === '每月' ? $t('event.month') : $t('event.year') }}</label>
               <select v-if="form.repeatType==='每周'" v-model="form.repeatByDay" style="width:72px; margin-left:8px;">
                 <option>MO</option><option>TU</option><option>WE</option><option>TH</option><option>FR</option><option>SA</option><option>SU</option>
               </select>
@@ -121,18 +121,18 @@
             </template>
           </div>
           <div v-if="form.repeatType !== '不重复'" class="rf-row" style="margin-top:8px;">
-            <label>结束</label>
+            <label>{{ $t('event.ends') }}</label>
             <select v-model="form.repeatEnd" style="width:100px;">
-              <option>永不结束</option><option>次数</option><option>日期</option>
+              <option>{{ $t('event.never') }}</option><option>{{ $t('event.count') }}</option><option>{{ $t('event.until') }}</option>
             </select>
             <template v-if="form.repeatEnd==='次数'">
               <input v-model.number="form.repeatCount" type="number" min="1" style="width:50px; margin-left:8px;" />
-              <label style="margin-left:4px;">次后</label>
+              <label style="margin-left:4px;">{{ $t('event.timesAfter') }}</label>
             </template>
             <input v-if="form.repeatEnd==='日期'" v-model="form.repeatUntil" type="date" style="margin-left:8px; width:140px;" />
           </div>
           <div v-if="form.repeatType !== '不重复'" class="exdate-row" style="margin-top:10px;">
-            <label style="font-size:13px; color:var(--text-secondary);">例外日期（跳过这些天）</label>
+            <label style="font-size:13px; color:var(--text-secondary);">{{ $t('event.exdates') }}</label>
             <div class="exdate-list">
               <span v-for="(d, i) in form.exdates" :key="d" class="reminder-chip">
                 {{ d }}
@@ -141,21 +141,21 @@
             </div>
             <div class="exdate-add">
               <input v-model="exdateInput" type="date" />
-              <button type="button" class="btn-sm" @click="addExdate">添加例外日期</button>
+              <button type="button" class="btn-sm" @click="addExdate">{{ $t('event.addExdate') }}</button>
             </div>
           </div>
         </div>
 
         <!-- Attachments -->
         <div class="section-block">
-          <h4 class="section-title">附件</h4>
+          <h4 class="section-title">{{ $t('event.attachments') }}</h4>
           <div v-for="(a, i) in form.attachments" :key="i" class="reminder-chip">
             <span class="reminder-text">{{ a.name || a.url }}</span>
             <button type="button" class="chip-btn" @click="form.attachments.splice(i,1)"><X :size="14" /></button>
           </div>
           <div style="margin-top:8px; display:flex; gap:8px;">
-            <button type="button" class="btn-sm" @click="addAttachment('file')">+ 添加文件</button>
-            <button type="button" class="btn-sm" @click="addAttachment('url')">+ 添加链接</button>
+            <button type="button" class="btn-sm" @click="addAttachment('file')">{{ $t('event.addFile') }}</button>
+            <button type="button" class="btn-sm" @click="addAttachment('url')">{{ $t('event.addLink') }}</button>
           </div>
         </div>
 
@@ -163,28 +163,28 @@
           <button type="submit" class="btn-primary" :disabled="saving">
             <Save :size="18" v-if="!saving" />
             <span v-else class="spinning-icon">⏳</span>
-            {{ saving ? '正在保存...' : '保存日程' }}
+            {{ saving ? $t('event.saving') : $t('event.save') }}
           </button>
-          <button v-if="isModal" type="button" class="btn-cancel" @click="$emit('close')">取消</button>
-          <router-link v-else to="/calendar" class="btn-cancel">取消</router-link>
+          <button v-if="isModal" type="button" class="btn-cancel" @click="$emit('close')">{{ $t('event.cancel') }}</button>
+          <router-link v-else to="/calendar" class="btn-cancel">{{ $t('event.cancel') }}</router-link>
         </div>
       </form>
-      <div v-if="dragging" class="drop-overlay"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>松开以上传文件作为附件</span></div>
+      <div v-if="dragging" class="drop-overlay"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>{{ $t('event.dropOverlay') }}</span></div>
 
       <!-- URL 输入弹窗 -->
       <transition name="modal">
         <div v-if="showUrlDialog" class="modal-overlay" @click.self="cancelUrl">
           <div class="modal-card" style="max-width:420px;">
-            <div class="modal-header"><h3>添加链接附件</h3><button type="button" class="btn-close-circle" @click="cancelUrl"><X :size="20" /></button></div>
+            <div class="modal-header"><h3>{{ $t('event.urlTitle') }}</h3><button type="button" class="btn-close-circle" @click="cancelUrl"><X :size="20" /></button></div>
             <div class="modal-body">
               <div class="form-group">
-                <label>链接地址</label>
+                <label>{{ $t('event.urlLabel') }}</label>
                 <input v-model="urlInput" placeholder="https://example.com/file.pdf" @keyup.enter="confirmUrl" autofocus />
               </div>
             </div>
             <div class="modal-footer">
-              <button type="button" class="btn-cancel" @click="cancelUrl" style="padding:8px 24px;">取消</button>
-              <button type="button" class="btn-primary" @click="confirmUrl" :disabled="!urlInput.trim()" style="padding:8px 24px;border:none;">确认</button>
+              <button type="button" class="btn-cancel" @click="cancelUrl" style="padding:8px 24px;">{{ $t('event.cancel') }}</button>
+              <button type="button" class="btn-primary" @click="confirmUrl" :disabled="!urlInput.trim()" style="padding:8px 24px;border:none;">{{ $t('event.confirm') }}</button>
             </div>
           </div>
         </div>
