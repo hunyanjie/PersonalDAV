@@ -38,7 +38,8 @@ COPY . .
 RUN pip install --no-cache-dir --no-deps .
 
 COPY docker/entrypoint.sh /usr/local/bin/pdav-entrypoint.sh
-RUN chmod +x /usr/local/bin/pdav-entrypoint.sh
+# Windows 工作区可能把脚本检出为 CRLF，构建时强制转为 LF 再赋予执行权限。
+RUN sed -i 's/\r$//' /usr/local/bin/pdav-entrypoint.sh && chmod +x /usr/local/bin/pdav-entrypoint.sh
 
 # 默认以非 root 运行；命名卷会继承这里创建的目录权限。
 RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin personaldav \
