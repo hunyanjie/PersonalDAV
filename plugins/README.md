@@ -6,7 +6,7 @@
 plugins/
 └── my_plugin/
     ├── plugin.json
-    └── plugin.py
+    └── main.py
 ```
 
 `plugin.json` 示例：
@@ -17,10 +17,21 @@ plugins/
   "name": "我的插件",
   "version": "1.0.0",
   "description": "插件说明",
-  "entry": "plugin.py",
+  "entry": "main.py",
   "enabled_by_default": false
 }
 ```
+
+默认入口文件是插件目录下的 `main.py`。如果入口放在子目录，可以在
+`plugin.json` 中用 `entry` 指定（也兼容别名 `main`），例如：
+
+```json
+{
+  "entry": "src/plugin/main.py"
+}
+```
+
+入口必须位于当前插件目录内，不能使用 `../` 越出插件目录。
 
 默认只加载在设置 `enabled_plugins` 中列出的插件；该设置可以是 JSON 数组
 `["my_plugin"]` 或逗号分隔字符串 `my_plugin,other_plugin`。也可以把

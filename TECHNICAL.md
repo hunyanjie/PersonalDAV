@@ -52,10 +52,10 @@
 ```text
 plugins/my_plugin/
 ├── plugin.json
-└── plugin.py
+└── main.py
 ```
 
-`plugin.json` 至少包含 `id`、`name`、`entry`（默认 `plugin.py`），可设置 `enabled_by_default`。管理器只加载：
+`plugin.json` 至少包含 `id`、`name`；入口字段 `entry`（兼容别名 `main`）可省略，默认是插件目录下的 `main.py`，也允许用 `/` 指向子目录（如 `src/plugin/main.py`），但不能越出插件目录。清单还可设置 `enabled_by_default`。管理器只加载：
 
 1. `enabled_plugins` 设置中的插件 ID（JSON 数组或逗号分隔字符串）；
 2. 清单中 `enabled_by_default: true` 的插件。
@@ -209,7 +209,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（114 项）
+1. pytest 单元测试（117 项）
 2. MCP 内部工具检查（58 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -1931,7 +1931,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 114 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 117 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|

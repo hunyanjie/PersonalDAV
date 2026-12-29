@@ -165,7 +165,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（114 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（117 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -278,7 +278,7 @@ python tests/run_all.py
 
 ## 插件
 
-程序启动时会扫描 `plugins/` 目录（打包版为 EXE 同目录）。每个插件一个子目录，包含 `plugin.json` 和入口 Python 文件，入口支持 `on_load(ctx)` / `register(ctx)` / `setup(ctx)`，通过 `ctx.on(event_type, callback)` 监听事件总线。
+程序启动时会扫描 `plugins/` 目录（打包版为 EXE 同目录）。每个插件一个子目录，默认主文件为 `main.py`；可用 `plugin.json` 的 `entry`（兼容 `main`）指定其他文件或子目录入口（如 `src/plugin/main.py`）。入口支持 `on_load(ctx)` / `register(ctx)` / `setup(ctx)`，通过 `ctx.on(event_type, callback)` 监听事件总线。
 
 插件默认不启用，在设置 `enabled_plugins` 中填写插件 ID（JSON 数组或逗号分隔），或在 `plugin.json` 中设置 `enabled_by_default: true`。示例插件在 `plugins/example_plugin/`，默认不加载。详细说明见 `plugins/README.md`。
 
@@ -494,7 +494,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 114 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 117 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程
