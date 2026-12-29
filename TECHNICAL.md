@@ -107,7 +107,7 @@ services/vfs/
 - 加密：设置 `backup_password` 时使用 PBKDF2-SHA256（20 万次）派生密钥并用 Fernet 加密，文件格式为 `PDAVENC1` + 16 字节盐 + 令牌，扩展名 `.zip.enc`；未设置密码时输出 `.zip`。
 - 指纹跳过：对数据库业务数据和附件计算 SHA-256 指纹，定时备份发现数据未变化时跳过（手动备份始终生成）。
 - 保留策略：`backup_keep_count` 默认 5，保留最新的若干份；`backup_dir` 留空时使用 `data_dir/backups`。
-- 远程上传：`backup_webdav_url` 非空时通过 WebDAV PUT 上传（`backup_webdav_username` / `backup_webdav_password`）。
+- 远程上传：`backup_remote_type` 选择 `webdav` / `ftp` / `sftp` / `s3`（留空且配置了 `backup_webdav_url` 时兼容旧版 WebDAV）。WebDAV 使用 PUT（`backup_webdav_url` / `backup_webdav_username` / `backup_webdav_password`）；FTP/FTPS 使用 `backup_ftp_host / backup_ftp_port / backup_ftp_username / backup_ftp_password / backup_ftp_path / backup_ftp_tls`；SFTP 使用 `backup_sftp_host / backup_sftp_port / backup_sftp_username / backup_sftp_password / backup_sftp_path`；S3 复用 `s3_endpoint / s3_region / s3_access_key / s3_secret_key / s3_bucket` 并以 `backup_s3_prefix` 作为目录前缀（需要可选依赖 boto3）。
 - 调度：`daemon.py` 生命周期和桌面端启动时调用 `BackupService.start_scheduler()`，每 60 秒检查一次是否到期；退出时停止线程。
 - 接口：`GET /api/backup/status`（`settings:read`）、`POST /api/backup/run`（`settings:write`）；MCP `backup_status` / `backup_run`。
 - 设置页：WebUI「设置 → 备份」支持启用、间隔、保留数量、目录、密码、WebDAV 配置、立即备份和查看最近备份；桌面端设置“基本设置”也包含对应字段。
@@ -116,7 +116,7 @@ services/vfs/
 
 - `plugins/mqtt_notifier`：可选依赖 `paho-mqtt`（`pip install -e ".[mqtt]"`），监听 `EVENT_CONTACTS_CHANGED / EVENT_EVENTS_CHANGED / EVENT_SETTINGS_CHANGED`，把事件以 JSON 发布到 `mqtt_topic`（默认 `personaldav/events`）；配置键 `mqtt_broker / mqtt_port / mqtt_username / mqtt_password / mqtt_tls`，未配置或缺少依赖时仅记录警告不阻塞启动。
 - `plugins/s3_storage`：可选依赖 `boto3`（`pip install -e ".[cloud]"`），实现只读 `S3Provider`（`/@s3` 前缀），支持 `list / stat / materialize / read_bytes`；`VFSManager` 根目录会为插件 Provider 显示入口并支持 `unregister_provider()`。配置键 `s3_endpoint / s3_region / s3_access_key / s3_secret_key / s3_bucket / s3_prefix`。
-- `webui/src/i18n.js`：默认中文，`pdav-locale` 保存在 localStorage；设置 → 视觉主题可切换简体中文 / English，`main.js` 注册 `$t()` 全局方法；已翻译侧边栏、角色、登录页、首次创建管理员引导和设置导航。
+- `webui/src/i18n.js`：默认中文，`pdav-locale` 保存在 localStorage；设置 → 视觉主题可切换简体中文 / English，`main.js` 注册 `$t()` 全局方法；已翻译侧边栏、角色、登录页、首次创建管理员引导、设置导航、概览页和用户管理页。
 
 ## 插件系统（v4.0）
 
@@ -282,7 +282,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（165 项）
+1. pytest 单元测试（167 项）
 2. MCP 内部工具检查（79 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -2013,7 +2013,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 165 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 167 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|

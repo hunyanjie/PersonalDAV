@@ -158,6 +158,120 @@ class BackupService:
         return digest.hexdigest()
 
     @classmethod
+    def _ensure_ftp_dirs(cls, ftp, path: str) -> None:
+        parts = [p for p in (path or "").replace("\\", "/").split("/") if p]
+        for part in parts:
+            try:
+                ftp.cwd(part)
+            except Exception:
+                ftp.mkd(part)
+                ftp.cwd(part)
+
+    @classmethod
+    def _upload_ftp(cls, file_path: str) -> str:
+        import ftplib
+        ss = cls._settings()
+        host = (ss.get_setting("backup_ftp_host", "") or "").strip()
+        if not host:
+            raise RuntimeError("未配置 FTP 服务器地址")
+        try:
+            port = int(ss.get_setting("backup_ftp_port", "21") or "21")
+        except ValueError:
+            port = 21
+        username = ss.get_setting("backup_ftp_username", "") or ""
+        password = ss.get_setting("backup_ftp_password", "") or ""
+        remote_path = (ss.get_setting("backup_ftp_path", "") or "").strip().strip("/")
+        tls = str(ss.get_setting("backup_ftp_tls", "False")).lower() in ("1", "true", "yes", "on")
+        ftp = ftplib.FTP_TLS() if tls else ftplib.FTP()
+        try:
+            ftp.connect(host, port, timeout=30)
+            ftp.login(username, password)
+            if tls:
+                ftp.prot_p()
+            if remote_path:
+                cls._ensure_ftp_dirs(ftp, remote_path)
+            with open(file_path, "rb") as handle:
+                ftp.storbinary(f"STOR {os.path.basename(file_path)}", handle)
+        finally:
+            try:
+                ftp.quit()
+            except Exception:
+                pass
+        return f"ftp://{host}/{remote_path + '/' if remote_path else ''}{os.path.basename(file_path)}"
+
+    @classmethod
+    def _upload_sftp(cls, file_path: str) -> str:
+        import paramiko
+        ss = cls._settings()
+        host = (ss.get_setting("backup_sftp_host", "") or "").strip()
+        if not host:
+            raise RuntimeError("未配置 SFTP 服务器地址")
+        try:
+            port = int(ss.get_setting("backup_sftp_port", "22") or "22")
+        except ValueError:
+            port = 22
+        username = ss.get_setting("backup_sftp_username", "") or ""
+        password = ss.get_setting("backup_sftp_password", "") or ""
+        remote_path = (ss.get_setting("backup_sftp_path", "") or "").strip().strip("/")
+        transport = paramiko.Transport((host, port))
+        try:
+            transport.connect(username=username, password=password)
+            sftp = paramiko.SFTPClient.from_transport(transport)
+            try:
+                current = ""
+                for part in [p for p in remote_path.split("/") if p]:
+                    current = f"{current}/{part}" if current else part
+                    try:
+                        sftp.stat(current)
+                    except IOError:
+                        sftp.mkdir(current)
+                target = f"/{remote_path}/{os.path.basename(file_path)}" if remote_path else f"/{os.path.basename(file_path)}"
+                sftp.put(file_path, target)
+            finally:
+                sftp.close()
+        finally:
+            transport.close()
+        return f"sftp://{host}/{remote_path + '/' if remote_path else ''}{os.path.basename(file_path)}"
+
+    @classmethod
+    def _upload_s3(cls, file_path: str) -> str:
+        import boto3
+        ss = cls._settings()
+        bucket = (ss.get_setting("s3_bucket", "") or "").strip()
+        if not bucket:
+            raise RuntimeError("未配置 S3 存储桶（设置键 s3_bucket）")
+        endpoint = (ss.get_setting("s3_endpoint", "") or "").strip() or None
+        region = (ss.get_setting("s3_region", "") or "").strip() or None
+        access_key = (ss.get_setting("s3_access_key", "") or "").strip() or None
+        secret_key = (ss.get_setting("s3_secret_key", "") or "").strip() or None
+        prefix = (ss.get_setting("backup_s3_prefix", "") or "").strip().strip("/")
+        client = boto3.client(
+            "s3", endpoint_url=endpoint, region_name=region,
+            aws_access_key_id=access_key, aws_secret_access_key=secret_key,
+        )
+        key = f"{prefix}/{os.path.basename(file_path)}" if prefix else os.path.basename(file_path)
+        client.upload_file(file_path, bucket, key)
+        return f"s3://{bucket}/{key}"
+
+    @classmethod
+    def _upload_remote(cls, file_path: str) -> str:
+        ss = cls._settings()
+        remote_type = (ss.get_setting("backup_remote_type", "") or "").strip().lower()
+        if not remote_type:
+            remote_type = "webdav" if (ss.get_setting("backup_webdav_url", "") or "").strip() else ""
+        if not remote_type or remote_type == "none":
+            return ""
+        if remote_type == "webdav":
+            return cls._upload_webdav(file_path)
+        if remote_type == "ftp":
+            return cls._upload_ftp(file_path)
+        if remote_type == "sftp":
+            return cls._upload_sftp(file_path)
+        if remote_type == "s3":
+            return cls._upload_s3(file_path)
+        raise RuntimeError(f"不支持的远程备份类型: {remote_type}")
+
+    @classmethod
     def _upload_webdav(cls, file_path: str) -> str:
         import requests
         url = (cls._settings().get_setting("backup_webdav_url", "") or "").strip()
@@ -221,7 +335,7 @@ class BackupService:
                 remote_url = ""
                 remote_error = ""
                 try:
-                    remote_url = cls._upload_webdav(final_path)
+                    remote_url = cls._upload_remote(final_path)
                     if remote_url:
                         ss.set_setting("backup_last_remote_status", "ok")
                     else:
@@ -283,6 +397,7 @@ class BackupService:
             "interval_hours": ss.get_setting("backup_interval_hours", "24"),
             "keep_count": ss.get_setting("backup_keep_count", "5"),
             "encrypted": bool(ss.get_setting("backup_password", "")),
+            "remote_type": ss.get_setting("backup_remote_type", "") or "",
             "last_run": ss.get_setting("backup_last_run", ""),
             "last_file": ss.get_setting("backup_last_file", ""),
             "last_status": ss.get_setting("backup_last_status", ""),

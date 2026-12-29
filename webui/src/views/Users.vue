@@ -2,38 +2,38 @@
   <div class="users-page">
     <div class="users-toolbar glass">
       <div>
-        <h3><UserCog :size="20" /> 用户管理</h3>
-        <p class="subtitle">管理账户、角色和每个用户的文件空间配额。首个管理员会自动接收旧数据。</p>
+        <h3><UserCog :size="20" /> {{ $t('users.title') }}</h3>
+        <p class="subtitle">{{ $t('users.subtitle') }}</p>
       </div>
       <button class="btn-primary" @click="openCreate">
-        <UserPlus :size="16" /> 新建用户
+        <UserPlus :size="16" /> {{ $t('users.create') }}
       </button>
     </div>
 
     <div v-if="error" class="error-banner glass">
       <AlertCircle :size="16" />
       <span>{{ error }}</span>
-      <button class="btn-link" @click="load">重试</button>
+      <button class="btn-link" @click="load">{{ $t('users.retry') }}</button>
     </div>
 
     <div class="users-card glass">
       <div class="card-head">
-        <span>共 {{ users.length }} 个用户</span>
+        <span>{{ $t('users.count').replace('{n}', users.length) }}</span>
         <button class="btn-ghost" @click="load" :disabled="loading">
-          <RotateCw :size="14" :class="{ spinning: loading }" /> 刷新
+          <RotateCw :size="14" :class="{ spinning: loading }" /> {{ $t('users.refresh') }}
         </button>
       </div>
       <div class="table-wrap">
         <table class="users-table">
           <thead>
             <tr>
-              <th>用户名</th>
-              <th>显示名</th>
-              <th>角色</th>
-              <th>状态</th>
-              <th>文件配额</th>
-              <th>创建时间</th>
-              <th>操作</th>
+              <th>{{ $t('users.username') }}</th>
+              <th>{{ $t('users.displayName') }}</th>
+              <th>{{ $t('users.role') }}</th>
+              <th>{{ $t('users.status') }}</th>
+              <th>{{ $t('users.quota') }}</th>
+              <th>{{ $t('users.createdAt') }}</th>
+              <th>{{ $t('users.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -41,17 +41,17 @@
               <td><strong>{{ u.username }}</strong></td>
               <td>{{ u.display_name || '-' }}</td>
               <td><span class="role-tag" :class="'role-' + u.role">{{ roleLabel(u.role) }}</span></td>
-              <td><span class="status-tag" :class="{ off: !u.is_active }">{{ u.is_active ? '启用' : '停用' }}</span></td>
-              <td>{{ u.quota_mb ? u.quota_mb + ' MB' : '不限' }}</td>
+              <td><span class="status-tag" :class="{ off: !u.is_active }">{{ u.is_active ? $t('users.enabled') : $t('users.disabled') }}</span></td>
+              <td>{{ u.quota_mb ? u.quota_mb + ' MB' : $t('users.unlimited') }}</td>
               <td class="muted">{{ formatTime(u.created_at) }}</td>
               <td class="actions">
-                <button class="btn-icon" title="编辑" @click="openEdit(u)"><Pencil :size="15" /></button>
-                <button class="btn-icon" title="解除双重验证与通行密钥" @click="resetMfa(u)"><ShieldCheck :size="15" /></button>
-                <button class="btn-icon danger" title="删除" @click="removeUser(u)"><Trash2 :size="15" /></button>
+                <button class="btn-icon" :title="$t('users.edit')" @click="openEdit(u)"><Pencil :size="15" /></button>
+                <button class="btn-icon" :title="$t('users.resetMfa')" @click="resetMfa(u)"><ShieldCheck :size="15" /></button>
+                <button class="btn-icon danger" :title="$t('users.delete')" @click="removeUser(u)"><Trash2 :size="15" /></button>
               </td>
             </tr>
             <tr v-if="!users.length && !loading">
-              <td colspan="7" class="empty">暂无用户</td>
+              <td colspan="7" class="empty">{{ $t('users.empty') }}</td>
             </tr>
           </tbody>
         </table>
@@ -61,51 +61,51 @@
     <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
       <div class="modal-card glass">
         <div class="modal-head">
-          <h4>{{ editing ? '编辑用户' : '新建用户' }}</h4>
+          <h4>{{ editing ? $t('users.editTitle') : $t('users.newTitle') }}</h4>
           <button class="btn-icon" @click="closeModal"><X :size="16" /></button>
         </div>
         <div class="modal-body">
           <div class="field">
-            <label>用户名</label>
+            <label>{{ $t('users.username') }}</label>
             <input v-model.trim="form.username" :disabled="!!editing" placeholder="3-32 位小写字母、数字、_ . -" autocomplete="off" />
             <p v-if="!editing" class="hint">创建后用户名不可修改</p>
           </div>
           <div class="field">
-            <label>显示名</label>
-            <input v-model.trim="form.display_name" placeholder="可选" />
+            <label>{{ $t('users.displayName') }}</label>
+            <input v-model.trim="form.display_name" :placeholder="$t('users.optional')" />
           </div>
           <div class="field-row">
             <div class="field">
-              <label>角色</label>
+              <label>{{ $t('users.role') }}</label>
               <select v-model="form.role">
-                <option value="admin">管理员</option>
-                <option value="editor">编辑者</option>
-                <option value="viewer">查看者</option>
+                <option value="admin">{{ $t('role.admin') }}</option>
+                <option value="editor">{{ $t('role.editor') }}</option>
+                <option value="viewer">{{ $t('role.viewer') }}</option>
               </select>
             </div>
             <div class="field">
-              <label>文件配额（MB）</label>
-              <input v-model="form.quota_mb" type="number" min="0" step="1" placeholder="留空表示不限" />
+              <label>{{ $t('users.quota') }} (MB)</label>
+              <input v-model="form.quota_mb" type="number" min="0" step="1" :placeholder="$t('users.quotaPlaceholder')" />
             </div>
           </div>
           <div class="field">
-            <label>{{ editing ? '新密码（留空则不修改）' : '密码' }}</label>
-            <input v-model="form.password" type="password" autocomplete="new-password" placeholder="至少 6 位" />
+            <label>{{ editing ? $t('users.newPassword') : $t('users.password') }}</label>
+            <input v-model="form.password" type="password" autocomplete="new-password" :placeholder="$t('users.passwordPlaceholder')" />
           </div>
           <label v-if="editing" class="check-row">
-            <input type="checkbox" v-model="form.is_active" /> 启用此用户
+            <input type="checkbox" v-model="form.is_active" /> {{ $t('users.activeUser') }}
           </label>
           <div class="role-help">
-            <div><b>管理员</b>：全部权限、用户和系统设置</div>
-            <div><b>编辑者</b>：联系人和日程读写、文件管理，不能修改设置或用户</div>
-            <div><b>查看者</b>：只能查看数据和下载文件</div>
+            <div><b>{{ $t('role.admin') }}</b>: {{ $t('users.adminHelp') }}</div>
+            <div><b>{{ $t('role.editor') }}</b>: {{ $t('users.editorHelp') }}</div>
+            <div><b>{{ $t('role.viewer') }}</b>: {{ $t('users.viewerHelp') }}</div>
           </div>
           <p v-if="formError" class="form-error"><AlertCircle :size="14" /> {{ formError }}</p>
         </div>
         <div class="modal-actions">
-          <button class="btn-ghost" @click="closeModal">取消</button>
+          <button class="btn-ghost" @click="closeModal">{{ $t('users.cancel') }}</button>
           <button class="btn-primary" :disabled="saving" @click="save">
-            <Save :size="15" :class="{ spinning: saving }" /> {{ saving ? '保存中...' : '保存' }}
+            <Save :size="15" :class="{ spinning: saving }" /> {{ saving ? $t('users.saving') : $t('users.save') }}
           </button>
         </div>
       </div>
@@ -131,7 +131,7 @@ export default {
   async mounted() { await this.load() },
   methods: {
     roleLabel(role) {
-      return { admin: '管理员', editor: '编辑者', viewer: '查看者' }[role] || role
+      return { admin: this.$t('role.admin'), editor: this.$t('role.editor'), viewer: this.$t('role.viewer') }[role] || role
     },
     formatTime(value) {
       if (!value) return '-'

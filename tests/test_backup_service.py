@@ -46,6 +46,23 @@ class TestBackupService(unittest.TestCase):
         self.assertTrue(status["encrypted"])
         self.assertTrue(status["files"])
 
+    def test_remote_upload_dispatch_and_error_status(self):
+        from unittest.mock import patch
+        with patch.object(BackupService, "_upload_remote", return_value="sftp://host/backups/a.zip"):
+            res = BackupService().run_backup("manual")
+            self.assertEqual(res.get("remote_url"), "sftp://host/backups/a.zip")
+        with patch.object(BackupService, "_upload_remote", side_effect=RuntimeError("boom")):
+            res = BackupService().run_backup("manual")
+            self.assertEqual(res.get("remote_error"), "boom")
+            status = BackupService.status()
+            self.assertIn("上传失败", status["remote_status"])
+
+    def test_remote_type_dispatch_without_config(self):
+        ss = SettingsService()
+        ss.set_setting("backup_remote_type", "")
+        ss.set_setting("backup_webdav_url", "")
+        self.assertEqual(BackupService._upload_remote("x.zip"), "")
+
     def test_unencrypted_backup_and_retention(self):
         ss = SettingsService()
         ss.set_setting("backup_password", "")

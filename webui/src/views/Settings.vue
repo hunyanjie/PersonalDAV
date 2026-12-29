@@ -418,18 +418,83 @@
                 <label>加密密码（留空不加密）</label>
                 <input type="password" v-model="backupForm.password" :placeholder="backupPasswordSet ? '已设置，留空保持不变' : '输入加密密码'" @change="saveBackupPassword('backup_password', backupForm.password)" />
               </div>
-              <div class="form-item full">
-                <label>远程 WebDAV 目录地址（可选，上传到该目录）</label>
-                <input v-model="backupForm.webdav_url" placeholder="https://dav.example.com/backups" @change="saveBackupField('backup_webdav_url', backupForm.webdav_url)" />
-              </div>
               <div class="form-item">
-                <label>远程用户名</label>
-                <input v-model="backupForm.webdav_username" @change="saveBackupField('backup_webdav_username', backupForm.webdav_username)" />
+                <label>远程备份目标</label>
+                <select v-model="backupForm.remote_type" @change="saveBackupField('backup_remote_type', backupForm.remote_type)">
+                  <option value="">不启用</option>
+                  <option value="webdav">WebDAV</option>
+                  <option value="ftp">FTP / FTPS</option>
+                  <option value="sftp">SFTP</option>
+                  <option value="s3">S3（使用 S3 插件配置）</option>
+                </select>
               </div>
-              <div class="form-item">
-                <label>远程密码</label>
-                <input type="password" v-model="backupForm.webdav_password" :placeholder="backupWebdavPasswordSet ? '已设置，留空保持不变' : '远程密码'" @change="saveBackupPassword('backup_webdav_password', backupForm.webdav_password)" />
-              </div>
+              <template v-if="backupForm.remote_type === 'webdav'">
+                <div class="form-item full">
+                  <label>WebDAV 目录地址</label>
+                  <input v-model="backupForm.webdav_url" placeholder="https://dav.example.com/backups" @change="saveBackupField('backup_webdav_url', backupForm.webdav_url)" />
+                </div>
+                <div class="form-item">
+                  <label>WebDAV 用户名</label>
+                  <input v-model="backupForm.webdav_username" @change="saveBackupField('backup_webdav_username', backupForm.webdav_username)" />
+                </div>
+                <div class="form-item">
+                  <label>WebDAV 密码</label>
+                  <input type="password" v-model="backupForm.webdav_password" :placeholder="backupWebdavPasswordSet ? '已设置，留空保持不变' : '远程密码'" @change="saveBackupPassword('backup_webdav_password', backupForm.webdav_password)" />
+                </div>
+              </template>
+              <template v-if="backupForm.remote_type === 'ftp'">
+                <div class="form-item">
+                  <label>FTP 服务器</label>
+                  <input v-model="backupForm.ftp_host" @change="saveBackupField('backup_ftp_host', backupForm.ftp_host)" />
+                </div>
+                <div class="form-item">
+                  <label>FTP 端口</label>
+                  <input type="number" v-model="backupForm.ftp_port" @change="saveBackupField('backup_ftp_port', backupForm.ftp_port)" />
+                </div>
+                <div class="form-item">
+                  <label>FTP 用户名</label>
+                  <input v-model="backupForm.ftp_username" @change="saveBackupField('backup_ftp_username', backupForm.ftp_username)" />
+                </div>
+                <div class="form-item">
+                  <label>FTP 密码</label>
+                  <input type="password" v-model="backupForm.ftp_password" :placeholder="backupFtpPasswordSet ? '已设置，留空保持不变' : 'FTP 密码'" @change="saveBackupPassword('backup_ftp_password', backupForm.ftp_password)" />
+                </div>
+                <div class="form-item">
+                  <label>FTP 远程目录</label>
+                  <input v-model="backupForm.ftp_path" @change="saveBackupField('backup_ftp_path', backupForm.ftp_path)" />
+                </div>
+                <div class="form-item">
+                  <label class="checkbox-label"><input type="checkbox" v-model="backupForm.ftp_tls" @change="saveBackupField('backup_ftp_tls', backupForm.ftp_tls ? 'True' : 'False')" /> 使用 TLS / FTPS</label>
+                </div>
+              </template>
+              <template v-if="backupForm.remote_type === 'sftp'">
+                <div class="form-item">
+                  <label>SFTP 服务器</label>
+                  <input v-model="backupForm.sftp_host" @change="saveBackupField('backup_sftp_host', backupForm.sftp_host)" />
+                </div>
+                <div class="form-item">
+                  <label>SFTP 端口</label>
+                  <input type="number" v-model="backupForm.sftp_port" @change="saveBackupField('backup_sftp_port', backupForm.sftp_port)" />
+                </div>
+                <div class="form-item">
+                  <label>SFTP 用户名</label>
+                  <input v-model="backupForm.sftp_username" @change="saveBackupField('backup_sftp_username', backupForm.sftp_username)" />
+                </div>
+                <div class="form-item">
+                  <label>SFTP 密码</label>
+                  <input type="password" v-model="backupForm.sftp_password" :placeholder="backupSftpPasswordSet ? '已设置，留空保持不变' : 'SFTP 密码'" @change="saveBackupPassword('backup_sftp_password', backupForm.sftp_password)" />
+                </div>
+                <div class="form-item">
+                  <label>SFTP 远程目录</label>
+                  <input v-model="backupForm.sftp_path" @change="saveBackupField('backup_sftp_path', backupForm.sftp_path)" />
+                </div>
+              </template>
+              <template v-if="backupForm.remote_type === 's3'">
+                <div class="form-item full">
+                  <label>S3 备份前缀目录（Endpoint / 存储桶等使用 S3 插件配置）</label>
+                  <input v-model="backupForm.s3_prefix" @change="saveBackupField('backup_s3_prefix', backupForm.s3_prefix)" />
+                </div>
+              </template>
             </div>
             <div class="backup-actions">
               <button class="btn-sm btn-primary" @click="runBackupNow" :disabled="backupRunning">
@@ -756,10 +821,15 @@ export default {
     backupStatus: {},
     backupForm: {
       enabled: false, interval_hours: '24', keep_count: '5', dir: '', password: '',
-      webdav_url: '', webdav_username: '', webdav_password: '',
+      remote_type: '', webdav_url: '', webdav_username: '', webdav_password: '',
+      ftp_host: '', ftp_port: '21', ftp_username: '', ftp_password: '', ftp_path: 'backups', ftp_tls: false,
+      sftp_host: '', sftp_port: '22', sftp_username: '', sftp_password: '', sftp_path: 'backups',
+      s3_prefix: 'backups',
     },
     backupPasswordSet: false,
     backupWebdavPasswordSet: false,
+    backupFtpPasswordSet: false,
+    backupSftpPasswordSet: false,
     backupRunning: false,
     ffmpegStatus: {},
     ffmpegPath: '',
@@ -843,12 +913,27 @@ export default {
           keep_count: raw.backup_keep_count || '5',
           dir: raw.backup_dir || '',
           password: '',
+          remote_type: raw.backup_remote_type || '',
           webdav_url: raw.backup_webdav_url || '',
           webdav_username: raw.backup_webdav_username || '',
           webdav_password: '',
+          ftp_host: raw.backup_ftp_host || '',
+          ftp_port: raw.backup_ftp_port || '21',
+          ftp_username: raw.backup_ftp_username || '',
+          ftp_password: '',
+          ftp_path: raw.backup_ftp_path || 'backups',
+          ftp_tls: String(raw.backup_ftp_tls || 'False').toLowerCase() === 'true',
+          sftp_host: raw.backup_sftp_host || '',
+          sftp_port: raw.backup_sftp_port || '22',
+          sftp_username: raw.backup_sftp_username || '',
+          sftp_password: '',
+          sftp_path: raw.backup_sftp_path || 'backups',
+          s3_prefix: raw.backup_s3_prefix || 'backups',
         }
         this.backupPasswordSet = !!raw.backup_password && raw.backup_password !== '********'
         this.backupWebdavPasswordSet = !!raw.backup_webdav_password && raw.backup_webdav_password !== '********'
+        this.backupFtpPasswordSet = !!raw.backup_ftp_password && raw.backup_ftp_password !== '********'
+        this.backupSftpPasswordSet = !!raw.backup_sftp_password && raw.backup_sftp_password !== '********'
         if (processed.file_version_limit === undefined) processed.file_version_limit = '20'
         if (processed.file_version_total_mb === undefined) processed.file_version_total_mb = '1024'
         this.editableDefs.forEach(d => {
@@ -886,7 +971,9 @@ export default {
       try {
         await api.updateSetting(key, value)
         if (key === 'backup_password') { this.backupPasswordSet = true; this.backupForm.password = '' }
-        else { this.backupWebdavPasswordSet = true; this.backupForm.webdav_password = '' }
+        else if (key === 'backup_webdav_password') { this.backupWebdavPasswordSet = true; this.backupForm.webdav_password = '' }
+        else if (key === 'backup_ftp_password') { this.backupFtpPasswordSet = true; this.backupForm.ftp_password = '' }
+        else if (key === 'backup_sftp_password') { this.backupSftpPasswordSet = true; this.backupForm.sftp_password = '' }
         window.showToast('备份密码已保存', 'success')
       } catch (e) { window.showToast('保存失败：' + ((e && e.message) || e), 'error') }
     },
