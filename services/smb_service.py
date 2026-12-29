@@ -99,12 +99,18 @@ class SMBService:
                 os.makedirs(mount_point, exist_ok=True)
             except OSError as e:
                 return {"success": False, "error": f"创建挂载点目录失败: {e}"}
+            try:
+                from services.user_context import current_user_id
+                owner_id = current_user_id() or ""
+            except Exception:
+                owner_id = ""
             self._mounts[mount_point] = {
                 "server": server,
                 "share": share,
                 "mount_point": mount_point,
                 "username": username,
                 "password": password,
+                "owner_id": owner_id,
             }
             logger.info(f"SMB share mounted: {server}/{share} -> {mount_point}")
             return {"success": True, "data": self._mounts[mount_point].copy()}

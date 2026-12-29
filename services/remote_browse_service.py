@@ -25,6 +25,21 @@ def _safe_relative(path: str) -> str:
     return value if value != "/" else "/"
 
 
+def _owner_visible(owner: str | None, entry_owner: str) -> bool:
+    if owner is None:
+        return True
+    if entry_owner == owner:
+        return True
+    if not entry_owner:
+        try:
+            from services.user_service import UserService
+            admin = UserService().get_admin()
+            return bool(admin and admin["id"] == owner)
+        except Exception:
+            return False
+    return False
+
+
 class RemoteBrowseService:
     _instance: "RemoteBrowseService | None" = None
 
@@ -37,14 +52,22 @@ class RemoteBrowseService:
     def connections(self) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = []
         try:
+            from services.user_context import current_user_id
+            owner_id = current_user_id()
+        except Exception:
+            owner_id = None
+        try:
             rows = Database().query(
-                "SELECT id, protocol, server, port, username, password, encoding, label "
+                "SELECT id, protocol, server, port, username, password, encoding, label, owner_id "
                 "FROM remote_connections ORDER BY id DESC"
             )
         except Exception:
             rows = []
         for row in rows:
-            conn_id, protocol, server, port, username, password, encoding, label = row
+            conn_id, protocol, server, port, username, password, encoding, label = row[:8]
+            row_owner = row[8] if len(row) > 8 else ""
+            if not _owner_visible(owner_id, row_owner or ""):
+                continue
             protocol = (protocol or "FTP").upper()
             name = label or f"{protocol}://{server}"
             try:
@@ -66,6 +89,8 @@ class RemoteBrowseService:
             from services.smb_service import SMBService
             mounted = SMBService().get_mounted_shares()
             for idx, item in enumerate(mounted.get("data", [])):
+                if not _owner_visible(owner_id, item.get("owner_id", "") or ""):
+                    continue
                 point = item.get("mount_point") or f"/mnt/smb/{idx}"
                 result.append({
                     "key": f"smb-{hashlib.sha1(point.encode('utf-8')).hexdigest()[:10]}",

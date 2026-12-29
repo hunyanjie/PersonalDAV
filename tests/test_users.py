@@ -142,6 +142,30 @@ class TestUsers(unittest.TestCase):
             Database.reset()
             init_temp_db("pdav-users-restore-")
 
+    def test_remote_connections_are_isolated_by_user(self):
+        from services.remote_browse_service import RemoteBrowseService
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor")
+        db = Database()
+        db.execute(
+            "INSERT INTO remote_connections (protocol, server, port, username, password, encoding, label, owner_id) "
+            "VALUES ('FTP','admin.local',21,'admin','','utf-8','Admin FTP',?)",
+            (admin["id"],),
+        )
+        db.execute(
+            "INSERT INTO remote_connections (protocol, server, port, username, password, encoding, label, owner_id) "
+            "VALUES ('FTP','editor.local',21,'editor','','utf-8','Editor FTP',?)",
+            (editor["id"],),
+        )
+        RemoteBrowseService._instance = None
+        with user_context(admin["id"]):
+            names = [c["name"] for c in RemoteBrowseService().connections()]
+            self.assertEqual(names, ["Admin FTP"])
+        with user_context(editor["id"]):
+            names = [c["name"] for c in RemoteBrowseService().connections()]
+            self.assertEqual(names, ["Editor FTP"])
+
     def test_deleted_user_tokens_are_removed(self):
         from services.api_token_service import ApiTokenService
         us = UserService()

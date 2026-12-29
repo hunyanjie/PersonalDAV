@@ -181,6 +181,7 @@ class UserService:
             self._db().execute("UPDATE contacts SET owner_id=? WHERE owner_id IS NULL OR owner_id=''", (user_id,))
             self._db().execute("UPDATE events SET owner_id=? WHERE owner_id IS NULL OR owner_id=''", (user_id,))
             self._db().execute("UPDATE api_tokens SET user_id=? WHERE user_id IS NULL OR user_id=''", (user_id,))
+            self._db().execute("UPDATE remote_connections SET owner_id=? WHERE owner_id IS NULL OR owner_id=''", (user_id,))
             try:
                 from services.settings_service import SettingsService
                 SettingsService().set_setting("multi_user_enabled", "True")

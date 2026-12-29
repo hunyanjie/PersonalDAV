@@ -155,6 +155,8 @@ class Database:
         for table in ['contacts', 'events']:
             try: c.execute(f"ALTER TABLE {table} ADD COLUMN owner_id TEXT DEFAULT ''")
             except Exception: pass
+        try: c.execute("ALTER TABLE remote_connections ADD COLUMN owner_id TEXT DEFAULT ''")
+        except Exception: pass
         try: c.execute("ALTER TABLE api_tokens ADD COLUMN user_id TEXT DEFAULT ''")
         except Exception: pass
         try: c.execute("ALTER TABLE auth_logs ADD COLUMN user_id TEXT DEFAULT ''")
@@ -265,7 +267,8 @@ class Database:
                       password TEXT,
                       encoding TEXT,
                       label TEXT,
-                      created_at TEXT)''')
+                      created_at TEXT,
+                      owner_id TEXT DEFAULT '')''')
 
         # API 令牌表 (v3.4，v4.0 绑定用户)
         c.execute('''CREATE TABLE IF NOT EXISTS api_tokens
