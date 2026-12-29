@@ -43,6 +43,7 @@ plugins/
 - `ctx.on(event_type, callback)`：订阅 EventBus，返回取消订阅函数
 - `ctx.emit(event_type, *args, **kwargs)`：发布事件
 - `ctx.get_setting(key, default)`：读取设置
+- `ctx.vfs`：VFS 管理器，可通过 `ctx.vfs.register_provider("/@cloud", provider)` 注册云盘等自定义存储
 - `ctx.plugin_dir` / `ctx.data_dir`：插件目录和数据目录
 - `ctx.log(message, level="info")`：写日志
 

@@ -11,6 +11,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 ## 功能特性
 
 - 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化，默认关闭按需启用（v4.0 新增）
+- 🗂️ **VFS 统一文件抽象层** — 本地挂载和 SMB/FTP/FTPS/SFTP/WebDAV 远程连接统一到同一套文件接口，远程保持只读，后续云盘可作为插件 Provider 接入（v4.0 新增）
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
 - 📇 **名片识别** — 网页、桌面端、正式 EXE 和正式 Docker 镜像都支持上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；源码运行可按需安装 OCR 依赖，功能默认关闭（v3.5 新增）
@@ -165,7 +166,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（117 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（123 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -280,7 +281,13 @@ python tests/run_all.py
 
 程序启动时会扫描 `plugins/` 目录（打包版为 EXE 同目录）。每个插件一个子目录，默认主文件为 `main.py`；可用 `plugin.json` 的 `entry`（兼容 `main`）指定其他文件或子目录入口（如 `src/plugin/main.py`）。入口支持 `on_load(ctx)` / `register(ctx)` / `setup(ctx)`，通过 `ctx.on(event_type, callback)` 监听事件总线。
 
-插件默认不启用，在设置 `enabled_plugins` 中填写插件 ID（JSON 数组或逗号分隔），或在 `plugin.json` 中设置 `enabled_by_default: true`。示例插件在 `plugins/example_plugin/`，默认不加载。详细说明见 `plugins/README.md`。
+插件默认不启用，在设置 `enabled_plugins` 中填写插件 ID（JSON 数组或逗号分隔），或在 `plugin.json` 中设置 `enabled_by_default: true`。示例插件在 `plugins/example_plugin/`，默认不加载。插件可通过 `ctx.vfs.register_provider(prefix, provider)` 注册云盘等自定义存储。详细说明见 `plugins/README.md`。
+
+## VFS 统一文件抽象层
+
+v4.0 新增 `services/vfs/`。本地挂载使用 `/...` 路径，远程连接使用 `/@remote/<连接>/<路径>`；文件管理的列表、预览、下载和媒体读取都通过 VFS 访问。远程 Provider 为只读，写入会返回明确错误。
+
+插件和未来的云盘存储可以通过 `ctx.vfs.register_provider(prefix, provider)` 注册自己的前缀和 Provider；`provider` 实现 `list`、`stat`、`materialize` 等方法即可，所有路径都会经过统一的越界检查。
 
 ## MCP 可用工具
 
@@ -494,7 +501,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 117 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 123 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程
