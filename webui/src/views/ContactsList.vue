@@ -106,9 +106,9 @@
         <button :disabled="(page + 1) * pageSize >= total" @click="page++" class="btn-page"><ChevronRight :size="18" /></button>
       </div>
       <select class="page-size-select" v-model.number="localPageSize" @change="changePageSize">
-        <option :value="50">50 条/页</option>
-        <option :value="100">100 条/页</option>
-        <option :value="200">200 条/页</option>
+        <option :value="50">{{ $t('contacts.perPage').replace('{n}', 50) }}</option>
+        <option :value="100">{{ $t('contacts.perPage').replace('{n}', 100) }}</option>
+        <option :value="200">{{ $t('contacts.perPage').replace('{n}', 200) }}</option>
       </select>
     </div>
   </div>

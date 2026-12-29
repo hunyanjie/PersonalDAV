@@ -298,7 +298,7 @@
                       :class="{ folded: line.folded }" :data-line="line.index">
                       <span v-if="textLineNumbers" class="code-line-number">{{ line.number }}</span>
                       <button v-if="line.foldable" class="code-fold-toggle" @click.stop="toggleFold(line.index)"
-                        :title="line.folded ? '展开' : '折叠'">
+                        :title="line.folded ? $t('files.fold') : $t('files.unfold')">
                         <ChevronRight v-if="line.folded" :size="13" />
                         <ChevronDown v-else :size="13" />
                       </button>
@@ -312,10 +312,10 @@
             <aside v-if="textSidebarOpen" class="editor-sidebar">
               <div class="editor-sidebar-head">
                 <button class="sidebar-tab" :class="{ active: textSidebarTab === 'outline' }"
-                  @click="textSidebarTab = 'outline'"><ListTree :size="14" /> 大纲</button>
+                  @click="textSidebarTab = 'outline'"><ListTree :size="14" /> {{ $t('files.outline') }}</button>
                 <button class="sidebar-tab" :class="{ active: textSidebarTab === 'functions' }"
-                  @click="textSidebarTab = 'functions'"><Braces :size="14" /> 函数</button>
-                <button class="btn-icon-soft sidebar-close" @click="textSidebarOpen = false" title="关闭侧栏"><X :size="14" /></button>
+                  @click="textSidebarTab = 'functions'"><Braces :size="14" /> {{ $t('files.functions') }}</button>
+                <button class="btn-icon-soft sidebar-close" @click="textSidebarOpen = false" :title="$t('files.closeSidebar')"><X :size="14" /></button>
               </div>
               <div class="editor-sidebar-body">
                 <template v-if="textSidebarTab === 'outline'">
@@ -324,7 +324,7 @@
                     <span class="sidebar-item-name">{{ item.title }}</span>
                     <span class="sidebar-item-line">{{ item.line }}</span>
                   </button>
-                  <p v-if="!textOutline.length" class="sidebar-empty">当前文件没有 Markdown 标题</p>
+                  <p v-if="!textOutline.length" class="sidebar-empty">{{ $t('files.noHeadings') }}</p>
                 </template>
                 <template v-else>
                   <button v-for="item in textFunctions" :key="'f' + item.line" class="sidebar-item"
@@ -333,25 +333,25 @@
                     <span class="sidebar-item-name">{{ item.name }}</span>
                     <span class="sidebar-item-line">{{ item.line }}</span>
                   </button>
-                  <p v-if="!textFunctions.length" class="sidebar-empty">当前文件没有识别到函数</p>
+                  <p v-if="!textFunctions.length" class="sidebar-empty">{{ $t('files.noFunctions') }}</p>
                 </template>
               </div>
             </aside>
           </div>
           <div class="preview-footer editor-footer">
             <span class="editor-meta">
-              <select v-model="textEncoding" class="encoding-select" title="保存编码">
+              <select v-model="textEncoding" class="encoding-select" :title="$t('files.saveEncoding')">
                 <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ encodingLabel(enc) }}</option>
               </select>
-              · {{ $tr(textLanguageLabel) }} · {{ textContent.length }} {{ $tr('字符') }} · {{ textContent.split('\n').length }} {{ $tr('行') }} · {{ textLineEnding }}
+              · {{ $tr(textLanguageLabel) }} · {{ textContent.length }} {{ $t('files.charsUnit') }} · {{ textContent.split('\n').length }} {{ $t('files.linesUnit') }} · {{ textLineEnding }}
             </span>
-            <span v-if="textItem.remote" class="editor-meta">{{ $tr('远程文件为只读预览') }}</span>
+            <span v-if="textItem.remote" class="editor-meta">{{ $t('files.remoteReadonly') }}</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
-              <Save :size="14" /> {{ textSaving ? $tr('保存中...') : $tr('保存') }}
+              <Save :size="14" /> {{ textSaving ? $t('files.saving') : $t('files.save') }}
             </button>
-            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">{{ $tr('预览') }}</button>
-            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> {{ $tr('编辑') }}</button>
-            <button class="btn-sm" @click="closeText">{{ $tr('关闭') }}</button>
+            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">{{ $t('files.preview') }}</button>
+            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> {{ $t('files.edit') }}</button>
+            <button class="btn-sm" @click="closeText">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -363,7 +363,7 @@
         <div class="preview-dialog glass no-transition video-dialog">
           <div class="preview-header">
             <h3><FileVideo :size="18" /> {{ videoItem.name }}</h3>
-            <button class="btn-icon-soft" @click="closeVideo" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft" @click="closeVideo" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="preview-body video-body">
             <template v-if="videoMode === 'flash'">
@@ -416,7 +416,7 @@
         <div class="preview-dialog glass no-transition audio-dialog">
           <div class="preview-header audio-header">
             <h3><FileMusic :size="18" /> {{ audioItem.name }}</h3>
-            <button class="btn-icon-soft audio-close" @click="closeAudio" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft audio-close" @click="closeAudio" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="audio-body">
             <div class="audio-main">
@@ -439,7 +439,7 @@
                 @ended="onAudioEnded" @error="onAudioError"></audio>
 
               <input class="audio-seek" type="range" min="0" max="100" step="0.1"
-                :value="audioProgress" @input="seekAudio" aria-label="播放进度" />
+                :value="audioProgress" @input="seekAudio" :aria-label="$t('files.playProgress')" />
               <div class="audio-times">
                 <span>{{ formatTime(audioCurrentTime) }}</span>
                 <span>{{ audioDuration > 0 ? formatTime(audioDuration) : '--:--' }}</span>
@@ -467,7 +467,7 @@
                     <Volume2 v-else :size="17" />
                   </button>
                   <input type="range" min="0" max="1" step="0.05" :value="audioVolume"
-                    @input="setAudioVolume" aria-label="音量" />
+                    @input="setAudioVolume" :aria-label="$t('files.volume')" />
                 </div>
               </div>
 
@@ -512,7 +512,7 @@
         <div class="preview-dialog glass no-transition archive-dialog">
           <div class="preview-header">
             <h3><Archive :size="18" /> {{ archiveItem.name }}</h3>
-            <button class="btn-icon-soft" @click="closeArchive" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft" @click="closeArchive" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="archive-toolbar">
             <input v-model="archiveFilter" class="archive-filter" :placeholder="$t('files.archiveFilter')" />
@@ -577,7 +577,7 @@
               <component :is="cardKind === 'contact' ? 'Contact' : 'CalendarClock'" :size="18" />
               {{ cardItem.name }}
             </h3>
-            <button class="btn-icon-soft" @click="closeCard" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft" @click="closeCard" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="preview-body card-body">
             <div v-if="cardLoading" class="preview-error">{{ $t('files.parsingCard') }}</div>
@@ -681,7 +681,7 @@
                   <ChevronDown v-else :size="12" />
                 </span>
               </th>
-              <th class="col-actions">操作</th>
+              <th class="col-actions">{{ $t('files.actions') }}</th>
             </tr>
           </thead>
           <transition-group tag="tbody" name="list">

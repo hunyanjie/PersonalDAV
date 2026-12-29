@@ -23,14 +23,14 @@
             <label>{{ $t('login.setupUsername') }}</label>
             <div class="input-wrapper">
               <User :size="18" class="input-icon" />
-              <input v-model="setupUsername" type="text" autocomplete="username" placeholder="3-32 位小写字母、数字、_ . -" />
+              <input v-model="setupUsername" type="text" autocomplete="username" :placeholder="$t('login.setupUsernamePlaceholder')" />
             </div>
           </div>
           <div class="input-group">
             <label>{{ $t('login.setupDisplay') }}</label>
             <div class="input-wrapper">
               <User :size="18" class="input-icon" />
-              <input v-model="setupDisplay" type="text" placeholder="例如：管理员" />
+              <input v-model="setupDisplay" type="text" :placeholder="$t('login.setupDisplayPlaceholder')" />
             </div>
           </div>
           <div class="input-group">

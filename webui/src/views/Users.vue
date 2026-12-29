@@ -67,8 +67,8 @@
         <div class="modal-body">
           <div class="field">
             <label>{{ $t('users.username') }}</label>
-            <input v-model.trim="form.username" :disabled="!!editing" placeholder="3-32 位小写字母、数字、_ . -" autocomplete="off" />
-            <p v-if="!editing" class="hint">创建后用户名不可修改</p>
+            <input v-model.trim="form.username" :disabled="!!editing" :placeholder="$t('users.usernamePlaceholder')" autocomplete="off" />
+            <p v-if="!editing" class="hint">{{ $t('users.usernameHint') }}</p>
           </div>
           <div class="field">
             <label>{{ $t('users.displayName') }}</label>

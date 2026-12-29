@@ -2,55 +2,55 @@
   <div class="edit-page">
     <div class="form-card glass">
       <div class="form-header">
-        <h3>{{ isNew ? '新建联系人' : '编辑联系人' }}</h3>
-        <p class="form-subtitle">填写联系人详细信息并同步到云端</p>
+        <h3>{{ isNew ? $t('contact.new') : $t('contact.edit') }}</h3>
+        <p class="form-subtitle">{{ $t('contact.subtitle') }}</p>
       </div>
       
       <form @submit.prevent="save">
         <div class="form-grid">
           <div class="form-item full" :class="{ focused: focusedField === 'name' }">
-            <label>姓名</label>
-            <input v-model="form.full_name" required placeholder="例如：张三" @focus="focusedField='name'" @blur="focusedField=null" />
-            <span v-if="form.full_name && form.full_name.length < 2" class="field-error">姓名至少 2 个字符</span>
+            <label>{{ $t('contact.name') }}</label>
+            <input v-model="form.full_name" required :placeholder="$t('contact.namePlaceholder')" @focus="focusedField='name'" @blur="focusedField=null" />
+            <span v-if="form.full_name && form.full_name.length < 2" class="field-error">{{ $t('contact.nameError') }}</span>
           </div>
           <div class="form-item" :class="{ focused: focusedField === 'email' }">
-            <label>邮箱</label>
+            <label>{{ $t('contact.email') }}</label>
             <input v-model="form.email" type="email" placeholder="example@mail.com" @focus="focusedField='email'" @blur="focusedField=null" />
-            <span v-if="form.email && !isValidEmail" class="field-error">邮箱格式不正确</span>
+            <span v-if="form.email && !isValidEmail" class="field-error">{{ $t('contact.emailError') }}</span>
           </div>
           <div class="form-item" :class="{ focused: focusedField === 'phone' }">
-            <label>电话</label>
-            <input v-model="form.phone" placeholder="手机或座机号码" @focus="focusedField='phone'" @blur="focusedField=null" />
+            <label>{{ $t('contact.phone') }}</label>
+            <input v-model="form.phone" :placeholder="$t('contact.phonePlaceholder')" @focus="focusedField='phone'" @blur="focusedField=null" />
           </div>
           <div class="form-item" :class="{ focused: focusedField === 'groups' }">
-            <label>分组</label>
-            <input v-model="form.groups" placeholder="朋友;同事;家人 (分号分隔)" @focus="focusedField='groups'" @blur="focusedField=null" />
+            <label>{{ $t('contact.groups') }}</label>
+            <input v-model="form.groups" :placeholder="$t('contact.groupsPlaceholder')" @focus="focusedField='groups'" @blur="focusedField=null" />
           </div>
           <div class="form-item" :class="{ focused: focusedField === 'org' }">
-            <label>组织</label>
-            <input v-model="form.org" placeholder="公司或学校名称" @focus="focusedField='org'" @blur="focusedField=null" />
+            <label>{{ $t('contact.org') }}</label>
+            <input v-model="form.org" :placeholder="$t('contact.orgPlaceholder')" @focus="focusedField='org'" @blur="focusedField=null" />
           </div>
           <div class="form-item full" :class="{ focused: focusedField === 'address' }">
-            <label>地址</label>
-            <input v-model="form.address" placeholder="详细居住或办公地址" @focus="focusedField='address'" @blur="focusedField=null" />
+            <label>{{ $t('contact.address') }}</label>
+            <input v-model="form.address" :placeholder="$t('contact.addressPlaceholder')" @focus="focusedField='address'" @blur="focusedField=null" />
           </div>
           <div class="form-item full" :class="{ focused: focusedField === 'note' }">
-            <label>备注</label>
-            <textarea v-model="form.note" rows="3" placeholder="添加一些额外的信息..." @focus="focusedField='note'" @blur="focusedField=null"></textarea>
+            <label>{{ $t('contact.note') }}</label>
+            <textarea v-model="form.note" rows="3" :placeholder="$t('contact.notePlaceholder')" @focus="focusedField='note'" @blur="focusedField=null"></textarea>
           </div>
         </div>
 
         <!-- Avatar -->
         <div class="section-block">
-          <h4 class="section-title">头像</h4>
+          <h4 class="section-title">{{ $t('contact.avatar') }}</h4>
           <div class="avatar-row">
             <div class="avatar-preview">
               <img v-if="avatarUrl" :src="avatarUrl" class="avatar-img" />
               <div v-else class="avatar-placeholder">{{ (form.full_name||'?')[0] }}</div>
             </div>
             <div>
-              <button type="button" class="btn-sm" @click="uploadAvatar"><Upload :size="16" /> 选择图片</button>
-              <button v-if="avatarUrl" type="button" class="btn-sm" @click="removeAvatar" style="margin-left:8px;">移除</button>
+              <button type="button" class="btn-sm" @click="uploadAvatar"><Upload :size="16" /> {{ $t('contact.chooseImage') }}</button>
+              <button v-if="avatarUrl" type="button" class="btn-sm" @click="removeAvatar" style="margin-left:8px;">{{ $t('contact.remove') }}</button>
             </div>
           </div>
         </div>
@@ -59,9 +59,9 @@
           <button type="submit" class="btn-primary" :disabled="saving">
             <Save :size="18" v-if="!saving" />
             <span v-else class="spinning-icon">⏳</span>
-            {{ saving ? '正在保存...' : '保存联系人' }}
+            {{ saving ? $t('contact.saving') : $t('contact.save') }}
           </button>
-          <router-link to="/contacts" class="btn-cancel">取消</router-link>
+          <router-link to="/contacts" class="btn-cancel">{{ $t('contact.cancel') }}</router-link>
         </div>
       </form>
     </div>

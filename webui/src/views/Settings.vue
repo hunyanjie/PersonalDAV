@@ -246,13 +246,13 @@
                     </div>
                     <div v-else style="font-size:13px; font-weight:500; display:flex; align-items:center; gap:8px;">
                       <span>{{ t.note || t.id.slice(0,8)+'…' }}</span>
-                      <button class="btn-inline-edit" @click="startEditTokenNote(t)" title="修改备注"><Pencil :size="12" /></button>
+                      <button class="btn-inline-edit" @click="startEditTokenNote(t)" :title="$t('set.editNote')"><Pencil :size="12" /></button>
                     </div>
                     <div style="font-size:11px; color:var(--text-muted); display:flex; gap:8px; flex-wrap:wrap;">
                       <span v-for="s in t.scopes" :key="s" class="scope-badge">{{ s }}</span>
-                      <span v-if="t.expires_at" style="color:#e67e22;">到期 {{ t.expires_at.slice(0,10) }}</span>
+                      <span v-if="t.expires_at" style="color:#e67e22;">{{ $t('set.expiresOn').replace('{date}', t.expires_at.slice(0,10)) }}</span>
                       <span v-else style="color:#27ae60;">{{ $t('set.neverExpires') }}</span>
-                      <span v-if="t.last_used_at">上次使用 {{ t.last_used_at.slice(0,10) }}</span>
+                      <span v-if="t.last_used_at">{{ $t('set.lastUsed').replace('{date}', t.last_used_at.slice(0,10)) }}</span>
                     </div>
                   </div>
                   <div class="setting-control">
@@ -309,8 +309,8 @@
                         <input :value="newTokenResult.token" readonly style="flex:1; font-family:monospace; font-size:12px; padding:8px; border:1px solid var(--brand); border-radius:4px; background:var(--bg-hover);" @click="$event.target.select()" />
                         <button class="btn-sm" @click="copyToken(newTokenResult.token)" style="white-space:nowrap;">{{ $t('set.copy') }}</button>
                       </div>
-                      <p style="font-size:11px; color:var(--text-muted);">权限: {{ newTokenResult.scopes.join(', ') }}</p>
-                      <p v-if="newTokenResult.expires_at" style="font-size:11px; color:var(--text-muted);">到期: {{ newTokenResult.expires_at.slice(0,10) }}</p>
+                      <p style="font-size:11px; color:var(--text-muted);">{{ $t('set.permissions').replace('{scopes}', newTokenResult.scopes.join(', ')) }}</p>
+                      <p v-if="newTokenResult.expires_at" style="font-size:11px; color:var(--text-muted);">{{ $t('set.expiresLabel').replace('{date}', newTokenResult.expires_at.slice(0,10)) }}</p>
                       <button class="btn-sm" @click="closeTokenDialog()" style="margin-top:8px;">{{ $t('set.close') }}</button>
                     </div>
                   </div>
@@ -342,9 +342,9 @@
                       <div class="input-group">
                         <input v-if="editingKey === def.key" v-model="editValue" :type="def.inputType || 'text'" class="edit-input" />
                         <span v-else class="val-text">{{ settings[def.key] }}</span>
-                        <button v-if="editingKey === def.key" class="btn-save-sm" @click="confirmUpdate(def)">保存</button>
-                        <button v-if="editingKey === def.key" class="btn-cancel-sm" @click="editingKey = null">取消</button>
-                        <button v-else class="btn-edit-sm" @click="startEdit(def.key, settings[def.key])">修改</button>
+                        <button v-if="editingKey === def.key" class="btn-save-sm" @click="confirmUpdate(def)">{{ $t('set.save') }}</button>
+                        <button v-if="editingKey === def.key" class="btn-cancel-sm" @click="editingKey = null">{{ $t('set.cancel') }}</button>
+                        <button v-else class="btn-edit-sm" @click="startEdit(def.key, settings[def.key])">{{ $t('set.modify') }}</button>
                       </div>
                     </template>
                   </div>
@@ -512,7 +512,7 @@
               <div v-for="f in backupStatus.files" :key="f.name" class="backup-file-row">
                 <span>{{ f.name }}</span>
                 <span class="backup-size">{{ (f.size / 1024).toFixed(1) }} KB · {{ (f.mtime || '').replace('T', ' ').split('.')[0] }}</span>
-                <button class="btn-sm" @click="restoreBackupFile(f)">还原</button>
+                <button class="btn-sm" @click="restoreBackupFile(f)">{{ $t('set.restore') }}</button>
               </div>
             </div>
           </section>
@@ -635,6 +635,17 @@
               </select>
             </div>
 
+            <div v-if="i18n.devMode" class="dev-i18n-panel glass">
+              <div class="preset-label">{{ $t('dev.title') }} · {{ i18n.locale }}</div>
+              <p class="dev-i18n-hint">{{ $t('dev.hint') }}</p>
+              <div class="dev-i18n-actions">
+                <button class="btn-sm" :class="{ 'btn-primary': i18n.fallback === 'en' }" @click="changeFallback('en')">{{ $t('dev.fallbackEn') }}</button>
+                <button class="btn-sm" :class="{ 'btn-primary': i18n.fallback === 'zh' }" @click="changeFallback('zh')">{{ $t('dev.fallbackZh') }}</button>
+                <button class="btn-sm" :class="{ 'btn-primary': i18n.fallback === 'raw' }" @click="changeFallback('raw')">{{ $t('dev.fallbackRaw') }}</button>
+              </div>
+              <div class="dev-i18n-sample">{{ $t('dev.sample') }}<code>{{ $t('demo.missing.key') }}</code></div>
+            </div>
+
             <div class="theme-presets">
               <div class="preset-label">{{ $t('set.presets') }}</div>
               <div class="preset-grid">
@@ -697,7 +708,7 @@ import {
   RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
 } from 'lucide-vue-next'
 import api from '../api.js'
-import { getLocale, setLocale } from '../i18n.js'
+import { getLocale, setLocale, setFallback, i18nState } from '../i18n.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [
@@ -826,6 +837,7 @@ export default {
     pluginsLoading: false,
     rawSettings: {},
     locale: getLocale(),
+    i18n: i18nState,
     backupStatus: {},
     backupForm: {
       enabled: false, interval_hours: '24', keep_count: '5', dir: '', password: '',
@@ -961,6 +973,10 @@ export default {
       setLocale(event.target.value)
       this.locale = getLocale()
       window.showToast(this.locale === 'en' ? 'Language changed' : '语言已切换', 'success')
+    },
+    changeFallback(mode) {
+      setFallback(mode)
+      window.showToast(i18nState.fallback === 'raw' ? 'Fallback: raw key' : 'Fallback: ' + i18nState.fallback, 'success')
     },
     async loadBackupStatus() {
       try {
@@ -1525,6 +1541,11 @@ export default {
 .reminder-check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--text-primary); cursor: pointer; }
 
 /* Apple config QR and guide */
+.dev-i18n-panel { margin: 0 0 24px; padding: 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); }
+.dev-i18n-hint { font-size: 12px; color: var(--text-secondary); margin: 4px 0 10px; }
+.dev-i18n-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.dev-i18n-sample { font-size: 12px; color: var(--text-secondary); }
+.dev-i18n-sample code { background: var(--bg-hover); padding: 2px 6px; border-radius: 4px; }
 .lang-select { padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-input); background: var(--bg-card); color: var(--text-primary); font-size: 13px; min-width: 160px; }
 .backup-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .backup-last { font-size: 12px; color: var(--text-secondary); }
