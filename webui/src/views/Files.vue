@@ -3,7 +3,7 @@
     <div class="toolbar glass">
       <div class="breadcrumb-wrapper">
         <div class="breadcrumb-bar">
-          <button class="btn-crumb" @click="cd('')"><Home :size="18" /> <span class="hide-mobile">根目录</span></button>
+          <button class="btn-crumb" @click="cd('')"><Home :size="18" /> <span class="hide-mobile">{{ $t('files.root') }}</span></button>
           <template v-for="(seg, i) in breadcrumbs" :key="i">
             <ChevronRight :size="14" class="sep" />
             <button class="btn-crumb" :class="{ 'is-last': i === breadcrumbs.length - 1 }" @click="cd(seg.path)">
@@ -13,11 +13,11 @@
         </div>
       </div>
       <div class="toolbar-actions">
-        <button v-if="!isRemotePath" class="btn-tool" @click="showNewFolder = true" title="新建目录">
-          <FolderPlus :size="18" /> <span class="hide-mobile">目录</span>
+        <button v-if="!isRemotePath" class="btn-tool" @click="showNewFolder = true" :title="$t('files.newFolderTitle')">
+          <FolderPlus :size="18" /> <span class="hide-mobile">{{ $t('files.newFolder') }}</span>
         </button>
-        <label v-if="!isRemotePath" class="btn-tool btn-primary" title="上传文件">
-          <Upload :size="18" /> <span class="hide-mobile">上传</span>
+        <label v-if="!isRemotePath" class="btn-tool btn-primary" :title="$t('files.uploadTitle')">
+          <Upload :size="18" /> <span class="hide-mobile">{{ $t('files.upload') }}</span>
           <input type="file" multiple @change="doUpload" hidden />
         </label>
         <div v-if="uploadProgress !== null" class="upload-progress">
@@ -26,10 +26,10 @@
           </div>
           <span class="progress-text">{{ uploadProgress }}%</span>
         </div>
-        <button class="btn-tool" @click="openShareManager" title="分享管理">
-          <Share2 :size="18" /> <span class="hide-mobile">分享</span>
+        <button class="btn-tool" @click="openShareManager" :title="$t('files.shareManager')">
+          <Share2 :size="18" /> <span class="hide-mobile">{{ $t('files.share') }}</span>
         </button>
-        <button class="btn-tool" @click="load" title="刷新">
+        <button class="btn-tool" @click="load" :title="$t('files.refresh')">
           <RotateCw :size="18" :class="{ 'spinning': loading }" />
         </button>
       </div>
@@ -44,11 +44,11 @@
     <transition name="modal">
       <div v-if="showNewFolder" class="inline-modal-overlay" @click.self="showNewFolder = false">
         <div class="inline-dialog glass no-transition">
-          <h3>创建新目录</h3>
-          <input v-model="newFolderName" placeholder="请输入目录名称" @keyup.enter="doMkdir" autofocus />
+          <h3>{{ $t('files.newFolderTitle') }}</h3>
+          <input v-model="newFolderName" :placeholder="$t('files.folderNamePlaceholder')" @keyup.enter="doMkdir" autofocus />
           <div class="dialog-actions">
-            <button class="btn-sm" @click="showNewFolder = false">取消</button>
-            <button class="btn-sm btn-primary" @click="doMkdir">创建</button>
+            <button class="btn-sm" @click="showNewFolder = false">{{ $t('files.cancel') }}</button>
+            <button class="btn-sm btn-primary" @click="doMkdir">{{ $t('files.create') }}</button>
           </div>
         </div>
       </div>
@@ -58,24 +58,24 @@
     <div v-if="versionsModal" class="inline-modal-overlay" @click.self="versionsModal = false">
       <div class="share-dialog glass no-transition">
         <div class="share-dialog-head">
-          <h3><History :size="18" /> 历史版本</h3>
+          <h3><History :size="18" /> {{ $t('files.history') }}</h3>
           <button class="btn-icon" @click="versionsModal = false"><X :size="16" /></button>
         </div>
         <p class="share-target">{{ versionsItem?.name }} · {{ versionsItem?.path }}</p>
-        <div v-if="versionsLoading" class="share-empty">加载中...</div>
-        <div v-else-if="!versions.length" class="share-empty">暂无历史版本（保存或覆盖文件后会自动生成）</div>
+        <div v-if="versionsLoading" class="share-empty">{{ $t('files.loading') }}</div>
+        <div v-else-if="!versions.length" class="share-empty">{{ $t('files.noVersions') }}</div>
         <div v-else class="version-list">
           <div v-for="v in versions" :key="v.id" class="version-row">
             <div class="version-main">
               <b>{{ formatDate(v.created_at) }}</b>
-              <span>{{ formatSize(v.size) }} · {{ v.note || '自动备份' }}</span>
+              <span>{{ formatSize(v.size) }} · {{ v.note || $t('files.autoBackup') }}</span>
             </div>
             <div class="version-actions">
-              <a class="btn-sm" :href="api().fileVersionDownloadUrl(v.id)" target="_blank" title="下载">
-                <Download :size="14" /> 下载
+              <a class="btn-sm" :href="api().fileVersionDownloadUrl(v.id)" target="_blank" :title="$t('files.download')">
+                <Download :size="14" /> {{ $t('files.download') }}
               </a>
-              <button class="btn-sm" @click="restoreVersion(v)" title="还原"><RotateCcw :size="14" /> 还原</button>
-              <button class="btn-sm danger" @click="deleteVersion(v)" title="删除"><Trash2 :size="14" /></button>
+              <button class="btn-sm" @click="restoreVersion(v)" :title="$t('files.restore')"><RotateCcw :size="14" /> {{ $t('files.restore') }}</button>
+              <button class="btn-sm danger" @click="deleteVersion(v)" :title="$t('files.delete')"><Trash2 :size="14" /></button>
             </div>
           </div>
         </div>
@@ -86,41 +86,41 @@
     <div v-if="shareModal" class="inline-modal-overlay" @click.self="shareModal = false">
       <div class="share-dialog glass no-transition">
         <div class="share-dialog-head">
-          <h3><Share2 :size="18" /> 分享 {{ shareTarget?.name }}</h3>
+          <h3><Share2 :size="18" /> {{ $t('files.shareWith').replace('{name}', shareTarget?.name || '') }}</h3>
           <button class="btn-icon" @click="shareModal = false"><X :size="16" /></button>
         </div>
         <p class="share-target">{{ shareTarget?.path }}</p>
         <template v-if="!shareCreated">
           <div class="share-field">
-            <label>类型</label>
+            <label>{{ $t('files.shareType') }}</label>
             <select v-model="shareForm.kind">
-              <option value="download">下载链接（只读下载）</option>
-              <option v-if="shareTarget?.is_dir && !shareTarget?.remote" value="upload">上传请求（访客免登录上传到此目录）</option>
+              <option value="download">{{ $t('files.shareDownload') }}</option>
+              <option v-if="shareTarget?.is_dir && !shareTarget?.remote" value="upload">{{ $t('files.shareUpload') }}</option>
             </select>
           </div>
           <div class="share-grid">
-            <div class="share-field"><label>有效天数</label><input v-model="shareForm.expires_days" type="number" min="1" placeholder="留空永久" /></div>
-            <div class="share-field"><label>最多使用次数</label><input v-model="shareForm.max_uses" type="number" min="1" placeholder="留空不限" /></div>
+            <div class="share-field"><label>{{ $t('files.validDays') }}</label><input v-model="shareForm.expires_days" type="number" min="1" :placeholder="$t('files.foreverPlaceholder')" /></div>
+            <div class="share-field"><label>{{ $t('files.maxUses') }}</label><input v-model="shareForm.max_uses" type="number" min="1" :placeholder="$t('files.unlimitedPlaceholder')" /></div>
           </div>
-          <div class="share-field"><label>访问密码</label><input v-model="shareForm.password" type="text" placeholder="可选" /></div>
-          <div class="share-field"><label>备注</label><input v-model="shareForm.note" placeholder="可选" /></div>
+          <div class="share-field"><label>{{ $t('files.password') }}</label><input v-model="shareForm.password" type="text" :placeholder="$t('files.optional')" /></div>
+          <div class="share-field"><label>{{ $t('files.note') }}</label><input v-model="shareForm.note" :placeholder="$t('files.optional')" /></div>
           <div class="share-dialog-actions">
-            <button class="btn-sm" @click="shareModal = false">取消</button>
-            <button class="btn-sm btn-primary" :disabled="shareCreating" @click="createShare">{{ shareCreating ? '创建中...' : '创建分享' }}</button>
+            <button class="btn-sm" @click="shareModal = false">{{ $t('files.cancel') }}</button>
+            <button class="btn-sm btn-primary" :disabled="shareCreating" @click="createShare">{{ shareCreating ? $t('files.creating') : $t('files.createShare') }}</button>
           </div>
         </template>
         <template v-else>
           <div class="share-result">
-            <label>分享链接（公开可访问）</label>
+            <label>{{ $t('files.shareLinkPublic') }}</label>
             <div class="share-link-row">
               <input :value="shareFullUrl(shareCreated)" readonly @focus="$event.target.select()" />
-              <button class="btn-sm btn-primary" @click="copyText(shareFullUrl(shareCreated))"><Copy :size="14" /> 复制</button>
+              <button class="btn-sm btn-primary" @click="copyText(shareFullUrl(shareCreated))"><Copy :size="14" /> {{ $t('files.copy') }}</button>
             </div>
-            <p class="share-hint">{{ shareCreated.kind === 'upload' ? '打开链接即可上传文件，无需登录' : '打开链接即可下载' }}；可随时在“分享”管理中撤销。</p>
+            <p class="share-hint">{{ shareCreated.kind === 'upload' ? $t('files.shareUploadHint') : $t('files.shareDownloadHint') }}{{ $t('files.shareManageHint') }}</p>
           </div>
           <div class="share-dialog-actions">
-            <button class="btn-sm" @click="shareCreated = null">再创建一个</button>
-            <button class="btn-sm btn-primary" @click="shareModal = false">完成</button>
+            <button class="btn-sm" @click="shareCreated = null">{{ $t('files.createAnother') }}</button>
+            <button class="btn-sm btn-primary" @click="shareModal = false">{{ $t('files.done') }}</button>
           </div>
         </template>
       </div>
@@ -130,20 +130,20 @@
     <div v-if="shareManagerOpen" class="inline-modal-overlay" @click.self="shareManagerOpen = false">
       <div class="share-dialog glass no-transition">
         <div class="share-dialog-head">
-          <h3><Link2 :size="18" /> 我的分享</h3>
+          <h3><Link2 :size="18" /> {{ $t('files.myShares') }}</h3>
           <button class="btn-icon" @click="shareManagerOpen = false"><X :size="16" /></button>
         </div>
-        <div v-if="shareManagerLoading" class="share-empty">加载中...</div>
-        <div v-else-if="!shares.length" class="share-empty">还没有分享链接</div>
+        <div v-if="shareManagerLoading" class="share-empty">{{ $t('files.loading') }}</div>
+        <div v-else-if="!shares.length" class="share-empty">{{ $t('files.noShares') }}</div>
         <div v-else class="version-list">
           <div v-for="s in shares" :key="s.id" class="version-row">
             <div class="version-main">
-              <b>{{ s.kind === 'upload' ? '上传请求' : '下载链接' }} · {{ s.path }}</b>
-              <span>{{ s.use_count }}{{ s.max_uses ? '/' + s.max_uses : '' }} 次 · {{ s.expires_at ? '到期 ' + formatDate(s.expires_at) : '永久' }}{{ s.note ? ' · ' + s.note : '' }}</span>
+              <b>{{ s.kind === 'upload' ? $t('files.uploadRequest') : $t('files.downloadLink') }} · {{ s.path }}</b>
+              <span>{{ s.use_count }}{{ s.max_uses ? '/' + s.max_uses : '' }} {{ $t('files.times') }} · {{ s.expires_at ? $t('files.expiresAt') + formatDate(s.expires_at) : $t('files.permanent') }}{{ s.note ? ' · ' + s.note : '' }}</span>
             </div>
             <div class="version-actions">
-              <button class="btn-sm" @click="copyText(shareFullUrl(s))" title="复制链接"><Copy :size="14" /></button>
-              <button class="btn-sm danger" @click="revokeShare(s)" title="撤销"><Trash2 :size="14" /></button>
+              <button class="btn-sm" @click="copyText(shareFullUrl(s))" :title="$t('files.copyLink')"><Copy :size="14" /></button>
+              <button class="btn-sm danger" @click="revokeShare(s)" :title="$t('files.revoke')"><Trash2 :size="14" /></button>
             </div>
           </div>
         </div>
@@ -155,18 +155,18 @@
       @drop.prevent="onDrop">
       <div class="dropzone-content glass">
         <div class="drop-icon"><Upload :size="48" /></div>
-        <p>释放以上传文件</p>
+        <p>{{ $t('files.dropToUpload') }}</p>
       </div>
     </div>
 
     <transition name="modal">
       <div v-if="renaming" class="inline-modal-overlay" @click.self="renaming = null">
         <div class="inline-dialog glass no-transition">
-          <h3>重命名</h3>
-          <input v-model="renameName" placeholder="请输入新名称" @keyup.enter="doRename" autofocus />
+          <h3>{{ $t('files.rename') }}</h3>
+          <input v-model="renameName" :placeholder="$t('files.newNamePlaceholder')" @keyup.enter="doRename" autofocus />
           <div class="dialog-actions">
-            <button class="btn-sm" @click="renaming = null">取消</button>
-            <button class="btn-sm btn-primary" @click="doRename">重命名</button>
+            <button class="btn-sm" @click="renaming = null">{{ $t('files.cancel') }}</button>
+            <button class="btn-sm btn-primary" @click="doRename">{{ $t('files.rename') }}</button>
           </div>
         </div>
       </div>
@@ -175,26 +175,26 @@
     <transition name="modal">
       <div v-if="showPreviewSelector" class="inline-modal-overlay" @click.self="showPreviewSelector = false">
         <div class="inline-dialog glass no-transition" style="max-width: 480px;">
-          <h3>选择预览方式</h3>
-          <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;">请选择 "{{ previewSelectorItem?.name }}" 的预览方式：</p>
+          <h3>{{ $t('files.previewModeTitle') }}</h3>
+          <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;">{{ $t('files.previewModeChoose').replace('{name}', previewSelectorItem?.name || '') }}</p>
           <div class="selector-options">
             <button class="selector-btn" @click="selectPreviewMode('ms_online')">
               <div class="opt-icon" style="background: var(--bg-info); color: var(--brand);"><ExternalLink :size="20" /></div>
               <div class="opt-text">
-                <div class="opt-title">微软 Office Online</div>
-                <div class="opt-desc">使用微软云端服务预览。注意：文件需公网可访问（localhost 或内网 IP 无法使用）</div>
+                <div class="opt-title">{{ $t('files.officeOnline') }}</div>
+                <div class="opt-desc">{{ $t('files.officeOnlineDesc') }}</div>
               </div>
             </button>
             <button class="selector-btn" @click="selectPreviewMode('local')">
               <div class="opt-icon" style="background: var(--bg-success); color: var(--success);"><Eye :size="20" /></div>
               <div class="opt-text">
-                <div class="opt-title">本地转换预览</div>
-                <div class="opt-desc">由服务器转换（需安装 LibreOffice/ONLYOFFICE）</div>
+                <div class="opt-title">{{ $t('files.localConvert') }}</div>
+                <div class="opt-desc">{{ $t('files.localConvertDesc') }}</div>
               </div>
             </button>
           </div>
           <div class="dialog-actions">
-            <button class="btn-sm" @click="showPreviewSelector = false">取消</button>
+            <button class="btn-sm" @click="showPreviewSelector = false">{{ $t('files.cancel') }}</button>
           </div>
         </div>
       </div>
@@ -639,11 +639,11 @@
               </div>
               <iframe v-else :src="previewSrc" class="preview-iframe" />
             </template>
-            <div v-else class="preview-error">{{ previewError || '不支持预览该文件类型' }}</div>
+            <div v-else class="preview-error">{{ previewError || $t('files.unsupportedPreview') }}</div>
           </div>
           <div class="preview-footer">
-              <button class="btn-sm btn-primary" @click="api().downloadFile(previewItem.path)">下载</button>
-            <button class="btn-sm" @click="previewItem = null">关闭</button>
+              <button class="btn-sm btn-primary" @click="api().downloadFile(previewItem.path)">{{ $t('files.download') }}</button>
+            <button class="btn-sm" @click="previewItem = null">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -651,8 +651,8 @@
 
     <!-- Tab bar: 文件 | 回收站 -->
     <div class="tab-bar">
-      <button class="tab-btn" :class="{ active: tab === 'files' }" @click="switchTab('files')"><File :size="16" /> 文件</button>
-      <button class="tab-btn" :class="{ active: tab === 'trash' }" @click="switchTab('trash')"><Trash2 :size="16" /> 回收站</button>
+      <button class="tab-btn" :class="{ active: tab === 'files' }" @click="switchTab('files')"><File :size="16" /> {{ $t('files.tabFiles') }}</button>
+      <button class="tab-btn" :class="{ active: tab === 'trash' }" @click="switchTab('trash')"><Trash2 :size="16" /> {{ $t('files.tabTrash') }}</button>
     </div>
 
     <div v-if="tab === 'files'" class="files-list-wrapper glass">
@@ -661,21 +661,21 @@
           <thead>
             <tr>
               <th class="col-name sortable" @click="toggleSort('name')">
-                名称
+                {{ $t('files.name') }}
                 <span v-if="sortField === 'name'" class="sort-indicator">
                   <ChevronUp v-if="sortDir === 'asc'" :size="12" />
                   <ChevronDown v-else :size="12" />
                 </span>
               </th>
               <th class="col-size sortable hide-mobile" @click="toggleSort('size')">
-                大小
+                {{ $t('files.size') }}
                 <span v-if="sortField === 'size'" class="sort-indicator">
                   <ChevronUp v-if="sortDir === 'asc'" :size="12" />
                   <ChevronDown v-else :size="12" />
                 </span>
               </th>
               <th class="col-time sortable hide-tablet" @click="toggleSort('modified_at')">
-                修改时间
+                {{ $t('files.modifiedAt') }}
                 <span v-if="sortField === 'modified_at'" class="sort-indicator">
                   <ChevronUp v-if="sortDir === 'asc'" :size="12" />
                   <ChevronDown v-else :size="12" />
@@ -695,11 +695,11 @@
                   <component :is="getFileIconComponent(item)" class="file-icon-comp" :class="{ 'dir-icon': item.is_dir }" :size="20" />
                   <div class="file-text-wrapper">
                     <span class="file-name" :class="{ 'is-dir': item.is_dir }">{{ item.name }}</span>
-                    <span v-if="item.remote" class="remote-badge">{{ item.protocol || '远程' }}</span>
+                    <span v-if="item.remote" class="remote-badge">{{ item.protocol || $t('files.remote') }}</span>
                     <div class="mobile-meta">
                       <span class="meta-time">{{ formatDate(item.modified_at) }}</span>
                       <span class="meta-sep">·</span>
-                      <span class="meta-size">{{ item.is_dir ? '目录' : formatSize(item.size) }}</span>
+                      <span class="meta-size">{{ item.is_dir ? $t('files.directory') : formatSize(item.size) }}</span>
                     </div>
                   </div>
                 </div>
@@ -707,26 +707,26 @@
               <td class="col-size hide-mobile">{{ item.is_dir ? '-' : formatSize(item.size) }}</td>
               <td class="col-time hide-tablet">{{ formatDate(item.modified_at) }}</td>
               <td class="col-actions">
-                <button class="btn-icon btn-more-trigger" @click.stop="toggleMenu(item.path)" title="更多">
+                <button class="btn-icon btn-more-trigger" @click.stop="toggleMenu(item.path)" :title="$t('files.more')">
                   <MoreHorizontal :size="20" />
                 </button>
                 <div class="row-actions-main" :style="swipeStyle(item.path)">
-                  <button v-if="!item.is_dir && canPreview(item.name)" class="btn-icon" @touchstart.stop @click.stop="doPreview(item)" title="预览"><Eye :size="16" /></button>
-                  <button v-if="!item.is_dir" class="btn-icon" @touchstart.stop @click.stop="api().downloadFile(item.path)" title="下载"><Download :size="16" /></button>
-                  <button v-if="!item.remote" class="btn-icon" @touchstart.stop @click.stop="startRename(item)" title="重命名"><Pencil :size="16" /></button>
-                  <button v-if="!item.remote" class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" title="删除"><Trash2 :size="16" /></button>
+                  <button v-if="!item.is_dir && canPreview(item.name)" class="btn-icon" @touchstart.stop @click.stop="doPreview(item)" :title="$t('files.preview')"><Eye :size="16" /></button>
+                  <button v-if="!item.is_dir" class="btn-icon" @touchstart.stop @click.stop="api().downloadFile(item.path)" :title="$t('files.download')"><Download :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon" @touchstart.stop @click.stop="startRename(item)" :title="$t('files.rename')"><Pencil :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" :title="$t('files.delete')"><Trash2 :size="16" /></button>
                 </div>
                 <transition name="pop">
                   <div v-if="_menuPath === item.path" class="ctx-menu-popover glass" @click.stop>
-                    <div v-if="!item.is_dir && canPreview(item.name)" class="ctx-item" @click="doPreview(item); _menuPath = null"><Eye :size="16" /> 预览文件</div>
-                    <div v-if="!item.is_dir" class="ctx-item" @click="api().downloadFile(item.path); _menuPath = null"><Download :size="16" /> 下载文件</div>
-                    <div v-if="!item.is_dir && !item.remote" class="ctx-item" @click="openVersions(item); _menuPath = null"><History :size="16" /> 历史版本</div>
-                    <div class="ctx-item" @click="openShareCreate(item); _menuPath = null"><Share2 :size="16" /> 分享</div>
+                    <div v-if="!item.is_dir && canPreview(item.name)" class="ctx-item" @click="doPreview(item); _menuPath = null"><Eye :size="16" /> {{ $t('files.previewFile') }}</div>
+                    <div v-if="!item.is_dir" class="ctx-item" @click="api().downloadFile(item.path); _menuPath = null"><Download :size="16" /> {{ $t('files.downloadFile') }}</div>
+                    <div v-if="!item.is_dir && !item.remote" class="ctx-item" @click="openVersions(item); _menuPath = null"><History :size="16" /> {{ $t('files.history') }}</div>
+                    <div class="ctx-item" @click="openShareCreate(item); _menuPath = null"><Share2 :size="16" /> {{ $t('files.share') }}</div>
                     <div class="ctx-divider" />
                     <template v-if="!item.remote">
-                      <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> 重命名</div>
+                      <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> {{ $t('files.renameItem') }}</div>
                       <div class="ctx-divider" />
-                      <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> 删除项</div>
+                      <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> {{ $t('files.deleteItem') }}</div>
                     </template>
                   </div>
                 </transition>
@@ -737,25 +737,25 @@
       </div>
       <div v-else-if="!loading" class="empty-state">
         <div class="empty-icon"><FolderOpen :size="48" /></div>
-        <p>此目录空空如也</p>
+        <p>{{ $t('files.emptyDir') }}</p>
       </div>
-      <div v-if="loading && !items.length" class="loading-state">正在加载文件列表...</div>
+      <div v-if="loading && !items.length" class="loading-state">{{ $t('files.loadingList') }}</div>
     </div>
 
     <!-- Trash view -->
     <div v-if="tab === 'trash'" class="files-list-wrapper glass">
       <div class="trash-toolbar">
-        <span class="trash-count">共 {{ trashItems.length }} 项</span>
-        <button class="btn-sm btn-danger" @click="purgeTrash" :disabled="!trashItems.length">清空回收站</button>
+        <span class="trash-count">{{ $t('files.trashCount').replace('{n}', trashItems.length) }}</span>
+        <button class="btn-sm btn-danger" @click="purgeTrash" :disabled="!trashItems.length">{{ $t('files.emptyTrash') }}</button>
       </div>
       <div v-if="trashItems.length" class="table-container">
         <table class="files-table">
           <thead>
             <tr>
-              <th class="col-name">原路径</th>
-              <th class="col-size hide-mobile">大小</th>
-              <th class="col-time hide-tablet">删除时间</th>
-              <th class="col-actions">操作</th>
+              <th class="col-name">{{ $t('files.originalPath') }}</th>
+              <th class="col-size hide-mobile">{{ $t('files.size') }}</th>
+              <th class="col-time hide-tablet">{{ $t('files.deletedAt') }}</th>
+              <th class="col-actions">{{ $t('files.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -766,12 +766,12 @@
                   <span class="file-name">{{ item.original_path }}</span>
                 </div>
               </td>
-              <td class="col-size hide-mobile">{{ item.is_dir ? '目录' : formatSize(item.size) }}</td>
+              <td class="col-size hide-mobile">{{ item.is_dir ? $t('files.directory') : formatSize(item.size) }}</td>
               <td class="col-time hide-tablet">{{ formatDate(item.deleted_at) }}</td>
               <td class="col-actions">
               <div style="display: flex; justify-content: flex-end; gap: 6px;">
-              <button class="btn-icon" @click="restoreFromTrash(item)" title="还原"><RefreshCw :size="16" /></button>
-              <button class="btn-icon btn-danger" @click="deleteFromTrash(item)" title="永久删除"><Trash2 :size="16" /></button>
+              <button class="btn-icon" @click="restoreFromTrash(item)" :title="$t('files.restore')"><RefreshCw :size="16" /></button>
+              <button class="btn-icon btn-danger" @click="deleteFromTrash(item)" :title="$t('files.permanentDelete')"><Trash2 :size="16" /></button>
               </div>
               </td>
             </tr>
@@ -780,7 +780,7 @@
       </div>
       <div v-else class="empty-state">
         <div class="empty-icon"><Trash2 :size="48" /></div>
-        <p>回收站空空如也</p>
+        <p>{{ $t('files.emptyTrashHint') }}</p>
       </div>
     </div>
   </div>
