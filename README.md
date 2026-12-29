@@ -10,10 +10,10 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 ## 功能特性
 
-- 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化，默认关闭按需启用（v4.0 新增）
+- 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化；默认关闭，可在设置 → 插件中启用、停用、重载，也提供 REST API 与 MCP 工具（v4.0 新增）
 - 🗂️ **VFS 统一文件抽象层** — 本地挂载和 SMB/FTP/FTPS/SFTP/WebDAV 远程连接统一到同一套文件接口，远程保持只读，后续云盘可作为插件 Provider 接入（v4.0 新增）
-- 👥 **多用户隔离与权限** — 支持管理员、编辑者、查看者三种角色；登录可使用用户名和密码，联系人和日程按用户隔离，每个用户有独立文件目录、空间配额和远程连接；WebUI 侧边栏显示当前用户名与角色，提供管理员用户管理页；桌面端顶部“用户”菜单和 设置 → 安全设置 → 用户账户 也提供用户管理；首次启动或升级后无用户时会引导创建管理员（v4.0 新增）
-- 🔐 **双重验证与分享** — 支持 TOTP 双重验证、恢复码和 WebAuthn 通行密钥登录；支持文件历史版本、公开下载链接和免登录上传请求（v4.0 新增）
+- 👥 **多用户隔离与权限** — 支持管理员、编辑者、查看者三种角色；登录可使用用户名和密码，联系人和日程按用户隔离，每个用户有独立文件目录、空间配额和远程连接；WebUI 侧边栏显示当前用户名与角色，提供管理员用户管理页；桌面端顶部“用户”菜单和 设置 → 安全设置 → 用户账户 也提供用户管理；首次启动或升级后无用户时网页端会引导创建管理员，Docker/无头模式可用环境变量自动创建首个管理员；管理员可重置用户的双重验证，用户可自行修改密码（v4.0 新增）
+- 🔐 **双重验证与分享** — 支持 TOTP 双重验证、恢复码和 WebAuthn 通行密钥登录；支持文件历史版本（可限制总容量）、公开下载链接和免登录上传请求；TOTP 密钥与分享令牌加密保存，事件附件按用户隔离并计入配额（v4.0 新增）
 - ⚡ **启动画面** — 桌面端启动时先显示带进度条动画的启动画面，后台完成数据库与服务初始化后再进入主窗口
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
@@ -169,7 +169,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（143 项）→ MCP 内部工具测试（62 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（160 项）→ MCP 内部工具测试（77 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -258,6 +258,10 @@ python tests/run_all.py
 | `GET /api/trash` / `POST /api/trash/restore` | 回收站列表 / 还原（v3.4） |
 | `GET/POST /api/auth/tokens` | 应用专用密码的查看与创建（v3.4） |
 | `GET/POST/PUT/DELETE /api/users` | 多用户账户管理（仅管理员，v4.0） |
+| `POST /api/users/{id}/reset-mfa` | 管理员重置用户双重验证并删除其通行密钥（v4.0） |
+| `POST /api/auth/password` | 当前用户修改自己的密码（v4.0） |
+| `GET/POST /api/auth/setup/*` | 首次启动状态、创建首位管理员或暂不创建（无需登录，v4.0） |
+| `GET/POST /api/plugins*` | 查看插件列表、启用、停用、重载（v4.0） |
 | `GET/POST/PUT /api/auth/mfa*` | 当前用户双重验证状态、密钥、开启和关闭（v4.0） |
 | `GET /api/files/versions` | 查看、下载、还原和删除文件历史版本（v4.0） |
 | `GET/POST/DELETE /api/shares` | 创建和管理公开下载/上传链接（v4.0） |
@@ -321,7 +325,7 @@ v4.0 新增 `services/vfs/`。本地挂载使用 `/...` 路径，远程连接使
 
 ## MCP 可用工具
 
-MCP 服务提供 62 个工具供 AI 调用：
+MCP 服务提供 77 个工具供 AI 调用：
 
 | 工具 | 说明 |
 |------|------|
@@ -351,6 +355,8 @@ MCP 服务提供 62 个工具供 AI 调用：
 | `trash_list` / `trash_restore` / `trash_delete` / `trash_clear` | **v3.5** 回收站查看、还原、永久删除和清空 |
 | `mount_list` / `mount_set_quota` | **v3.5** 查看挂载点和设置空间上限 |
 | `media_info` | **v3.5** 查询媒体时长、编码和转码信息 |
+| `plugin_list` / `plugin_enable` / `plugin_disable` / `plugin_reload` | **v4.0** 插件列表、启用、停用与热重载 |
+| `mfa_reset` | **v4.0** 管理员重置指定用户的双重验证与所有通行密钥 |
 | `user_list` / `user_create` / `user_update` / `user_delete` | **v4.0** 多用户账户、角色和文件配额管理 |
 | `mfa_status` / `mfa_setup` / `mfa_enable` / `mfa_disable` | **v4.0** 双重验证状态、密钥、开启和关闭 |
 | `file_version_list` / `file_version_restore` / `file_version_delete` | **v4.0** 文件历史版本查看、还原和删除 |
@@ -395,7 +401,7 @@ PersonalDAV/
 │   ├── trash/               # 文件回收站（v3.4）
 │   ├── tools/ffmpeg/        # 自动下载的 ffmpeg（v3.5）
 │   └── log/                 # 日志文件
-├── mcp_tools/               # MCP 工具模块（62 个工具，分文件管理）
+├── mcp_tools/               # MCP 工具模块（77 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
 ├── database/                # 数据访问层（SQLite + Repository）
 │   └── repositories/        # 泛型 CRUD 仓储
@@ -535,7 +541,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 143 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 160 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程

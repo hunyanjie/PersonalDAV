@@ -41,7 +41,7 @@
 
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
-> v4.0 变动：新增 `plugins/` 目录与 `services/plugin_manager.py` 插件管理器，支持清单扫描、按 `enabled_plugins` 按需加载、EventBus 事件订阅/发布、卸载清理和热重载；`utils/event_bus.py` 增加 `unsubscribe`。新增 `services/vfs/` 统一文件抽象层（Local + Remote Provider、前缀注册、路径越界检查），文件列表和读取/下载/媒体路径改走 VFS。新增多用户账户、RBAC 角色、请求级 `owner_id` 数据隔离和每用户文件目录/配额；旧数据库首次升级自动迁移联系人/事件表，旧数据归入首位管理员。新增 WebUI 用户管理页、远程连接按用户隔离、TOTP 双重验证与恢复码、文件历史版本，以及公开下载链接和免登录上传请求。插件默认不启用，单个插件失败不影响启动。正式 EXE 使用可执行文件同目录的 `plugins/`，源码运行使用项目根目录 `plugins/`，也可用 `PERSONALDAV_PLUGINS_DIR` 覆盖。
+> v4.0 变动：新增 `plugins/` 目录与 `services/plugin_manager.py` 插件管理器，支持清单扫描、按 `enabled_plugins` 按需加载、EventBus 事件订阅/发布、卸载清理和热重载；`utils/event_bus.py` 增加 `unsubscribe`。新增 `services/vfs/` 统一文件抽象层（Local + Remote Provider、前缀注册、路径越界检查），文件列表和读取/下载/媒体路径改走 VFS。新增多用户账户、RBAC 角色、请求级 `owner_id` 数据隔离和每用户文件目录/配额；旧数据库首次升级自动迁移联系人/事件表，旧数据归入首位管理员。新增 WebUI 用户管理页、远程连接按用户隔离、TOTP 双重验证与恢复码、文件历史版本，以及公开下载链接和免登录上传请求。插件默认不启用，单个插件失败不影响启动。正式 EXE 使用可执行文件同目录的 `plugins/`，源码运行使用项目根目录 `plugins/`，也可用 `PERSONALDAV_PLUGINS_DIR` 覆盖。插件管理提供设置页（桌面端与 WebUI）以及 `GET/POST /api/plugins*` 与 MCP 插件工具。桌面端启动时把默认用户上下文绑定到首位管理员（并让首位管理员沿用旧的多挂载文件目录），保证桌面端与网页端数据一致；网页端新增首次创建管理员引导，Docker/无头模式通过 `PDAV_ADMIN_PASSWORD` / `PDAV_ADMIN_USERNAME` 自动创建管理员；管理员可重置用户 MFA 与通行密钥，用户可自行修改密码。附件按用户目录隔离并计入配额，文件历史版本增加 `file_version_total_mb` 总容量上限；TOTP 密钥与分享令牌使用 `utils/crypto.py` 加密存储；目录分享 ZIP 改为临时文件流式响应；文件上传、新建目录、重命名统一走 VFS 写入接口。
 
 ---
 
@@ -63,10 +63,10 @@
 
 ## 双重验证、文件历史与分享（v4.0）
 
-- **TOTP 双重验证**：`services/totp.py` 实现 RFC 6238（无额外依赖），`users` 表新增 `totp_secret / totp_enabled / recovery_codes`；`/api/auth/mfa/status|setup|enable|disable` 需要 `mfa:manage`；`setup` 额外返回 `qr_data_url`（SVG 二维码 data URL，由 `services/totp.py:qr_data_url` 生成），WebUI 直接显示供验证器扫码；登录请求增加 `totp_code`，开启后必须提供验证码或一次性恢复码。WebUI `/security` 页面提供二维码/密钥生成、验证码确认、恢复码一次性展示和密码确认关闭
+- **TOTP 双重验证**：`services/totp.py` 实现 RFC 6238（无额外依赖），`users` 表新增 `totp_secret / totp_enabled / recovery_codes`（其中 `totp_secret` 使用 `utils/crypto.py` 加密存储）；`/api/auth/mfa/status|setup|enable|disable` 需要 `mfa:manage`；`setup` 额外返回 `qr_data_url`（SVG 二维码 data URL，由 `services/totp.py:qr_data_url` 生成），WebUI 直接显示供验证器扫码；登录请求增加 `totp_code`，开启后必须提供验证码或一次性恢复码。WebUI `/security` 页面提供二维码/密钥生成、验证码确认、恢复码一次性展示和密码确认关闭
 - **WebAuthn 通行密钥**：`services/webauthn.py` 精简实现 ES256(P-256) attestation=none 注册和登录断言（依赖 cryptography，内置 CBOR 解码），`webauthn_credentials` 表保存 credential_id / 公钥 / 签名计数器 / 传输方式。管理接口 `GET/DELETE /api/auth/webauthn/credentials`、`POST /api/auth/webauthn/register/options|verify` 需要 `mfa:manage`；公开登录接口 `POST /api/auth/webauthn/login/options|verify` 在认证中间件中放行，由随机令牌自行鉴权。WebUI `/security` 页面可添加/删除通行密钥，登录页在填写用户名后可使用通行密钥登录
-- **文件历史版本**：`file_versions` 表保存元数据，内容存放在 `resolve_data_path("file_versions")/<owner>/<path-hash>/`；`FileVersionService.snapshot()` 在文本保存、上传覆盖、VFS 写入前备份，按 `file_version_limit`（默认 20）自动清理旧版本。接口：`GET /api/files/versions?path=`、`GET /api/files/versions/{id}/download`、`POST /api/files/versions/{id}/restore`、`DELETE /api/files/versions/{id}`；版本按 `owner_id` 隔离
-- **公开分享/上传**：`share_links` 表保存 `token / token_hash / owner_id / kind / target_path / password_hash / expires_at / max_uses / use_count`；管理接口 `/api/shares` 需要 `shares:manage`。公开路由 `/api/public/share/{token}` 支持文件下载或目录 ZIP，`/api/public/upload/{token}` 返回 HTML 上传页并接受 multipart 上传；公开路由在认证中间件中按令牌自行鉴权，不要求登录，仍受 IP 和频率限制。上传写入必须在链接所有者的用户目录内并检查配额
+- **文件历史版本**：`file_versions` 表保存元数据，内容存放在 `resolve_data_path("file_versions")/<owner>/<path-hash>/`；`FileVersionService.snapshot()` 在文本保存、上传覆盖、VFS 写入前备份，按 `file_version_limit`（默认 20）自动清理旧版本，并按 `file_version_total_mb`（默认 1024 MB）限制每个用户的历史版本总占用，超出时从最旧版本开始清理。接口：`GET /api/files/versions?path=`、`GET /api/files/versions/{id}/download`、`POST /api/files/versions/{id}/restore`、`DELETE /api/files/versions/{id}`；版本按 `owner_id` 隔离
+- **公开分享/上传**：`share_links` 表保存加密后的 `token / token_hash / owner_id / kind / target_path / password_hash / expires_at / max_uses / use_count`；管理接口 `/api/shares` 需要 `shares:manage`。公开路由 `/api/public/share/{token}` 支持文件下载或目录 ZIP，`/api/public/upload/{token}` 返回 HTML 上传页并接受 multipart 上传；公开路由在认证中间件中按令牌自行鉴权，不要求登录，仍受 IP 和频率限制。上传写入必须在链接所有者的用户目录内并检查配额
 - **文件管理页入口**：`webui/src/views/Files.vue` 增加文件右键“历史版本/分享”、工具栏“分享”管理弹窗，以及版本下载/还原/删除和分享链接复制/撤销
 
 ## 桌面端启动流程（v4.0）
@@ -91,7 +91,7 @@ services/vfs/
 ```
 
 - 本地路径：`/...`；远程路径：`/@remote/<连接 key>/<路径>`
-- `VFSManager.list()` 的根目录同时合并本地挂载项和远程连接项；`/api/files` 的列表、文本/图片/媒体读取统一经 VFS
+- `VFSManager.list()` 的根目录同时合并本地挂载项和远程连接项；`/api/files` 的列表、文本/图片/媒体读取，以及上传、新建目录、重命名统一经 VFS，远程 Provider 写入会被拒绝
 - `VFSProvider` 需要实现 `list(path)`、`stat(path)`、`materialize(path)`；可选覆盖 `read_bytes`、`write_bytes`、`mkdir`、`delete`、`rename`
 - Provider 接收完整虚拟路径（包括注册前缀），路径统一经过 `normalize_vfs_path()`，拒绝 `..` 越界
 - `RemoteVFSProvider` 的 `read_only=True`，写入抛出 `VFSReadOnly`；插件可通过 `ctx.vfs.register_provider(prefix, provider)` 注册云盘 Provider
@@ -261,8 +261,8 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（143 项）
-2. MCP 内部工具检查（62 个工具）
+1. pytest 单元测试（160 项）
+2. MCP 内部工具检查（77 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
 5. DAV 协议检查
@@ -677,7 +677,7 @@ PersonalDAV/
 │   └── log/
 │       ├── dav_server.log     # 日志文件（轮转）
 │       └── personaldavd.log   # 守护进程日志（v3.2 轮转）
-├── mcp_tools/                 # MCP 工具模块（62 个工具）
+├── mcp_tools/                 # MCP 工具模块（77 个工具）
 │   ├── _state.py              # 共享状态（服务实例惰性 getter）
 │   ├── helpers.py             # JSON 序列化 / check_safety
 │   ├── server_tools.py        # DAV 服务器启停（3 个）
@@ -1779,7 +1779,7 @@ class MCPServer:
 
 `start()` 在 daemon 线程中依次执行：工具注册 → `sse_app()` 构建 → `uvicorn.Server.run()`，调用后立即返回，不阻塞主线程。`stop()` 设置 `should_exit = True`。
 
-### 暴露的工具（共 62 个）
+### 暴露的工具（共 77 个）
 
 #### DAV 核心工具（16 个）
 
@@ -1958,7 +1958,7 @@ from .mcp import create_mcp_app
 app.mount("/mcp", create_mcp_app(), name="mcp")
 ```
 
-`create_mcp_app()` 创建 FastMCP 实例，注册全部 62 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
+`create_mcp_app()` 创建 FastMCP 实例，注册全部 77 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
 
 路径变化：`/sse` → `/mcp/sse`，`/messages/` → `/mcp/messages/`。
 
@@ -1992,7 +1992,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 143 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 160 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2001,7 +2001,7 @@ pytest tests/ -v -q
 | `test_fuzzing.py` | 模糊测试：65 种变异输入 × 5 解析入口（vobject vCard/iCal、手动解析、service 入口）= 325 子测试 (v2.5) |
 | `test_memory_leak.py` | 重复创建/销毁 tkinter widget 验证无内存泄漏（tracemalloc + gc 对象追踪）(v2.5)                |
 | `test_ui_snapshot.py` | 像素截图对比 + GUI 控件结构验证；`SNAPSHOT_UPDATE=1` 更新参考图 (v2.5)                       |
-| `_run_mcp_tools_check.py` | MCP 全部 62 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个，v4.0增加到62个) |
+| `_run_mcp_tools_check.py` | MCP 全部 77 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个，v4.0增加到62个) |
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
 | `test_ffmpeg_manager.py` | 自定义路径优先、系统 PATH 回退、zip/tar.xz 提取、平台下载地址、禁用自动下载时不启动 (v3.5) |
 | `test_path_helper.py` | 项目搬家后旧 FTP/SFTP/TFTP 路径按项目名映射到新目录，目标不存在时保持原值 (v3.5) |
