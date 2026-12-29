@@ -26,6 +26,9 @@
           </div>
           <span class="progress-text">{{ uploadProgress }}%</span>
         </div>
+        <button class="btn-tool" @click="openShareManager" title="分享管理">
+          <Share2 :size="18" /> <span class="hide-mobile">分享</span>
+        </button>
         <button class="btn-tool" @click="load" title="刷新">
           <RotateCw :size="18" :class="{ 'spinning': loading }" />
         </button>
@@ -50,6 +53,102 @@
         </div>
       </div>
     </transition>
+
+    <!-- File history modal (v4.0) -->
+    <div v-if="versionsModal" class="inline-modal-overlay" @click.self="versionsModal = false">
+      <div class="share-dialog glass no-transition">
+        <div class="share-dialog-head">
+          <h3><History :size="18" /> 历史版本</h3>
+          <button class="btn-icon" @click="versionsModal = false"><X :size="16" /></button>
+        </div>
+        <p class="share-target">{{ versionsItem?.name }} · {{ versionsItem?.path }}</p>
+        <div v-if="versionsLoading" class="share-empty">加载中...</div>
+        <div v-else-if="!versions.length" class="share-empty">暂无历史版本（保存或覆盖文件后会自动生成）</div>
+        <div v-else class="version-list">
+          <div v-for="v in versions" :key="v.id" class="version-row">
+            <div class="version-main">
+              <b>{{ formatDate(v.created_at) }}</b>
+              <span>{{ formatSize(v.size) }} · {{ v.note || '自动备份' }}</span>
+            </div>
+            <div class="version-actions">
+              <a class="btn-sm" :href="api().fileVersionDownloadUrl(v.id)" target="_blank" title="下载">
+                <Download :size="14" /> 下载
+              </a>
+              <button class="btn-sm" @click="restoreVersion(v)" title="还原"><RotateCcw :size="14" /> 还原</button>
+              <button class="btn-sm danger" @click="deleteVersion(v)" title="删除"><Trash2 :size="14" /></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Share create modal -->
+    <div v-if="shareModal" class="inline-modal-overlay" @click.self="shareModal = false">
+      <div class="share-dialog glass no-transition">
+        <div class="share-dialog-head">
+          <h3><Share2 :size="18" /> 分享 {{ shareTarget?.name }}</h3>
+          <button class="btn-icon" @click="shareModal = false"><X :size="16" /></button>
+        </div>
+        <p class="share-target">{{ shareTarget?.path }}</p>
+        <template v-if="!shareCreated">
+          <div class="share-field">
+            <label>类型</label>
+            <select v-model="shareForm.kind">
+              <option value="download">下载链接（只读下载）</option>
+              <option v-if="shareTarget?.is_dir && !shareTarget?.remote" value="upload">上传请求（访客免登录上传到此目录）</option>
+            </select>
+          </div>
+          <div class="share-grid">
+            <div class="share-field"><label>有效天数</label><input v-model="shareForm.expires_days" type="number" min="1" placeholder="留空永久" /></div>
+            <div class="share-field"><label>最多使用次数</label><input v-model="shareForm.max_uses" type="number" min="1" placeholder="留空不限" /></div>
+          </div>
+          <div class="share-field"><label>访问密码</label><input v-model="shareForm.password" type="text" placeholder="可选" /></div>
+          <div class="share-field"><label>备注</label><input v-model="shareForm.note" placeholder="可选" /></div>
+          <div class="share-dialog-actions">
+            <button class="btn-sm" @click="shareModal = false">取消</button>
+            <button class="btn-sm btn-primary" :disabled="shareCreating" @click="createShare">{{ shareCreating ? '创建中...' : '创建分享' }}</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="share-result">
+            <label>分享链接（公开可访问）</label>
+            <div class="share-link-row">
+              <input :value="shareFullUrl(shareCreated)" readonly @focus="$event.target.select()" />
+              <button class="btn-sm btn-primary" @click="copyText(shareFullUrl(shareCreated))"><Copy :size="14" /> 复制</button>
+            </div>
+            <p class="share-hint">{{ shareCreated.kind === 'upload' ? '打开链接即可上传文件，无需登录' : '打开链接即可下载' }}；可随时在“分享”管理中撤销。</p>
+          </div>
+          <div class="share-dialog-actions">
+            <button class="btn-sm" @click="shareCreated = null">再创建一个</button>
+            <button class="btn-sm btn-primary" @click="shareModal = false">完成</button>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Share manager modal -->
+    <div v-if="shareManagerOpen" class="inline-modal-overlay" @click.self="shareManagerOpen = false">
+      <div class="share-dialog glass no-transition">
+        <div class="share-dialog-head">
+          <h3><Link2 :size="18" /> 我的分享</h3>
+          <button class="btn-icon" @click="shareManagerOpen = false"><X :size="16" /></button>
+        </div>
+        <div v-if="shareManagerLoading" class="share-empty">加载中...</div>
+        <div v-else-if="!shares.length" class="share-empty">还没有分享链接</div>
+        <div v-else class="version-list">
+          <div v-for="s in shares" :key="s.id" class="version-row">
+            <div class="version-main">
+              <b>{{ s.kind === 'upload' ? '上传请求' : '下载链接' }} · {{ s.path }}</b>
+              <span>{{ s.use_count }}{{ s.max_uses ? '/' + s.max_uses : '' }} 次 · {{ s.expires_at ? '到期 ' + formatDate(s.expires_at) : '永久' }}{{ s.note ? ' · ' + s.note : '' }}</span>
+            </div>
+            <div class="version-actions">
+              <button class="btn-sm" @click="copyText(shareFullUrl(s))" title="复制链接"><Copy :size="14" /></button>
+              <button class="btn-sm danger" @click="revokeShare(s)" title="撤销"><Trash2 :size="14" /></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div v-if="dragOver" class="dropzone-overlay"
       @dragenter.prevent @dragover.prevent @dragleave.prevent="dragOver = false"
@@ -621,6 +720,9 @@
                   <div v-if="_menuPath === item.path" class="ctx-menu-popover glass" @click.stop>
                     <div v-if="!item.is_dir && canPreview(item.name)" class="ctx-item" @click="doPreview(item); _menuPath = null"><Eye :size="16" /> 预览文件</div>
                     <div v-if="!item.is_dir" class="ctx-item" @click="api().downloadFile(item.path); _menuPath = null"><Download :size="16" /> 下载文件</div>
+                    <div v-if="!item.is_dir && !item.remote" class="ctx-item" @click="openVersions(item); _menuPath = null"><History :size="16" /> 历史版本</div>
+                    <div class="ctx-item" @click="openShareCreate(item); _menuPath = null"><Share2 :size="16" /> 分享</div>
+                    <div class="ctx-divider" />
                     <template v-if="!item.remote">
                       <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> 重命名</div>
                       <div class="ctx-divider" />
@@ -692,7 +794,8 @@ import {
   FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
   ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
   Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
-  Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
+  Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces,
+  History, Share2, Link2, Copy, RotateCcw
 } from 'lucide-vue-next'
 import api from '../api.js'
 import { hashText as digestText } from '../utils/hash.js'
@@ -789,7 +892,8 @@ export default {
     FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
     ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
     Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
-    Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
+    Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces,
+    History, Share2, Link2, Copy, RotateCcw
   },
   data: () => ({
     items: [], 
@@ -822,6 +926,11 @@ export default {
     dragOver: false,
     tab: 'files',
     trashItems: [],
+    // File versions / shares (v4.0)
+    versionsModal: false, versionsItem: null, versions: [], versionsLoading: false,
+    shareModal: false, shareTarget: null, shareCreated: null, shareCreating: false,
+    shareForm: { kind: 'download', expires_days: '', max_uses: '', password: '', note: '' },
+    shareManagerOpen: false, shares: [], shareManagerLoading: false,
     _officeMode: 'off',
     showPreviewSelector: false,
     previewSelectorItem: null,
@@ -2902,6 +3011,86 @@ export default {
         this.load()
       } catch(e) { window.showToast('创建失败：' + (e.message || e), 'error') }
     },
+    async openVersions(item) {
+      this.versionsItem = item
+      this.versions = []
+      this.versionsModal = true
+      this.versionsLoading = true
+      try {
+        const res = await api.listFileVersions(item.path)
+        this.versions = res.versions || []
+      } catch (e) {
+        window.showToast?.((e && e.message) || '读取历史版本失败', 'error')
+      } finally { this.versionsLoading = false }
+    },
+    fileVersionUrl(id) {
+      return api.fileVersionDownloadUrl(id)
+    },
+    async restoreVersion(v) {
+      if (!await window.showConfirm({ message: `确定把 ${this.versionsItem?.name} 还原到这个历史版本吗？当前内容会先自动备份。`, type: 'warning' })) return
+      try {
+        await api.restoreFileVersion(v.id, this.versionsItem.path)
+        window.showToast?.('已还原历史版本', 'success')
+        await this.openVersions(this.versionsItem)
+        await this.load()
+      } catch (e) { window.showToast?.((e && e.message) || '还原失败', 'error') }
+    },
+    async deleteVersion(v) {
+      if (!await window.showConfirm({ message: '确定删除这个历史版本吗？此操作不可恢复。', type: 'danger' })) return
+      try {
+        await api.deleteFileVersion(v.id)
+        this.versions = this.versions.filter(x => x.id !== v.id)
+        window.showToast?.('历史版本已删除', 'success')
+      } catch (e) { window.showToast?.((e && e.message) || '删除失败', 'error') }
+    },
+    openShareCreate(item) {
+      this.shareTarget = item
+      this.shareCreated = null
+      this.shareForm = { kind: 'download', expires_days: '', max_uses: '', password: '', note: '' }
+      this.shareModal = true
+    },
+    async createShare() {
+      this.shareCreating = true
+      try {
+        const data = {
+          kind: this.shareForm.kind,
+          path: this.shareTarget.path,
+          note: this.shareForm.note || '',
+          password: this.shareForm.password || '',
+          expires_days: this.shareForm.expires_days ? Number(this.shareForm.expires_days) : null,
+          max_uses: this.shareForm.max_uses ? Number(this.shareForm.max_uses) : null,
+        }
+        this.shareCreated = await api.createShare(data)
+      } catch (e) { window.showToast?.((e && e.message) || '创建分享失败', 'error') }
+      finally { this.shareCreating = false }
+    },
+    shareFullUrl(link) {
+      if (!link) return ''
+      const url = link.url || `/api/public/${link.kind === 'upload' ? 'upload' : 'share'}/${link.token || ''}`
+      return window.location.origin + url
+    },
+    async copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text)
+        window.showToast?.('已复制链接', 'success')
+      } catch { window.showToast?.('复制失败，请手动复制', 'error') }
+    },
+    async openShareManager() {
+      this.shareManagerOpen = true
+      this.shareManagerLoading = true
+      try {
+        this.shares = await api.listShares()
+      } catch (e) { window.showToast?.((e && e.message) || '读取分享失败', 'error') }
+      finally { this.shareManagerLoading = false }
+    },
+    async revokeShare(s) {
+      if (!await window.showConfirm({ message: '确定撤销这个分享链接吗？撤销后链接立即失效。', type: 'danger' })) return
+      try {
+        await api.revokeShare(s.id)
+        this.shares = this.shares.filter(x => x.id !== s.id)
+        window.showToast?.('分享已撤销', 'success')
+      } catch (e) { window.showToast?.((e && e.message) || '撤销失败', 'error') }
+    },
     startRename(item) {
       this.renaming = item; this.renameName = item.name
     },
@@ -3234,6 +3423,34 @@ export default {
 .ctx-menu-popover .ctx-item:hover { background: var(--bg-info); color: var(--brand); }
 .ctx-menu-popover .ctx-item.danger:hover { background: var(--bg-danger); color: var(--danger); }
 .ctx-divider { height: 1px; background: var(--border-base); margin: 4px 6px; }
+
+/* v4.0 file versions & share dialogs */
+.share-dialog { width: min(720px, calc(100vw - 32px)); max-height: 86vh; overflow: auto; border-radius: var(--radius-lg); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+.share-dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.share-dialog-head h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.share-target { margin: 0; color: var(--text-secondary); font-size: 12px; word-break: break-all; }
+.share-empty { padding: 26px 12px; text-align: center; color: var(--text-tertiary); font-size: 13px; }
+.version-list { display: flex; flex-direction: column; gap: 8px; }
+.version-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-card); }
+.version-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.version-main b { font-size: 13px; }
+.version-main span { font-size: 12px; color: var(--text-tertiary); word-break: break-all; }
+.version-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.version-actions .btn-sm, .share-dialog .btn-sm { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border: 1px solid var(--border-base); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 12px; text-decoration: none; }
+.version-actions .btn-sm:hover, .share-dialog .btn-sm:hover { border-color: var(--brand); color: var(--brand); }
+.version-actions .btn-sm.danger:hover { border-color: var(--danger); color: var(--danger); }
+.share-dialog .btn-primary { background: var(--brand); color: var(--text-inverse); border-color: var(--brand); }
+.share-field { display: flex; flex-direction: column; gap: 5px; }
+.share-field label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+.share-field input, .share-field select { padding: 8px 9px; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); font-size: 13px; }
+.share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.share-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.share-result { display: flex; flex-direction: column; gap: 8px; }
+.share-result label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+.share-link-row { display: flex; gap: 8px; }
+.share-link-row input { flex: 1; min-width: 0; padding: 8px 9px; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg-hover); color: var(--text-primary); font-size: 12px; }
+.share-hint { margin: 0; color: var(--text-tertiary); font-size: 12px; line-height: 1.6; }
+@media (max-width: 640px) { .version-row { align-items: flex-start; flex-direction: column; } .share-grid { grid-template-columns: 1fr; } }
 
 /* 预览叠加层与对话框 */
 .preview-overlay { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); }

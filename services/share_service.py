@@ -59,9 +59,9 @@ class ShareService:
         now = datetime.now()
         expires_at = (now + timedelta(days=int(expires_days))).isoformat() if expires_days else ""
         self._db_execute(
-            "INSERT INTO share_links (id, token_hash, owner_id, kind, target_path, password_hash, expires_at, "
-            "max_uses, use_count, note, created_at, active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (link_id, self._hash_token(raw), self._owner(), kind, path,
+            "INSERT INTO share_links (id, token_hash, token, owner_id, kind, target_path, password_hash, expires_at, "
+            "max_uses, use_count, note, created_at, active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (link_id, self._hash_token(raw), raw, self._owner(), kind, path,
              hash_password(password) if password else "", expires_at, int(max_uses or 0), 0, note,
              now.isoformat(), 1),
         )
@@ -81,17 +81,20 @@ class ShareService:
 
     @staticmethod
     def _to_dict(row: tuple) -> dict[str, Any]:
-        link_id, owner, kind, path, expires_at, max_uses, use_count, note, created_at, active = row
+        (link_id, owner, kind, path, expires_at, max_uses, use_count,
+         note, created_at, active, token) = row
         return {
             "id": link_id, "owner_id": owner, "kind": kind, "path": path,
             "expires_at": expires_at or "", "max_uses": int(max_uses or 0),
             "use_count": int(use_count or 0), "note": note or "",
             "created_at": created_at or "", "active": bool(active),
+            "token": token or "",
+            "url": f"/api/public/{'upload' if kind == 'upload' else 'share'}/{token}" if token else "",
         }
 
     def list_links(self) -> list[dict[str, Any]]:
         rows = Database().query(
-            "SELECT id, owner_id, kind, target_path, expires_at, max_uses, use_count, note, created_at, active "
+            "SELECT id, owner_id, kind, target_path, expires_at, max_uses, use_count, note, created_at, active, token "
             "FROM share_links WHERE owner_id=? ORDER BY created_at DESC",
             (self._owner(),),
         )

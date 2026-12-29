@@ -121,6 +121,20 @@ export default {
   enableMfa(code) { return request('POST', '/auth/mfa/enable', { body: { code } }) },
   disableMfa(password) { return request('POST', '/auth/mfa/disable', { body: { password } }) },
 
+  // File versions (v4.0)
+  listFileVersions(path) { return request('GET', '/files/versions', { params: { path } }) },
+  restoreFileVersion(id, path) { return request('POST', `/files/versions/${id}/restore`, { body: { path } }) },
+  deleteFileVersion(id) { return request('DELETE', `/files/versions/${id}`) },
+  fileVersionDownloadUrl(id) {
+    const t = token()
+    return `${BASE}/files/versions/${id}/download${t ? '?token=' + encodeURIComponent(t) : ''}`
+  },
+
+  // Shares (v4.0)
+  listShares() { return request('GET', '/shares') },
+  createShare(data) { return request('POST', '/shares', { body: data }) },
+  revokeShare(id) { return request('DELETE', `/shares/${id}`) },
+
   // Files
   listFiles(path = '/') { return request('GET', '/files', { params: { path } }) },
   uploadFile(file, path = '/', overwrite = false) {

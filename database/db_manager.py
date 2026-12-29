@@ -113,6 +113,7 @@ class Database:
         c.execute('''CREATE TABLE IF NOT EXISTS share_links
                      (id TEXT PRIMARY KEY,
                       token_hash TEXT UNIQUE NOT NULL,
+                      token TEXT DEFAULT '',
                       owner_id TEXT DEFAULT '',
                       kind TEXT NOT NULL,
                       target_path TEXT NOT NULL,
@@ -199,6 +200,8 @@ class Database:
         try: c.execute("ALTER TABLE api_tokens ADD COLUMN user_id TEXT DEFAULT ''")
         except Exception: pass
         try: c.execute("ALTER TABLE auth_logs ADD COLUMN user_id TEXT DEFAULT ''")
+        except Exception: pass
+        try: c.execute("ALTER TABLE share_links ADD COLUMN token TEXT DEFAULT ''")
         except Exception: pass
 
         migrated_owner = False
