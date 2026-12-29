@@ -58,7 +58,8 @@
 - 回收站条目记录 `owner_id`，列表/还原/永久删除/清空只处理当前用户可见条目；概览统计缓存按用户隔离，趋势查询按 `owner_id` 过滤
 - 管理接口：`GET/POST /api/users`、`PUT/DELETE /api/users/{user_id}`（需 `users:manage`）；MCP 提供 `user_list / user_create / user_update / user_delete`
 - 远程连接（`/@remote`）按 `owner_id` 过滤：`remote_connections` 新增 `owner_id`，`RemoteBrowseService.connections()` 只返回当前用户的连接；SMB 内存挂载也记录 `owner_id`；首位管理员接管旧连接
-- WebUI 新增 `/users` 管理员页面，支持创建、编辑、停用、删除用户以及角色/配额设置；导航仅对管理员（或单用户模式）显示
+- WebUI 新增 `/users` 管理员页面，支持创建、编辑、停用、删除用户以及角色/配额设置；导航仅对管理员（或单用户模式）显示；侧边栏通过 `GET /api/auth/me` 同步当前用户名与角色并显示在底部
+- 桌面端多用户入口：菜单栏“用户 → 用户管理…”（`ui/dialogs/user_manager_dialog.py`，支持新建/编辑/重置密码/启用停用/删除/配额），设置对话框“安全设置 → 用户账户”页也有“打开用户管理”按钮；首次启动或升级后检测到没有用户时，`DAVServerApp._ensure_admin_account()` 弹出 `ui/dialogs/admin_setup_dialog.py` 引导创建首位管理员（跳过会设置 `admin_setup_skipped=True`，仍可从菜单创建）
 
 ## 双重验证、文件历史与分享（v4.0）
 
