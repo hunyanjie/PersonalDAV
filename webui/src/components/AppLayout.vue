@@ -7,43 +7,43 @@
           <div class="logo-icon">P</div>
           <span>PersonalDAV</span>
         </div>
-        <button class="toggle-btn" @click="toggleSidebar" :title="sidebarCollapsed ? '展开侧栏' : '收缩侧栏'">
+        <button class="toggle-btn" @click="toggleSidebar" :title="sidebarCollapsed ? $t('nav.expand') : $t('nav.collapse')">
           <Menu v-if="sidebarCollapsed && !mobileMenuOpen" :size="20" />
           <ChevronLeft v-else :size="20" />
         </button>
       </div>
       <nav @click="onNavClick">
-        <router-link to="/" exact-active-class="active" :title="sidebarCollapsed ? '概览' : ''">
+        <router-link to="/" exact-active-class="active" :title="sidebarCollapsed ? $t('nav.dashboard') : ''">
           <LayoutDashboard :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">概览</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.dashboard') }}</span>
         </router-link>
-        <router-link to="/contacts" active-class="active" :title="sidebarCollapsed ? '联系人' : ''">
+        <router-link to="/contacts" active-class="active" :title="sidebarCollapsed ? $t('nav.contacts') : ''">
           <Users :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">联系人</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.contacts') }}</span>
         </router-link>
-        <router-link to="/calendar" active-class="active" :title="sidebarCollapsed ? '月视图' : ''">
+        <router-link to="/calendar" active-class="active" :title="sidebarCollapsed ? $t('nav.calendar') : ''">
           <Calendar :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">月视图</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.calendar') }}</span>
         </router-link>
-        <router-link to="/calendar/schedule" active-class="active" :title="sidebarCollapsed ? '日程视图' : ''">
+        <router-link to="/calendar/schedule" active-class="active" :title="sidebarCollapsed ? $t('nav.schedule') : ''">
           <ListTodo :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">日程视图</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.schedule') }}</span>
         </router-link>
-        <router-link to="/files" active-class="active" :title="sidebarCollapsed ? '文件' : ''">
+        <router-link to="/files" active-class="active" :title="sidebarCollapsed ? $t('nav.files') : ''">
           <Folder :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">文件</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.files') }}</span>
         </router-link>
-        <router-link v-if="showUsersNav" to="/users" active-class="active" :title="sidebarCollapsed ? '用户管理' : ''">
+        <router-link v-if="showUsersNav" to="/users" active-class="active" :title="sidebarCollapsed ? $t('nav.users') : ''">
           <UserCog :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">用户管理</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.users') }}</span>
         </router-link>
-        <router-link to="/security" active-class="active" :title="sidebarCollapsed ? '账号安全' : ''">
+        <router-link to="/security" active-class="active" :title="sidebarCollapsed ? $t('nav.security') : ''">
           <ShieldCheck :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">账号安全</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.security') }}</span>
         </router-link>
-        <router-link to="/settings" active-class="active" :title="sidebarCollapsed ? '设置' : ''">
+        <router-link to="/settings" active-class="active" :title="sidebarCollapsed ? $t('nav.settings') : ''">
           <Settings :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">设置</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.settings') }}</span>
         </router-link>
       </nav>
       <div class="sidebar-footer">
@@ -54,9 +54,9 @@
             <span class="current-user-role">{{ currentRoleLabel }}</span>
           </div>
         </div>
-        <a href="#" @click.prevent="logout" :title="sidebarCollapsed ? '退出登录' : ''">
+        <a href="#" @click.prevent="logout" :title="sidebarCollapsed ? $t('nav.logout') : ''">
           <LogOut :size="18" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">退出登录</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.logout') }}</span>
         </a>
       </div>
     </aside>
@@ -101,10 +101,14 @@ export default {
       return !this.userRole || this.userRole === 'admin'
     },
     currentUsername() {
-      return this.username || '未登录'
+      return this.username || this.$t('nav.notLoggedIn')
     },
     currentRoleLabel() {
-      return { admin: '管理员', editor: '编辑者', viewer: '查看者' }[this.userRole] || '用户'
+      return {
+        admin: this.$t('role.admin'),
+        editor: this.$t('role.editor'),
+        viewer: this.$t('role.viewer'),
+      }[this.userRole] || this.$t('role.user')
     },
     currentUserLabel() {
       return `${this.currentUsername}（${this.currentRoleLabel}）`

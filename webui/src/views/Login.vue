@@ -5,7 +5,7 @@
       <div class="login-header">
         <div class="login-logo">P</div>
         <h1>PersonalDAV</h1>
-        <p class="subtitle">全能 DAV 服务管理界面</p>
+        <p class="subtitle">{{ $t('login.subtitle') }}</p>
       </div>
       
       <div v-if="error" class="error-box">
@@ -15,84 +15,84 @@
 
       <template v-if="setupMode">
         <div class="setup-intro">
-          <h3>首次使用：创建管理员账户</h3>
-          <p>还没有任何用户账户。创建管理员后即可登录网页端并管理其他用户，原有联系人和日程会自动归入该管理员。</p>
+          <h3>{{ $t('login.setupTitle') }}</h3>
+          <p>{{ $t('login.setupDesc') }}</p>
         </div>
         <form @submit.prevent="doSetup" class="login-form">
           <div class="input-group">
-            <label>管理员用户名</label>
+            <label>{{ $t('login.setupUsername') }}</label>
             <div class="input-wrapper">
               <User :size="18" class="input-icon" />
               <input v-model="setupUsername" type="text" autocomplete="username" placeholder="3-32 位小写字母、数字、_ . -" />
             </div>
           </div>
           <div class="input-group">
-            <label>显示名（可选）</label>
+            <label>{{ $t('login.setupDisplay') }}</label>
             <div class="input-wrapper">
               <User :size="18" class="input-icon" />
               <input v-model="setupDisplay" type="text" placeholder="例如：管理员" />
             </div>
           </div>
           <div class="input-group">
-            <label>密码</label>
+            <label>{{ $t('login.setupPassword') }}</label>
             <div class="input-wrapper">
               <Lock :size="18" class="input-icon" />
-              <input v-model="setupPassword" type="password" autocomplete="new-password" placeholder="至少 6 位" />
+              <input v-model="setupPassword" type="password" autocomplete="new-password" :placeholder="$t('login.setupPasswordPlaceholder')" />
             </div>
           </div>
           <div class="input-group">
-            <label>确认密码</label>
+            <label>{{ $t('login.setupConfirm') }}</label>
             <div class="input-wrapper">
               <Lock :size="18" class="input-icon" />
-              <input v-model="setupConfirm" type="password" autocomplete="new-password" placeholder="再次输入密码" />
+              <input v-model="setupConfirm" type="password" autocomplete="new-password" :placeholder="$t('login.setupConfirmPlaceholder')" />
             </div>
           </div>
           <button type="submit" class="login-btn" :disabled="setupLoading">
-            <span v-if="!setupLoading">创建管理员账户并登录</span>
+            <span v-if="!setupLoading">{{ $t('login.setupSubmit') }}</span>
             <span v-else class="loading-spinner"></span>
           </button>
           <button type="button" class="passkey-btn" :disabled="setupLoading" @click="skipSetup">
-            暂不创建，继续单用户模式
+            {{ $t('login.setupSkip') }}
           </button>
         </form>
       </template>
       <template v-else>
         <form @submit.prevent="doLogin" class="login-form">
           <div class="input-group">
-            <label>用户名</label>
+            <label>{{ $t('login.username') }}</label>
             <div class="input-wrapper">
               <User :size="18" class="input-icon" />
-              <input v-model="username" type="text" autocomplete="username" placeholder="多用户模式填写，单用户可留空" />
+              <input v-model="username" type="text" autocomplete="username" :placeholder="$t('login.usernamePlaceholder')" />
             </div>
           </div>
           <div class="input-group">
-            <label>密码</label>
+            <label>{{ $t('login.password') }}</label>
             <div class="input-wrapper">
               <Lock :size="18" class="input-icon" />
-              <input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码..." />
+              <input v-model="password" type="password" autocomplete="current-password" :placeholder="$t('login.passwordPlaceholder')" />
             </div>
           </div>
           <div class="input-group">
-            <label>双重验证码（如已开启）</label>
+            <label>{{ $t('login.totp') }}</label>
             <div class="input-wrapper">
               <ShieldCheck :size="18" class="input-icon" />
-              <input v-model="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码或恢复码，可留空" />
+              <input v-model="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" :placeholder="$t('login.totpPlaceholder')" />
             </div>
           </div>
           <button type="submit" class="login-btn" :disabled="loading">
-            <span v-if="!loading">进入控制台</span>
+            <span v-if="!loading">{{ $t('login.submit') }}</span>
             <span v-else class="loading-spinner"></span>
           </button>
           <button v-if="passkeySupported" type="button" class="passkey-btn" :disabled="loading || passkeyLoading || !username.trim()" @click="doPasskeyLogin">
             <Fingerprint :size="16" />
-            <span>{{ passkeyLoading ? '等待验证器...' : '使用通行密钥登录' }}</span>
+            <span>{{ passkeyLoading ? $t('login.passkeyWaiting') : $t('login.passkey') }}</span>
           </button>
-          <p v-if="passkeySupported && !username.trim()" class="passkey-hint">通行密钥登录需先填写用户名</p>
+          <p v-if="passkeySupported && !username.trim()" class="passkey-hint">{{ $t('login.passkeyHint') }}</p>
         </form>
       </template>
 
       <div class="login-footer">
-        <p>安全连接已建立</p>
+        <p>{{ $t('login.secure') }}</p>
       </div>
     </div>
   </div>

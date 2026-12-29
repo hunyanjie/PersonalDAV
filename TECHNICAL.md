@@ -41,7 +41,7 @@
 
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
-> v4.0 变动：新增 `plugins/` 目录与 `services/plugin_manager.py` 插件管理器，支持清单扫描、按 `enabled_plugins` 按需加载、EventBus 事件订阅/发布、卸载清理和热重载；`utils/event_bus.py` 增加 `unsubscribe`。新增 `services/vfs/` 统一文件抽象层（Local + Remote Provider、前缀注册、路径越界检查），文件列表和读取/下载/媒体路径改走 VFS。新增多用户账户、RBAC 角色、请求级 `owner_id` 数据隔离和每用户文件目录/配额；旧数据库首次升级自动迁移联系人/事件表，旧数据归入首位管理员。新增 WebUI 用户管理页、远程连接按用户隔离、TOTP 双重验证与恢复码、文件历史版本，以及公开下载链接和免登录上传请求。插件默认不启用，单个插件失败不影响启动。正式 EXE 使用可执行文件同目录的 `plugins/`，源码运行使用项目根目录 `plugins/`，也可用 `PERSONALDAV_PLUGINS_DIR` 覆盖。插件管理提供设置页（桌面端与 WebUI）以及 `GET/POST /api/plugins*` 与 MCP 插件工具。桌面端启动时把默认用户上下文绑定到首位管理员（并让首位管理员沿用旧的多挂载文件目录），保证桌面端与网页端数据一致；网页端新增首次创建管理员引导，Docker/无头模式通过 `PDAV_ADMIN_PASSWORD` / `PDAV_ADMIN_USERNAME` 自动创建管理员；管理员可重置用户 MFA 与通行密钥，用户可自行修改密码。附件按用户目录隔离并计入配额，文件历史版本增加 `file_version_total_mb` 总容量上限；TOTP 密钥与分享令牌使用 `utils/crypto.py` 加密存储；目录分享 ZIP 改为临时文件流式响应；文件上传、新建目录、重命名统一走 VFS 写入接口。
+> v4.0 变动：新增 `plugins/` 目录与 `services/plugin_manager.py` 插件管理器，支持清单扫描、按 `enabled_plugins` 按需加载、EventBus 事件订阅/发布、卸载清理和热重载；`utils/event_bus.py` 增加 `unsubscribe`。新增 `services/vfs/` 统一文件抽象层（Local + Remote Provider、前缀注册、路径越界检查），文件列表和读取/下载/媒体路径改走 VFS。新增多用户账户、RBAC 角色、请求级 `owner_id` 数据隔离和每用户文件目录/配额；旧数据库首次升级自动迁移联系人/事件表，旧数据归入首位管理员。新增 WebUI 用户管理页、远程连接按用户隔离、TOTP 双重验证与恢复码、文件历史版本，以及公开下载链接和免登录上传请求。插件默认不启用，单个插件失败不影响启动。正式 EXE 使用可执行文件同目录的 `plugins/`，源码运行使用项目根目录 `plugins/`，也可用 `PERSONALDAV_PLUGINS_DIR` 覆盖。插件管理提供设置页（桌面端与 WebUI）以及 `GET/POST /api/plugins*` 与 MCP 插件工具。桌面端启动时把默认用户上下文绑定到首位管理员（并让首位管理员沿用旧的多挂载文件目录），保证桌面端与网页端数据一致；网页端新增首次创建管理员引导，Docker/无头模式通过 `PDAV_ADMIN_PASSWORD` / `PDAV_ADMIN_USERNAME` 自动创建管理员；管理员可重置用户 MFA 与通行密钥，用户可自行修改密码。附件按用户目录隔离并计入配额，文件历史版本增加 `file_version_total_mb` 总容量上限；TOTP 密钥与分享令牌使用 `utils/crypto.py` 加密存储；目录分享 ZIP 改为临时文件流式响应；文件上传、新建目录、重命名统一走 VFS 写入接口。新增 `services/backup_service.py` 自动加密备份（数据库 + 设置 + 日历附件，可密码加密、保留数量、指纹跳过未变化数据、可选 WebDAV 上传和定时调度）以及 `/api/backup/status|run` 与 MCP 备份工具；内置 `plugins/mqtt_notifier`（可选 paho-mqtt）与 `plugins/s3_storage`（可选 boto3，只读挂载 `/@s3`）示例插件；WebUI 增加 `webui/src/i18n.js` 中英文切换（侧边栏、登录页、设置导航）。
 
 ---
 
@@ -96,6 +96,27 @@ services/vfs/
 - Provider 接收完整虚拟路径（包括注册前缀），路径统一经过 `normalize_vfs_path()`，拒绝 `..` 越界
 - `RemoteVFSProvider` 的 `read_only=True`，写入抛出 `VFSReadOnly`；插件可通过 `ctx.vfs.register_provider(prefix, provider)` 注册云盘 Provider
 - 资源和错误类型：`VFSNotFound`（404）、`VFSAccessDenied` / `VFSReadOnly`（403）、`VFSProviderError`（502），由 `personaldavd/files.py` 统一映射
+
+## 自动加密备份（v4.0）
+
+（实现见下节，路由与设置项已接入 WebUI/桌面端/MCP）
+
+`services/backup_service.py` 提供定时与手动备份：
+
+- 备份内容：使用 SQLite 在线备份 API 复制数据库（去掉 `backup_last_*` 元数据），附带 `settings.json`、`backup_info.txt` 与 `calendar_attachments/`。
+- 加密：设置 `backup_password` 时使用 PBKDF2-SHA256（20 万次）派生密钥并用 Fernet 加密，文件格式为 `PDAVENC1` + 16 字节盐 + 令牌，扩展名 `.zip.enc`；未设置密码时输出 `.zip`。
+- 指纹跳过：对数据库业务数据和附件计算 SHA-256 指纹，定时备份发现数据未变化时跳过（手动备份始终生成）。
+- 保留策略：`backup_keep_count` 默认 5，保留最新的若干份；`backup_dir` 留空时使用 `data_dir/backups`。
+- 远程上传：`backup_webdav_url` 非空时通过 WebDAV PUT 上传（`backup_webdav_username` / `backup_webdav_password`）。
+- 调度：`daemon.py` 生命周期和桌面端启动时调用 `BackupService.start_scheduler()`，每 60 秒检查一次是否到期；退出时停止线程。
+- 接口：`GET /api/backup/status`（`settings:read`）、`POST /api/backup/run`（`settings:write`）；MCP `backup_status` / `backup_run`。
+- 设置页：WebUI「设置 → 备份」支持启用、间隔、保留数量、目录、密码、WebDAV 配置、立即备份和查看最近备份；桌面端设置“基本设置”也包含对应字段。
+
+## 内置插件与界面语言（v4.0）
+
+- `plugins/mqtt_notifier`：可选依赖 `paho-mqtt`（`pip install -e ".[mqtt]"`），监听 `EVENT_CONTACTS_CHANGED / EVENT_EVENTS_CHANGED / EVENT_SETTINGS_CHANGED`，把事件以 JSON 发布到 `mqtt_topic`（默认 `personaldav/events`）；配置键 `mqtt_broker / mqtt_port / mqtt_username / mqtt_password / mqtt_tls`，未配置或缺少依赖时仅记录警告不阻塞启动。
+- `plugins/s3_storage`：可选依赖 `boto3`（`pip install -e ".[cloud]"`），实现只读 `S3Provider`（`/@s3` 前缀），支持 `list / stat / materialize / read_bytes`；`VFSManager` 根目录会为插件 Provider 显示入口并支持 `unregister_provider()`。配置键 `s3_endpoint / s3_region / s3_access_key / s3_secret_key / s3_bucket / s3_prefix`。
+- `webui/src/i18n.js`：默认中文，`pdav-locale` 保存在 localStorage；设置 → 视觉主题可切换简体中文 / English，`main.js` 注册 `$t()` 全局方法；已翻译侧边栏、角色、登录页、首次创建管理员引导和设置导航。
 
 ## 插件系统（v4.0）
 
@@ -261,8 +282,8 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（160 项）
-2. MCP 内部工具检查（77 个工具）
+1. pytest 单元测试（165 项）
+2. MCP 内部工具检查（79 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
 5. DAV 协议检查
@@ -677,7 +698,7 @@ PersonalDAV/
 │   └── log/
 │       ├── dav_server.log     # 日志文件（轮转）
 │       └── personaldavd.log   # 守护进程日志（v3.2 轮转）
-├── mcp_tools/                 # MCP 工具模块（77 个工具）
+├── mcp_tools/                 # MCP 工具模块（79 个工具）
 │   ├── _state.py              # 共享状态（服务实例惰性 getter）
 │   ├── helpers.py             # JSON 序列化 / check_safety
 │   ├── server_tools.py        # DAV 服务器启停（3 个）
@@ -1779,7 +1800,7 @@ class MCPServer:
 
 `start()` 在 daemon 线程中依次执行：工具注册 → `sse_app()` 构建 → `uvicorn.Server.run()`，调用后立即返回，不阻塞主线程。`stop()` 设置 `should_exit = True`。
 
-### 暴露的工具（共 77 个）
+### 暴露的工具（共 79 个）
 
 #### DAV 核心工具（16 个）
 
@@ -1958,7 +1979,7 @@ from .mcp import create_mcp_app
 app.mount("/mcp", create_mcp_app(), name="mcp")
 ```
 
-`create_mcp_app()` 创建 FastMCP 实例，注册全部 77 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
+`create_mcp_app()` 创建 FastMCP 实例，注册全部 79 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
 
 路径变化：`/sse` → `/mcp/sse`，`/messages/` → `/mcp/messages/`。
 
@@ -1992,7 +2013,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 160 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 165 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2001,14 +2022,16 @@ pytest tests/ -v -q
 | `test_fuzzing.py` | 模糊测试：65 种变异输入 × 5 解析入口（vobject vCard/iCal、手动解析、service 入口）= 325 子测试 (v2.5) |
 | `test_memory_leak.py` | 重复创建/销毁 tkinter widget 验证无内存泄漏（tracemalloc + gc 对象追踪）(v2.5)                |
 | `test_ui_snapshot.py` | 像素截图对比 + GUI 控件结构验证；`SNAPSHOT_UPDATE=1` 更新参考图 (v2.5)                       |
-| `_run_mcp_tools_check.py` | MCP 全部 77 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个，v4.0增加到62个) |
+| `_run_mcp_tools_check.py` | MCP 全部 79 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个，v4.0增加到62个) |
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
 | `test_ffmpeg_manager.py` | 自定义路径优先、系统 PATH 回退、zip/tar.xz 提取、平台下载地址、禁用自动下载时不启动 (v3.5) |
 | `test_path_helper.py` | 项目搬家后旧 FTP/SFTP/TFTP 路径按项目名映射到新目录，目标不存在时保持原值 (v3.5) |
 | `test_pinyin_helper.py` | 中文姓名单姓/复姓/多音字姓氏/空格分隔/西文姓名转名字与姓氏拼音 (v3.5) |
 | `test_contact_dialog_raw.py` | 新建联系人可预览实时生成的 vCard，OCR 字段预填，一键拼音写入两个拼音框 (v3.5) |
 | `test_http_helpers.py` | 中文文件名 Content-Disposition 使用 RFC 5987，响应头可 latin-1 编码 (v3.5) |
-| `test_plugin_system.py` | 插件清单扫描、按需加载、事件订阅/卸载、故障隔离、路径越界拦截和热重载 (v4.0) |
+| `test_plugin_system.py` | 插件清单扫描、按需加载、启用状态持久化、事件订阅/卸载、故障隔离、路径越界拦截和热重载 (v4.0) |
+| `test_plugin_integrations.py` | MQTT 负载格式、S3 只读 Provider 列表/读取与 VFS 自定义 Provider 根入口/注销 (v4.0) |
+| `test_backup_service.py` | 加密备份往返、未加密备份、指纹跳过未变化数据和保留数量清理 (v4.0) |
 | `test_vfs.py` | VFS 路径标准化、本地/远程 Provider、只读保护、根目录合并与自定义 Provider 注册 (v4.0) |
 | `test_users.py` | 多用户角色作用域、旧数据归属、同 UID 跨用户隔离、文件目录/配额、旧表结构迁移和末位管理员保护 (v4.0) |
 | `test_mcp_user_tools.py` | MCP 用户创建/列表/更新/删除工具 (v4.0) |

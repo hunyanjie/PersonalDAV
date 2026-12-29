@@ -152,6 +152,10 @@ export default {
     return `${BASE}/files/versions/${id}/download${t ? '?token=' + encodeURIComponent(t) : ''}`
   },
 
+  // Backup (v4.0)
+  backupStatus() { return request('GET', '/backup/status') },
+  runBackup() { return request('POST', '/backup/run') },
+
   // Plugins (v4.0)
   listPlugins() { return request('GET', '/plugins') },
   enablePlugin(id) { return request('POST', `/plugins/${encodeURIComponent(id)}/enable`) },

@@ -5,7 +5,7 @@
         <button v-for="s in sections" :key="s.id" 
           class="nav-btn no-transition" :class="{ active: activeSection === s.id }"
           @click="activeSection = s.id">
-          <component :is="s.iconComp" :size="18" /> {{ s.label }}
+          <component :is="s.iconComp" :size="18" /> {{ $t('settings.' + s.id) }}
         </button>
       </div>
     </div>
@@ -388,6 +388,69 @@
             </div>
           </section>
 
+          <!-- Backup -->
+          <section v-if="activeSection === 'backup'" class="config-section">
+            <h3><Download :size="20" /> 自动加密备份</h3>
+            <div class="info-banner">
+              <Info :size="16" />
+              <span>定时备份数据库、设置和日历附件，可设置密码加密保存，也可上传到 WebDAV 目录。备份目录位于数据目录下的 backups 文件夹（或自定义）。</span>
+            </div>
+            <div class="form-grid backup-grid">
+              <div class="form-item full">
+                <label class="checkbox-label">
+                  <input type="checkbox" v-model="backupForm.enabled" @change="saveBackupField('backup_enabled', backupForm.enabled ? 'True' : 'False')" />
+                  启用定时备份
+                </label>
+              </div>
+              <div class="form-item">
+                <label>备份间隔（小时）</label>
+                <input type="number" min="1" v-model="backupForm.interval_hours" @change="saveBackupField('backup_interval_hours', backupForm.interval_hours)" />
+              </div>
+              <div class="form-item">
+                <label>保留备份数量</label>
+                <input type="number" min="1" v-model="backupForm.keep_count" @change="saveBackupField('backup_keep_count', backupForm.keep_count)" />
+              </div>
+              <div class="form-item full">
+                <label>备份保存目录（留空使用数据目录/backups）</label>
+                <input v-model="backupForm.dir" placeholder="留空为默认目录" @change="saveBackupField('backup_dir', backupForm.dir)" />
+              </div>
+              <div class="form-item full">
+                <label>加密密码（留空不加密）</label>
+                <input type="password" v-model="backupForm.password" :placeholder="backupPasswordSet ? '已设置，留空保持不变' : '输入加密密码'" @change="saveBackupPassword('backup_password', backupForm.password)" />
+              </div>
+              <div class="form-item full">
+                <label>远程 WebDAV 目录地址（可选，上传到该目录）</label>
+                <input v-model="backupForm.webdav_url" placeholder="https://dav.example.com/backups" @change="saveBackupField('backup_webdav_url', backupForm.webdav_url)" />
+              </div>
+              <div class="form-item">
+                <label>远程用户名</label>
+                <input v-model="backupForm.webdav_username" @change="saveBackupField('backup_webdav_username', backupForm.webdav_username)" />
+              </div>
+              <div class="form-item">
+                <label>远程密码</label>
+                <input type="password" v-model="backupForm.webdav_password" :placeholder="backupWebdavPasswordSet ? '已设置，留空保持不变' : '远程密码'" @change="saveBackupPassword('backup_webdav_password', backupForm.webdav_password)" />
+              </div>
+            </div>
+            <div class="backup-actions">
+              <button class="btn-sm btn-primary" @click="runBackupNow" :disabled="backupRunning">
+                <Download :size="14" /> {{ backupRunning ? '正在备份...' : '立即备份' }}
+              </button>
+              <button class="btn-sm" @click="loadBackupStatus">
+                <RotateCw :size="14" /> 刷新状态
+              </button>
+              <span v-if="backupStatus.last_run" class="backup-last">上次备份：{{ backupStatus.last_run.replace('T', ' ').split('.')[0] }}</span>
+            </div>
+            <div v-if="backupStatus.last_error" class="ffmpeg-error">备份错误：{{ backupStatus.last_error }}</div>
+            <div v-if="backupStatus.remote_status" class="backup-remote">远程：{{ backupStatus.remote_status }}</div>
+            <div v-if="backupStatus.files && backupStatus.files.length" class="backup-files">
+              <h4>最近的备份文件</h4>
+              <div v-for="f in backupStatus.files" :key="f.name" class="backup-file-row">
+                <span>{{ f.name }}</span>
+                <span class="backup-size">{{ (f.size / 1024).toFixed(1) }} KB · {{ (f.mtime || '').replace('T', ' ').split('.')[0] }}</span>
+              </div>
+            </div>
+          </section>
+
           <!-- Media tools -->
           <section v-if="activeSection === 'media'" class="config-section">
             <h3><Film :size="20" /> 媒体工具</h3>
@@ -499,6 +562,14 @@
             </div>
 
             <div class="theme-presets">
+              <div class="preset-label">{{ $t('settings.language') }}</div>
+              <select v-model="locale" class="lang-select" @change="changeLocale($event)">
+                <option value="zh">{{ $t('lang.zh') }}</option>
+                <option value="en">{{ $t('lang.en') }}</option>
+              </select>
+            </div>
+
+            <div class="theme-presets">
               <div class="preset-label">预设色板</div>
               <div class="preset-grid">
                 <button v-for="p in presets" :key="p.name"
@@ -560,6 +631,7 @@ import {
   RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { getLocale, setLocale } from '../i18n.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [
@@ -585,6 +657,18 @@ const SETTING_DEFS = [
   { key: 'ftp_encoding', label: 'FTP 文件编码', type: 'combo', options: [
     { text: 'UTF-8', val: 'utf-8' }, { text: 'GBK (中文)', val: 'gbk' }, { text: 'Big5', val: 'big5' }
   ]},
+  { key: 'mqtt_broker', label: 'MQTT Broker 地址（MQTT 插件）', type: 'text' },
+  { key: 'mqtt_port', label: 'MQTT 端口', type: 'text', inputType: 'number', min: 1 },
+  { key: 'mqtt_topic', label: 'MQTT 主题', type: 'text' },
+  { key: 'mqtt_username', label: 'MQTT 用户名', type: 'text' },
+  { key: 'mqtt_password', label: 'MQTT 密码', type: 'text', inputType: 'password' },
+  { key: 'mqtt_tls', label: 'MQTT 使用 TLS', type: 'check' },
+  { key: 's3_endpoint', label: 'S3 Endpoint（留空为 AWS）', type: 'text' },
+  { key: 's3_region', label: 'S3 区域', type: 'text' },
+  { key: 's3_access_key', label: 'S3 Access Key', type: 'text' },
+  { key: 's3_secret_key', label: 'S3 Secret Key', type: 'text', inputType: 'password' },
+  { key: 's3_bucket', label: 'S3 存储桶', type: 'text' },
+  { key: 's3_prefix', label: 'S3 前缀目录', type: 'text' },
   { key: 'file_version_limit', label: '文件历史版本保留数量', type: 'text', inputType: 'number', min: 1 },
   { key: 'file_version_total_mb', label: '文件历史版本总容量上限 (MB)', type: 'text', inputType: 'number', min: 1 },
   { key: 'office_preview_mode', label: 'Office 文档预览', type: 'combo', options: [
@@ -615,6 +699,7 @@ export default {
       { id: 'mounts', label: '文件挂载', iconComp: 'FolderTree' },
       { id: 'media', label: '媒体工具', iconComp: 'Film' },
       { id: 'plugins', label: '插件', iconComp: 'Puzzle' },
+      { id: 'backup', label: '备份', iconComp: 'Download' },
       { id: 'reminders', label: '提醒设置', iconComp: 'Bell' },
       { id: 'apple-config', label: 'Apple 配置', iconComp: 'Smartphone' },
       { id: 'mcp', label: 'AI 服务', iconComp: 'Bot' },
@@ -666,6 +751,16 @@ export default {
     defaultAlldayOptions: ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"],
     plugins: [],
     pluginsLoading: false,
+    rawSettings: {},
+    locale: getLocale(),
+    backupStatus: {},
+    backupForm: {
+      enabled: false, interval_hours: '24', keep_count: '5', dir: '', password: '',
+      webdav_url: '', webdav_username: '', webdav_password: '',
+    },
+    backupPasswordSet: false,
+    backupWebdavPasswordSet: false,
+    backupRunning: false,
     ffmpegStatus: {},
     ffmpegPath: '',
     ffmpegAutoDownload: false,
@@ -725,6 +820,7 @@ export default {
       if (n === 'mounts') this.loadMounts()
       if (n === 'media') this.loadFFmpeg()
       if (n === 'plugins') this.loadPlugins()
+      if (n === 'backup') this.loadBackupStatus()
     },
     '$route'(to) {
       const n = to?.query?.section
@@ -738,6 +834,19 @@ export default {
       try { 
         const raw = await api.listSettings()
         const processed = { ...raw }
+        this.rawSettings = raw
+        this.backupForm = {
+          enabled: String(raw.backup_enabled || 'False').toLowerCase() === 'true',
+          interval_hours: raw.backup_interval_hours || '24',
+          keep_count: raw.backup_keep_count || '5',
+          dir: raw.backup_dir || '',
+          password: '',
+          webdav_url: raw.backup_webdav_url || '',
+          webdav_username: raw.backup_webdav_username || '',
+          webdav_password: '',
+        }
+        this.backupPasswordSet = !!raw.backup_password && raw.backup_password !== '********'
+        this.backupWebdavPasswordSet = !!raw.backup_webdav_password && raw.backup_webdav_password !== '********'
         if (processed.file_version_limit === undefined) processed.file_version_limit = '20'
         if (processed.file_version_total_mb === undefined) processed.file_version_total_mb = '1024'
         this.editableDefs.forEach(d => {
@@ -752,6 +861,42 @@ export default {
       await this.loadLogs()
       await this.loadSystemLogs()
       this.loading = false
+    },
+    changeLocale(event) {
+      setLocale(event.target.value)
+      this.locale = getLocale()
+      window.showToast(this.locale === 'en' ? 'Language changed' : '语言已切换', 'success')
+    },
+    async loadBackupStatus() {
+      try {
+        this.backupStatus = await api.backupStatus()
+        this.backupPasswordSet = !!this.backupStatus.encrypted
+      } catch (e) { /* ignore */ }
+    },
+    async saveBackupField(key, value) {
+      try {
+        await api.updateSetting(key, String(value ?? ''))
+        window.showToast('备份设置已保存', 'success')
+      } catch (e) { window.showToast('保存失败：' + ((e && e.message) || e), 'error') }
+    },
+    async saveBackupPassword(key, value) {
+      if (!value) return
+      try {
+        await api.updateSetting(key, value)
+        if (key === 'backup_password') { this.backupPasswordSet = true; this.backupForm.password = '' }
+        else { this.backupWebdavPasswordSet = true; this.backupForm.webdav_password = '' }
+        window.showToast('备份密码已保存', 'success')
+      } catch (e) { window.showToast('保存失败：' + ((e && e.message) || e), 'error') }
+    },
+    async runBackupNow() {
+      this.backupRunning = true
+      try {
+        const res = await api.runBackup()
+        if (res.error) window.showToast('备份失败：' + res.error, 'error')
+        else window.showToast(res.skipped ? '数据没有变化，已跳过' : '备份完成', 'success')
+        await this.loadBackupStatus()
+      } catch (e) { window.showToast('备份失败：' + ((e && e.message) || e), 'error') }
+      finally { this.backupRunning = false }
     },
     async loadPlugins() {
       this.pluginsLoading = true
@@ -1270,6 +1415,14 @@ export default {
 .reminder-check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--text-primary); cursor: pointer; }
 
 /* Apple config QR and guide */
+.lang-select { padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-input); background: var(--bg-card); color: var(--text-primary); font-size: 13px; min-width: 160px; }
+.backup-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.backup-last { font-size: 12px; color: var(--text-secondary); }
+.backup-remote { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.backup-files { margin-top: 16px; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+.backup-files h4 { margin: 0 0 8px; font-size: 13px; }
+.backup-file-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 12px; border-bottom: 1px dashed var(--border-subtle); }
+.backup-size { color: var(--text-tertiary); flex-shrink: 0; }
 .plugin-count { font-size: 13px; color: var(--text-secondary); }
 .plugin-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .plugin-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); }

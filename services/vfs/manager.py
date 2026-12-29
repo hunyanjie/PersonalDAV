@@ -37,6 +37,13 @@ class VFSManager:
             self._providers.append((normalized, provider))
             self._providers.sort(key=lambda item: len(item[0]), reverse=True)
 
+    def unregister_provider(self, prefix: str) -> None:
+        normalized = normalize_vfs_path(prefix) if prefix else ""
+        if normalized == "/":
+            normalized = ""
+        with self._lock:
+            self._providers = [(p, prov) for p, prov in self._providers if p != normalized]
+
     def providers(self) -> list[dict[str, Any]]:
         with self._lock:
             return [
@@ -88,6 +95,20 @@ class VFSManager:
                         if item.path not in seen:
                             result.append(item.to_dict())
                             seen.add(item.path)
+                elif prefix:
+                    # 插件注册的云存储 Provider 在根目录显示一个入口。
+                    if prefix not in seen:
+                        result.append({
+                            "name": getattr(provider, "display_name", "") or provider.name,
+                            "path": prefix,
+                            "is_dir": True,
+                            "size": 0,
+                            "modified_at": "",
+                            "provider": provider.name,
+                            "read_only": bool(provider.read_only),
+                            "remote": True,
+                        })
+                        seen.add(prefix)
             return result
         provider, normalized = self.resolve(normalized)
         return [item.to_dict() for item in provider.list(normalized)]

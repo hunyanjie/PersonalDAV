@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import os
 
-from mcp_tools.helpers import safe_json
+from mcp_tools.helpers import check_readonly, check_safety, safe_json
 from utils.logger import logger
 
 
@@ -31,6 +31,31 @@ def register(mcp):
             return safe_json(metrics_snapshot())
         except Exception as e:
             logger.exception("MCP 异常: get_system_metrics")
+            return safe_json({"error": str(e)})
+
+    @mcp.tool(description="查询自动备份状态和最近的备份文件")
+    def backup_status() -> str:
+        logger.info("MCP 调用: backup_status")
+        try:
+            from services.backup_service import BackupService
+            return safe_json(BackupService.status())
+        except Exception as e:
+            logger.exception("MCP 异常: backup_status")
+            return safe_json({"error": str(e)})
+
+    @mcp.tool(description="立即执行一次加密备份（可选上传到 WebDAV）")
+    def backup_run(confirmed: bool = False) -> str:
+        logger.info("MCP 调用: backup_run")
+        if check_readonly():
+            return safe_json({"error": "只读模式不支持此操作"})
+        blocked = check_safety("执行一次备份", confirmed)
+        if blocked:
+            return safe_json({"error": blocked})
+        try:
+            from services.backup_service import BackupService
+            return safe_json(BackupService.run_backup("manual"))
+        except Exception as e:
+            logger.exception("MCP 异常: backup_run")
             return safe_json({"error": str(e)})
 
     @mcp.tool(description="在指定日期范围内推荐空闲会议时间，自动避开已有日程与重复日程")

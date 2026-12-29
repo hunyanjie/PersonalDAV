@@ -997,6 +997,18 @@ def _require_mfa_user(request: Request) -> str:
     return ctx.user_id
 
 
+@api_router.get("/backup/status", summary="自动备份状态与历史备份文件")
+async def backup_status(token: str = Depends(get_current_token)):
+    from services.backup_service import BackupService
+    return await asyncio.to_thread(BackupService.status)
+
+
+@api_router.post("/backup/run", summary="立即执行一次加密备份")
+async def backup_run(token: str = Depends(get_current_token)):
+    from services.backup_service import BackupService
+    return await asyncio.to_thread(BackupService.run_backup, "manual")
+
+
 @api_router.get("/plugins", summary="列出插件及加载状态")
 async def list_plugins(token: str = Depends(get_current_token)):
     from services.plugin_manager import get_plugin_manager, _enabled_ids_from_settings

@@ -6,6 +6,9 @@ import { showToast } from './utils/toast.js'
 import { showConfirm } from './utils/confirm.js'
 import { showPrompt } from './utils/prompt.js'
 import './theme.css'
+import { applySavedLocale, t } from './i18n.js'
+
+applySavedLocale()
 
 window.showToast = showToast
 window.showConfirm = showConfirm
@@ -25,7 +28,9 @@ function applySavedTheme() {
 }
 applySavedTheme()
 
-createApp(App).use(router).mount('#app')
+const app = createApp(App)
+app.mixin({ methods: { $t: t } })
+app.use(router).mount('#app')
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

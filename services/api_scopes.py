@@ -55,7 +55,9 @@ def is_sensitive_setting(key: str) -> bool:
 
 def mask_setting(key: str, value):
     """敏感设置统一返回掩码，避免密码哈希/密钥通过 API 泄露。"""
-    return "********" if is_sensitive_setting(key) else value
+    if is_sensitive_setting(key) and value not in ("", None):
+        return "********"
+    return value
 
 
 # 顺序很重要：更具体的路径必须排在其父路径之前。
@@ -73,6 +75,9 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     # 插件管理（v4.0）
     ("GET", "/api/plugins", "settings:read"),
     ("POST", "/api/plugins", "settings:write"),
+    # 自动备份（v4.0）
+    ("GET", "/api/backup", "settings:read"),
+    ("POST", "/api/backup", "settings:write"),
     # 双重验证（当前用户）
     ("GET", "/api/auth/mfa", "mfa:manage"),
     ("POST", "/api/auth/mfa", "mfa:manage"),

@@ -283,6 +283,11 @@ def main():
                     splash.close()
                     from services.plugin_manager import load_enabled_plugins
                     load_enabled_plugins()
+                    try:
+                        from services.backup_service import BackupService
+                        BackupService.start_scheduler()
+                    except Exception:
+                        pass
                     root.lift()
                     root.focus_force()
                     return

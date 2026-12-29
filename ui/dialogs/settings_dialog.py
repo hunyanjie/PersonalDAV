@@ -38,6 +38,30 @@ SIMPLE_SETTINGS = [
                options=["允许所有操作", "需要确认", "禁止写操作"],
                display_map={"允许所有操作": "allow", "需要确认": "confirm", "禁止写操作": "safe"}, width=14),
 
+    # ========== MQTT / S3 插件 ==========
+    SettingDef("mqtt_broker", "MQTT Broker 地址（插件）:", "entry", "基本设置", default="", width=28),
+    SettingDef("mqtt_port", "MQTT 端口:", "entry", "基本设置", default="1883", width=8),
+    SettingDef("mqtt_topic", "MQTT 主题:", "entry", "基本设置", default="personaldav/events", width=26),
+    SettingDef("mqtt_username", "MQTT 用户名:", "entry", "基本设置", default="", width=18),
+    SettingDef("mqtt_password", "MQTT 密码:", "entry", "基本设置", default="", width=18),
+    SettingDef("mqtt_tls", "MQTT 使用 TLS", "check", "基本设置", default=False, db_default="False"),
+    SettingDef("s3_endpoint", "S3 Endpoint（留空为 AWS）:", "entry", "基本设置", default="", width=34),
+    SettingDef("s3_region", "S3 区域:", "entry", "基本设置", default="", width=16),
+    SettingDef("s3_access_key", "S3 Access Key:", "entry", "基本设置", default="", width=26),
+    SettingDef("s3_secret_key", "S3 Secret Key:", "entry", "基本设置", default="", width=26),
+    SettingDef("s3_bucket", "S3 存储桶:", "entry", "基本设置", default="", width=20),
+    SettingDef("s3_prefix", "S3 前缀目录:", "entry", "基本设置", default="", width=24),
+
+    # ========== 自动备份 ==========
+    SettingDef("backup_enabled", "启用定时备份", "check", "基本设置", default=False, db_default="False"),
+    SettingDef("backup_interval_hours", "备份间隔（小时）:", "entry", "基本设置", default="24", width=6),
+    SettingDef("backup_keep_count", "保留备份数量:", "entry", "基本设置", default="5", width=6),
+    SettingDef("backup_dir", "备份保存目录（留空为数据目录/backups）:", "entry", "基本设置", default="", width=36),
+    SettingDef("backup_password", "加密密码（留空不加密）:", "entry", "基本设置", default="", width=24),
+    SettingDef("backup_webdav_url", "远程 WebDAV 目录地址（可选）:", "entry", "基本设置", default="", width=44),
+    SettingDef("backup_webdav_username", "远程用户名:", "entry", "基本设置", default="", width=20),
+    SettingDef("backup_webdav_password", "远程密码:", "entry", "基本设置", default="", width=20),
+
     # ========== 基本设置 ==========
     SettingDef("default_status", "默认事件状态:", "combo", "基本设置",
                default="已确认", db_default="CONFIRMED",

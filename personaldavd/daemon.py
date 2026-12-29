@@ -136,6 +136,11 @@ def _init_environment(cfg: "DaemonConfig"):
     TrashService.startup_init()
     from services.plugin_manager import load_enabled_plugins
     load_enabled_plugins()
+    try:
+        from services.backup_service import BackupService
+        BackupService.start_scheduler()
+    except Exception:
+        pass
 
 
 @asynccontextmanager
@@ -146,6 +151,11 @@ async def lifespan(app: FastAPI):
     _init_environment(cfg)
     logger.info(f"{SOFTWARE_NAME} daemon starting", extra={"version": SOFTWARE_VERSION, "host": cfg.host, "port": cfg.port})
     yield
+    try:
+        from services.backup_service import BackupService
+        BackupService.stop_scheduler()
+    except Exception:
+        pass
     logger.info(f"{SOFTWARE_NAME} daemon stopped")
 
 

@@ -35,6 +35,8 @@ class TestRequiredScope(unittest.TestCase):
         self.assertIsNone(required_scope("GET", "/api/health"))
         self.assertIsNone(required_scope("GET", "/api/auth/me"))
         self.assertIsNone(required_scope("POST", "/api/auth/password"))
+        self.assertEqual(required_scope("GET", "/api/backup/status"), "settings:read")
+        self.assertEqual(required_scope("POST", "/api/backup/run"), "settings:write")
         self.assertIsNone(required_scope("GET", "/api/auth/setup/status"))
         self.assertEqual(required_scope("POST", "/api/users/abc/reset-mfa"), "users:manage")
         # 未分类 API 默认要求令牌管理权限（fail closed）
