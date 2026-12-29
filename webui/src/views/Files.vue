@@ -229,7 +229,7 @@
                   <button v-else class="editor-menu-entry" :class="{ disabled: menuItemDisabled(item) }"
                     @click.stop="runEditorMenu(item)">
                     <span class="editor-menu-check">{{ menuItemChecked(item) ? '✓' : '' }}</span>
-                    <span class="editor-menu-label">{{ item.label }}</span>
+                    <span class="editor-menu-label">{{ $tr(item.label) }}</span>
                     <span class="editor-menu-shortcut">{{ item.shortcut || '' }}</span>
                   </button>
                 </template>
@@ -343,15 +343,15 @@
               <select v-model="textEncoding" class="encoding-select" title="保存编码">
                 <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ encodingLabel(enc) }}</option>
               </select>
-              · {{ textLanguageLabel }} · {{ textContent.length }} 字符 · {{ textContent.split('\n').length }} 行 · {{ textLineEnding }}
+              · {{ $tr(textLanguageLabel) }} · {{ textContent.length }} {{ $tr('字符') }} · {{ textContent.split('\n').length }} {{ $tr('行') }} · {{ textLineEnding }}
             </span>
-            <span v-if="textItem.remote" class="editor-meta">远程文件为只读预览</span>
+            <span v-if="textItem.remote" class="editor-meta">{{ $tr('远程文件为只读预览') }}</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
-              <Save :size="14" /> {{ textSaving ? '保存中...' : '保存' }}
+              <Save :size="14" /> {{ textSaving ? $tr('保存中...') : $tr('保存') }}
             </button>
-            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">预览</button>
-            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> 编辑</button>
-            <button class="btn-sm" @click="closeText">关闭</button>
+            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">{{ $tr('预览') }}</button>
+            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> {{ $tr('编辑') }}</button>
+            <button class="btn-sm" @click="closeText">{{ $tr('关闭') }}</button>
           </div>
         </div>
       </div>
@@ -1111,7 +1111,7 @@ export default {
     },
     languageMenuItems() {
       return EDITOR_LANGUAGES.map(item => ({
-        label: item.label,
+        label: this.$tr(item.label),
         action: 'setTextLanguage',
         language: item.value,
         checked: (this.textLanguageOverride || 'auto') === item.value,

@@ -1245,6 +1245,33 @@ const messages = {
   },
 }
 
+const ZH_TO_EN = {
+  '撤销': 'Undo', '恢复': 'Redo', '剪切': 'Cut', '复制': 'Copy', '粘贴': 'Paste',
+  '删除选中内容': 'Delete selection', '全选': 'Select all',
+  '增加缩进': 'Indent', '减少缩进': 'Outdent', '转为大写': 'To uppercase', '转为小写': 'To lowercase',
+  '复制当前行': 'Duplicate line', '删除当前行': 'Delete line',
+  '当前行上移': 'Move line up', '当前行下移': 'Move line down',
+  '选中行升序排序': 'Sort selected lines ascending', '选中行降序排序': 'Sort selected lines descending',
+  '注释 / 取消注释': 'Toggle comment', '重新读取文件': 'Reload file',
+  '查找 / 替换': 'Find / Replace', '查找下一个': 'Find next', '查找上一个': 'Find previous',
+  '区分大小写': 'Match case', '全字匹配': 'Whole word', '正则表达式': 'Regex', '清除查找': 'Clear find',
+  '定位到行': 'Go to line', '自动换行': 'Word wrap', '显示行号': 'Show line numbers',
+  '显示大纲 / 函数列表': 'Show outline / functions',
+  '放大字号': 'Enlarge font', '缩小字号': 'Shrink font', '恢复默认字号': 'Reset font size',
+  'MD5 · 当前内容': 'MD5 · Current content', 'SHA-1 · 当前内容': 'SHA-1 · Current content',
+  'SHA-256 · 当前内容': 'SHA-256 · Current content', 'SHA-512 · 当前内容': 'SHA-512 · Current content',
+  'MD5 · 选中内容并复制': 'MD5 · Selection (copy)', 'SHA-256 · 选中内容并复制': 'SHA-256 · Selection (copy)',
+  '自动': 'Auto', '普通文本': 'Plain text', '自动（按扩展名）': 'Auto (by extension)',
+  '字符': 'chars', '行': 'lines', '远程文件为只读预览': 'Remote files are read-only preview',
+  '预览': 'Preview', '保存': 'Save', '保存中...': 'Saving...', '编辑': 'Edit', '关闭': 'Close',
+  '复制': 'Copy',
+}
+
+export function translateText(text) {
+  if (i18nState.locale !== 'en') return text
+  return ZH_TO_EN[text] || messages.en[text] || text
+}
+
 export function t(key) {
   const dict = messages[i18nState.locale] || messages.zh
   return dict[key] ?? messages.zh[key] ?? key
