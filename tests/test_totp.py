@@ -23,6 +23,12 @@ class TestTotp(unittest.TestCase):
             self.assertEqual(totp.totp(secret, timestamp=timestamp, digits=8), expected)
             self.assertTrue(totp.verify_totp(secret, expected, digits=8, timestamp=timestamp))
 
+    def test_qr_data_url(self):
+        uri = totp.provisioning_uri(totp.generate_secret(), "alice")
+        svg = totp.qr_svg(uri)
+        self.assertIn("<svg", svg)
+        self.assertTrue(totp.qr_data_url(uri).startswith("data:image/svg+xml;base64,"))
+
     def test_window_and_invalid_code(self):
         secret = totp.generate_secret()
         code = totp.totp(secret, timestamp=1000)

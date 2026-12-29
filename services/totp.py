@@ -65,3 +65,27 @@ def generate_recovery_codes(count: int = 8) -> list[str]:
 
 def hash_recovery_code(code: str) -> str:
     return hashlib.sha256(str(code or "").strip().upper().encode("utf-8")).hexdigest()
+
+
+def qr_svg(uri: str) -> str:
+    """生成 otpauth URI 的 SVG 二维码文本。"""
+    import io
+
+    import qrcode
+    import qrcode.image.svg
+
+    qr = qrcode.QRCode(box_size=10, border=2)
+    qr.add_data(uri)
+    qr.make(fit=True)
+    img = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
+    buf = io.BytesIO()
+    img.save(buf)
+    return buf.getvalue().decode("utf-8")
+
+
+def qr_data_url(uri: str) -> str:
+    """返回可直接放进 <img src> 的 data URL。"""
+    import base64
+
+    encoded = base64.b64encode(qr_svg(uri).encode("utf-8")).decode("ascii")
+    return "data:image/svg+xml;base64," + encoded

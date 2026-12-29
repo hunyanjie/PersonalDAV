@@ -20,13 +20,17 @@
           </button>
         </div>
         <div v-if="setupData" class="step">
-          <b>2. 添加到验证器</b>
+          <b>2. 用验证器扫描二维码</b>
+          <div v-if="setupData.qr_data_url" class="qr-wrap">
+            <img :src="setupData.qr_data_url" alt="双重验证二维码" class="qr-img" />
+            <p class="qr-tip">打开 Microsoft Authenticator、Google Authenticator 或 1Password 扫码即可添加</p>
+          </div>
           <div class="secret-box">
             <div><span>账户</span><code>{{ setupData.account }}</code></div>
             <div><span>密钥</span><code>{{ setupData.secret }}</code></div>
             <button class="btn-ghost" @click="copySecret"><Copy :size="14" /> 复制密钥</button>
           </div>
-          <p class="uri">{{ setupData.uri }}</p>
+          <p class="uri">扫码失败时可手动输入密钥，或使用链接：{{ setupData.uri }}</p>
         </div>
         <div v-if="setupData" class="step">
           <b>3. 输入验证码并开启</b>
@@ -196,6 +200,9 @@ export default {
 .section { display: flex; flex-direction: column; gap: 18px; }
 .step { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .step p { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.6; }
+.qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px; border: 1px dashed var(--border-base); border-radius: var(--radius-md); background: var(--bg-card); }
+.qr-img { width: 220px; height: 220px; display: block; background: #fff; border-radius: 8px; }
+.qr-tip { margin: 0; font-size: 12px; color: var(--text-tertiary); text-align: center; }
 .secret-box { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--bg-hover); padding: 12px; border-radius: var(--radius-sm); }
 .secret-box div { display: flex; flex-direction: column; gap: 2px; }
 .secret-box span { font-size: 11px; color: var(--text-tertiary); }

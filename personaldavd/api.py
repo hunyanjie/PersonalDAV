@@ -979,11 +979,17 @@ async def mfa_status(request: Request, token: str = Depends(get_current_token)):
 @api_router.post("/auth/mfa/setup", summary="生成 TOTP 双重验证密钥")
 async def mfa_setup(request: Request, token: str = Depends(get_current_token)):
     from services.user_service import UserService
+    from services.totp import qr_data_url
     user_id = _require_mfa_user(request)
     try:
-        return UserService().setup_totp(user_id)
+        result = UserService().setup_totp(user_id)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+    try:
+        result["qr_data_url"] = qr_data_url(result["uri"])
+    except Exception:
+        result["qr_data_url"] = ""
+    return result
 
 
 @api_router.post("/auth/mfa/enable", summary="验证并开启双重验证，返回一次性恢复码")
