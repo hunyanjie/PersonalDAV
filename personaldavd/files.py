@@ -983,39 +983,40 @@ async def upload_file(
     content = await file.read()
 
     def _upload():
-        svc = _mount_svc()
+        from services.vfs import VFSNotFound
+        from services.vfs.base import join_virtual, normalize_vfs_path
+        vfs = _vfs_svc()
+        dir_path = normalize_vfs_path(path)
+        filename = os.path.basename(file.filename or "upload.bin")
         try:
-            mount_name, target_dir = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        os.makedirs(target_dir, exist_ok=True)
-
-        dest = os.path.join(target_dir, file.filename)
-        if os.path.exists(dest):
-            if overwrite:
-                pass
-            else:
-                base, ext = os.path.splitext(file.filename)
+            dir_stat = vfs.stat(dir_path)
+            if not dir_stat.get("is_dir"):
+                raise HTTPException(400, "目标不是目录")
+            dest_path = join_virtual(dir_path, filename)
+            existing = False
+            try:
+                vfs.stat(dest_path)
+                existing = True
+            except VFSNotFound:
+                existing = False
+            if existing and not overwrite:
+                base, ext = os.path.splitext(filename)
                 counter = 1
-                while os.path.exists(os.path.join(target_dir, f"{base}({counter}){ext}")):
-                    counter += 1
-                dest = os.path.join(target_dir, f"{base}({counter}){ext}")
-        _check_user_quota(dest, len(content))
-        if os.path.exists(dest) and overwrite:
-            api_dest = "/" + os.path.basename(dest) if mount_name == "user" else f"/{mount_name}/{os.path.basename(dest)}"
-            from services.file_version_service import FileVersionService
-            FileVersionService().snapshot(dest, api_dest, note="上传覆盖前自动备份")
-            os.remove(dest)
-        try:
-            with open(dest, "wb") as f:
-                f.write(content)
+                while True:
+                    candidate = join_virtual(dir_path, f"{base}({counter}){ext}")
+                    try:
+                        vfs.stat(candidate)
+                        counter += 1
+                        continue
+                    except VFSNotFound:
+                        dest_path = candidate
+                        break
+            vfs.write_bytes(dest_path, content)
+        except HTTPException:
+            raise
         except Exception as e:
-            raise HTTPException(500, f"上传失败: {e}")
-        if mount_name == "user":
-            rel = os.path.basename(dest)
-        else:
-            rel = mount_name + "/" + os.path.basename(dest)
-        return {"path": "/" + rel, "size": len(content)}
+            _raise_vfs_http_error(e)
+        return {"path": dest_path, "size": len(content)}
 
     return await asyncio.to_thread(_upload)
 
@@ -1026,22 +1027,31 @@ async def mkdir(
     token: str = Depends(get_current_token),
 ):
     def _mkdir():
-        svc = _mount_svc()
+        from services.vfs import VFSNotFound
+        from services.vfs.base import normalize_vfs_path
+        vfs = _vfs_svc()
+        new_path = normalize_vfs_path(path)
         try:
-            _, abs_path = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        if os.path.exists(abs_path):
-            base = os.path.basename(path.rstrip("/\\"))
-            parent = os.path.dirname(abs_path)
-            counter = 1
-            while os.path.exists(os.path.join(parent, f"{base}({counter})")):
-                counter += 1
-            abs_path = os.path.join(parent, f"{base}({counter})")
-            new_path = os.path.join(os.path.dirname(path.rstrip("/\\")), f"{base}({counter})")
-        else:
-            new_path = path
-        os.makedirs(abs_path, exist_ok=True)
+            try:
+                vfs.stat(new_path)
+                exists = True
+            except VFSNotFound:
+                exists = False
+            if exists:
+                parent, name = new_path.rsplit("/", 1) if "/" in new_path else ("", new_path)
+                counter = 1
+                while True:
+                    candidate = f"{parent}/{name}({counter})" if parent else f"/{name}({counter})"
+                    try:
+                        vfs.stat(candidate)
+                        counter += 1
+                        continue
+                    except VFSNotFound:
+                        new_path = candidate
+                        break
+            vfs.mkdir(new_path)
+        except Exception as e:
+            _raise_vfs_http_error(e)
         return {"path": new_path, "created": True}
     return await asyncio.to_thread(_mkdir)
 
@@ -1053,19 +1063,30 @@ async def rename(
     token: str = Depends(get_current_token),
 ):
     def _rename():
-        svc = _mount_svc()
+        from services.vfs import VFSNotFound
+        from services.vfs.base import join_virtual, normalize_vfs_path
+        if not new_name or "/" in new_name or "\\" in new_name or new_name in (".", ".."):
+            raise HTTPException(400, "名称不合法")
+        vfs = _vfs_svc()
+        old_path = normalize_vfs_path(path)
+        parent = old_path.rsplit("/", 1)[0] if old_path.count("/") > 1 else "/"
+        new_path = join_virtual(parent, new_name)
         try:
-            _, old_abs = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        if not os.path.exists(old_abs):
-            raise HTTPException(404, "路径不存在")
-        parent = os.path.dirname(old_abs)
-        new_abs = os.path.join(parent, new_name)
-        if os.path.exists(new_abs):
-            raise HTTPException(400, "目标名称已存在")
-        os.rename(old_abs, new_abs)
-        return {"path": path}
+            try:
+                vfs.stat(old_path)
+            except VFSNotFound:
+                raise HTTPException(404, "路径不存在")
+            try:
+                vfs.stat(new_path)
+                raise HTTPException(400, "目标名称已存在")
+            except VFSNotFound:
+                pass
+            vfs.rename(old_path, new_path)
+        except HTTPException:
+            raise
+        except Exception as e:
+            _raise_vfs_http_error(e)
+        return {"path": new_path}
     return await asyncio.to_thread(_rename)
 
 
@@ -1075,14 +1096,18 @@ async def delete(
     token: str = Depends(get_current_token),
 ):
     def _delete():
-        svc = _mount_svc()
         try:
-            _, abs_path = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
+            provider, normalized = _vfs_svc().resolve(path)
+            if provider.read_only:
+                raise HTTPException(403, "远程连接仅支持只读预览和下载")
+            abs_path = provider.materialize(normalized)
+        except HTTPException:
+            raise
+        except Exception as e:
+            _raise_vfs_http_error(e)
         if not os.path.exists(abs_path):
             raise HTTPException(404, "路径不存在")
         from services.trash_service import TrashService
-        TrashService.delete(abs_path, path)
+        TrashService.delete(abs_path, normalized)
         return {"deleted": True, "trashed": True}
     return await asyncio.to_thread(_delete)

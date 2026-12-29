@@ -130,6 +130,43 @@ class LocalVFSProvider(VFSProvider):
         except OSError as exc:
             raise from_os_error(exc, path) from exc
 
+    def mkdir(self, path: str) -> None:
+        path = normalize_vfs_path(path)
+        _mount, abs_path = self._resolve_abs(path)
+        try:
+            os.makedirs(abs_path, exist_ok=True)
+        except OSError as exc:
+            raise from_os_error(exc, path) from exc
+
+    def delete(self, path: str) -> None:
+        import shutil
+        path = normalize_vfs_path(path)
+        _mount, abs_path = self._resolve_abs(path)
+        if not os.path.exists(abs_path):
+            raise VFSNotFound(f"路径不存在: {path}")
+        try:
+            if os.path.isdir(abs_path) and not os.path.islink(abs_path):
+                shutil.rmtree(abs_path)
+            else:
+                os.remove(abs_path)
+        except OSError as exc:
+            raise from_os_error(exc, path) from exc
+
+    def rename(self, old_path: str, new_path: str) -> None:
+        old_path = normalize_vfs_path(old_path)
+        new_path = normalize_vfs_path(new_path)
+        _mount, old_abs = self._resolve_abs(old_path)
+        _mount2, new_abs = self._resolve_abs(new_path)
+        if not os.path.exists(old_abs):
+            raise VFSNotFound(f"路径不存在: {old_path}")
+        if os.path.exists(new_abs):
+            from .base import VFSProviderError
+            raise VFSProviderError("目标名称已存在")
+        try:
+            os.rename(old_abs, new_abs)
+        except OSError as exc:
+            raise from_os_error(exc, old_path) from exc
+
 
 def from_os_error(exc: OSError, path: str):
     if isinstance(exc, FileNotFoundError):
