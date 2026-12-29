@@ -41,7 +41,7 @@
 
 > v3.4 变动：新增 `services/api_scopes.py` 统一令牌作用域与路由权限映射，API 令牌不再能越权访问设置/令牌/回收站；设置接口对密码哈希、密钥等敏感项脱敏。新增 `services/stats_service.py`（多挂载 + 回收站统计 + 较昨日趋势）。无头模式 `--db-path` / `--data-dir` / `--dav-root` 真正生效，回收站与日历附件跟随 `data_dir`。MCP `server_start/server_status` 改用统一 `DaemonServer` 并返回真实端口。修复新库 FTS5 建表顺序与事件搜索列不匹配。WebUI 增加联系人分组筛选、日历分类筛选、提醒预设与默认提醒、重复日程例外日期；Apple 配置增加扫码安装与安装引导，并使用真实协议/端口；回收站支持自定义保留天数。WebUI 文件管理增加文本高亮编辑、zip/tar/7z/rar 压缩包浏览（AES zip 使用 pyzipper，密码缓存在 sessionStorage）、联系人/日程卡片编辑；挂载点支持空间上限，概览圆环区分数据/其他/剩余空间，中心显示 PersonalDAV 数据占用率。日历增加回到今天和日期头 NaN 修复，CI 拆分为测试、手动验收包与标签发布三段。
 
-> v4.0 变动：新增 `plugins/` 目录与 `services/plugin_manager.py` 插件管理器，支持清单扫描、按 `enabled_plugins` 按需加载、EventBus 事件订阅/发布、卸载清理和热重载；`utils/event_bus.py` 增加 `unsubscribe`。新增 `services/vfs/` 统一文件抽象层（Local + Remote Provider、前缀注册、路径越界检查），文件列表和读取/下载/媒体路径改走 VFS。新增多用户账户、RBAC 角色、请求级 `owner_id` 数据隔离和每用户文件目录/配额；旧数据库首次升级自动迁移联系人/事件表，旧数据归入首位管理员。插件默认不启用，单个插件失败不影响启动。正式 EXE 使用可执行文件同目录的 `plugins/`，源码运行使用项目根目录 `plugins/`，也可用 `PERSONALDAV_PLUGINS_DIR` 覆盖。
+> v4.0 变动：新增 `plugins/` 目录与 `services/plugin_manager.py` 插件管理器，支持清单扫描、按 `enabled_plugins` 按需加载、EventBus 事件订阅/发布、卸载清理和热重载；`utils/event_bus.py` 增加 `unsubscribe`。新增 `services/vfs/` 统一文件抽象层（Local + Remote Provider、前缀注册、路径越界检查），文件列表和读取/下载/媒体路径改走 VFS。新增多用户账户、RBAC 角色、请求级 `owner_id` 数据隔离和每用户文件目录/配额；旧数据库首次升级自动迁移联系人/事件表，旧数据归入首位管理员。新增 WebUI 用户管理页、远程连接按用户隔离、TOTP 双重验证与恢复码、文件历史版本，以及公开下载链接和免登录上传请求。插件默认不启用，单个插件失败不影响启动。正式 EXE 使用可执行文件同目录的 `plugins/`，源码运行使用项目根目录 `plugins/`，也可用 `PERSONALDAV_PLUGINS_DIR` 覆盖。
 
 ---
 
@@ -57,7 +57,14 @@
 - 用户文件空间：多用户模式下 `FileMountService.resolve()` / `get_root_entries()` 自动映射到 `data/users/<user_id>/files/`，上传/保存/解压前检查 `quota_mb`，超限返回 413；单用户模式仍使用原来的挂载点
 - 回收站条目记录 `owner_id`，列表/还原/永久删除/清空只处理当前用户可见条目；概览统计缓存按用户隔离，趋势查询按 `owner_id` 过滤
 - 管理接口：`GET/POST /api/users`、`PUT/DELETE /api/users/{user_id}`（需 `users:manage`）；MCP 提供 `user_list / user_create / user_update / user_delete`
-- 远程连接（`/@remote`）目前仍是全局配置，尚未按用户隔离；后续可把远程连接改成用户级配置
+- 远程连接（`/@remote`）按 `owner_id` 过滤：`remote_connections` 新增 `owner_id`，`RemoteBrowseService.connections()` 只返回当前用户的连接；SMB 内存挂载也记录 `owner_id`；首位管理员接管旧连接
+- WebUI 新增 `/users` 管理员页面，支持创建、编辑、停用、删除用户以及角色/配额设置；导航仅对管理员（或单用户模式）显示
+
+## 双重验证、文件历史与分享（v4.0）
+
+- **TOTP 双重验证**：`services/totp.py` 实现 RFC 6238（无额外依赖），`users` 表新增 `totp_secret / totp_enabled / recovery_codes`；`/api/auth/mfa/status|setup|enable|disable` 需要 `mfa:manage`；登录请求增加 `totp_code`，开启后必须提供验证码或一次性恢复码。WebUI `/security` 页面提供密钥生成、验证码确认、恢复码一次性展示和密码确认关闭
+- **文件历史版本**：`file_versions` 表保存元数据，内容存放在 `resolve_data_path("file_versions")/<owner>/<path-hash>/`；`FileVersionService.snapshot()` 在文本保存、上传覆盖、VFS 写入前备份，按 `file_version_limit`（默认 20）自动清理旧版本。接口：`GET /api/files/versions?path=`、`GET /api/files/versions/{id}/download`、`POST /api/files/versions/{id}/restore`、`DELETE /api/files/versions/{id}`；版本按 `owner_id` 隔离
+- **公开分享/上传**：`share_links` 表保存 `token_hash / owner_id / kind / target_path / password_hash / expires_at / max_uses / use_count`；管理接口 `/api/shares` 需要 `shares:manage`。公开路由 `/api/public/share/{token}` 支持文件下载或目录 ZIP，`/api/public/upload/{token}` 返回 HTML 上传页并接受 multipart 上传；公开路由在认证中间件中按令牌自行鉴权，不要求登录，仍受 IP 和频率限制。上传写入必须在链接所有者的用户目录内并检查配额
 
 ## VFS 统一文件抽象层（v4.0）
 
@@ -243,7 +250,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（133 项）
+1. pytest 单元测试（143 项）
 2. MCP 内部工具检查（62 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -1974,7 +1981,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 133 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 143 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -1994,6 +2001,9 @@ pytest tests/ -v -q
 | `test_vfs.py` | VFS 路径标准化、本地/远程 Provider、只读保护、根目录合并与自定义 Provider 注册 (v4.0) |
 | `test_users.py` | 多用户角色作用域、旧数据归属、同 UID 跨用户隔离、文件目录/配额、旧表结构迁移和末位管理员保护 (v4.0) |
 | `test_mcp_user_tools.py` | MCP 用户创建/列表/更新/删除工具 (v4.0) |
+| `test_totp.py` | RFC 6238 向量、时间窗口、验证码/恢复码和双重验证开关 (v4.0) |
+| `test_file_versions.py` | 文件历史版本快照、读取、还原、删除、用户隔离和数量上限 (v4.0) |
+| `test_shares.py` | 下载分享、上传请求、次数限制、密码和用户隔离 (v4.0) |
 | `test_preview_formats.py` | TIFF/TGA 预览转 PNG，AC3/DTS/MP2/M4R/WV/SWF 识别为媒体 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |

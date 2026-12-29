@@ -12,7 +12,8 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 - 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化，默认关闭按需启用（v4.0 新增）
 - 🗂️ **VFS 统一文件抽象层** — 本地挂载和 SMB/FTP/FTPS/SFTP/WebDAV 远程连接统一到同一套文件接口，远程保持只读，后续云盘可作为插件 Provider 接入（v4.0 新增）
-- 👥 **多用户隔离与权限** — 支持管理员、编辑者、查看者三种角色；登录可使用用户名和密码，联系人和日程按用户隔离，每个用户有独立文件目录和空间配额（v4.0 新增）
+- 👥 **多用户隔离与权限** — 支持管理员、编辑者、查看者三种角色；登录可使用用户名和密码，联系人和日程按用户隔离，每个用户有独立文件目录、空间配额和远程连接，WebUI 提供管理员用户管理页（v4.0 新增）
+- 🔐 **双重验证与分享** — 支持 TOTP 双重验证和恢复码；支持文件历史版本、公开下载链接和免登录上传请求（v4.0 新增）
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
 - 📇 **名片识别** — 网页、桌面端、正式 EXE 和正式 Docker 镜像都支持上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；源码运行可按需安装 OCR 依赖，功能默认关闭（v3.5 新增）
@@ -167,7 +168,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（133 项）→ MCP 内部工具测试（62 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（143 项）→ MCP 内部工具测试（62 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -256,6 +257,11 @@ python tests/run_all.py
 | `GET /api/trash` / `POST /api/trash/restore` | 回收站列表 / 还原（v3.4） |
 | `GET/POST /api/auth/tokens` | 应用专用密码的查看与创建（v3.4） |
 | `GET/POST/PUT/DELETE /api/users` | 多用户账户管理（仅管理员，v4.0） |
+| `GET/POST/PUT /api/auth/mfa*` | 当前用户双重验证状态、密钥、开启和关闭（v4.0） |
+| `GET /api/files/versions` | 查看、下载、还原和删除文件历史版本（v4.0） |
+| `GET/POST/DELETE /api/shares` | 创建和管理公开下载/上传链接（v4.0） |
+| `GET /api/public/share/{token}` | 公开下载或目录打包下载（v4.0） |
+| `GET/POST /api/public/upload/{token}` | 免登录上传页面和上传接口（v4.0） |
 | `GET /api/apple/config` | 生成 Apple 设备配置文件（v3.4） |
 | `GET /api/apple/qr` | 生成 Apple 配置下载二维码（v3.4） |
 | `GET /api/auth/logs` | 鉴权日志查询（v3.2） |
@@ -292,6 +298,12 @@ python tests/run_all.py
 | `viewer` | 联系人和日程只读、文件和回收站只读、DAV 只读 |
 
 多用户模式下，API 令牌和 Basic Auth 都绑定到具体用户；联系人和日程按用户隔离，文件保存在 `data/users/<用户ID>/files/`，可在用户资料中设置 `quota_mb` 空间上限。
+
+## 双重验证、文件历史与分享
+
+- **双重验证**：登录后进入“账号安全”，点击生成密钥，添加到任意 TOTP 验证器（Google Authenticator、Microsoft Authenticator、1Password 等），输入 6 位验证码即可开启。开启时会显示 8 个一次性恢复码，请妥善保存；关闭需要输入当前密码。
+- **文件历史**：文本保存、上传覆盖和 VFS 写入前会自动备份旧内容，默认每个文件保留 20 个历史版本，可在设置键 `file_version_limit` 调整。历史版本可通过 `/api/files/versions` 查看、下载、还原或删除。
+- **公开分享**：通过 `POST /api/shares` 可以创建 `download`（文件/目录下载）或 `upload`（目录上传请求）链接，支持 `expires_days`、`max_uses`、`password` 和 `note`。下载链接为 `/api/public/share/{token}`；上传请求页面为 `/api/public/upload/{token}`，访客无需登录即可上传。
 
 ## 插件
 
@@ -518,7 +530,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 133 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 143 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程
