@@ -62,7 +62,7 @@
 
 ## 双重验证、文件历史与分享（v4.0）
 
-- **TOTP 双重验证**：`services/totp.py` 实现 RFC 6238（无额外依赖），`users` 表新增 `totp_secret / totp_enabled / recovery_codes`；`/api/auth/mfa/status|setup|enable|disable` 需要 `mfa:manage`；登录请求增加 `totp_code`，开启后必须提供验证码或一次性恢复码。WebUI `/security` 页面提供密钥生成、验证码确认、恢复码一次性展示和密码确认关闭
+- **TOTP 双重验证**：`services/totp.py` 实现 RFC 6238（无额外依赖），`users` 表新增 `totp_secret / totp_enabled / recovery_codes`；`/api/auth/mfa/status|setup|enable|disable` 需要 `mfa:manage`；`setup` 额外返回 `qr_data_url`（SVG 二维码 data URL，由 `services/totp.py:qr_data_url` 生成），WebUI 直接显示供验证器扫码；登录请求增加 `totp_code`，开启后必须提供验证码或一次性恢复码。WebUI `/security` 页面提供二维码/密钥生成、验证码确认、恢复码一次性展示和密码确认关闭
 - **WebAuthn 通行密钥**：`services/webauthn.py` 精简实现 ES256(P-256) attestation=none 注册和登录断言（依赖 cryptography，内置 CBOR 解码），`webauthn_credentials` 表保存 credential_id / 公钥 / 签名计数器 / 传输方式。管理接口 `GET/DELETE /api/auth/webauthn/credentials`、`POST /api/auth/webauthn/register/options|verify` 需要 `mfa:manage`；公开登录接口 `POST /api/auth/webauthn/login/options|verify` 在认证中间件中放行，由随机令牌自行鉴权。WebUI `/security` 页面可添加/删除通行密钥，登录页在填写用户名后可使用通行密钥登录
 - **文件历史版本**：`file_versions` 表保存元数据，内容存放在 `resolve_data_path("file_versions")/<owner>/<path-hash>/`；`FileVersionService.snapshot()` 在文本保存、上传覆盖、VFS 写入前备份，按 `file_version_limit`（默认 20）自动清理旧版本。接口：`GET /api/files/versions?path=`、`GET /api/files/versions/{id}/download`、`POST /api/files/versions/{id}/restore`、`DELETE /api/files/versions/{id}`；版本按 `owner_id` 隔离
 - **公开分享/上传**：`share_links` 表保存 `token / token_hash / owner_id / kind / target_path / password_hash / expires_at / max_uses / use_count`；管理接口 `/api/shares` 需要 `shares:manage`。公开路由 `/api/public/share/{token}` 支持文件下载或目录 ZIP，`/api/public/upload/{token}` 返回 HTML 上传页并接受 multipart 上传；公开路由在认证中间件中按令牌自行鉴权，不要求登录，仍受 IP 和频率限制。上传写入必须在链接所有者的用户目录内并检查配额
