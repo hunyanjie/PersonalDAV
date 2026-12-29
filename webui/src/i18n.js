@@ -1338,6 +1338,16 @@ const ZH_TO_EN = {
   '1天前': '1 day before', '2天前': '2 days before', '7天前': '7 days before',
   '当天上午9点': '9 AM on the day', '1天前上午9点': '9 AM 1 day before', '2天前上午9点': '9 AM 2 days before',
   '3天前上午9点': '9 AM 3 days before', '5天前上午9点': '9 AM 5 days before', '7天前上午9点': '9 AM 7 days before',
+  '确认': 'Confirm', '确定': 'OK', '取消': 'Cancel', '删除': 'Delete', '保存': 'Save', '创建': 'Create',
+  '关闭': 'Close', '继续': 'Continue', '是': 'Yes', '否': 'No', '提示': 'Notice', '输入': 'Input',
+  '操作成功': 'Done', '已保存': 'Saved', '已删除': 'Deleted', '已复制': 'Copied', '刷新': 'Refresh',
+  '下载': 'Download', '上传': 'Upload', '重命名': 'Rename', '还原': 'Restore', '清空': 'Clear',
+  '永久删除': 'Delete permanently', '成功': 'Success', '失败': 'Failed', '已开启': 'Enabled', '已关闭': 'Disabled',
+  '已启用': 'Enabled', '已停用': 'Disabled', '操作失败': 'Operation failed', '请求失败': 'Request failed',
+  '网络错误': 'Network error', '保存失败': 'Save failed', '删除失败': 'Delete failed',
+  '上传失败': 'Upload failed', '加载失败': 'Load failed', '搜索中...': 'Searching...',
+  '没有可预览的文件': 'No previewable files', '请输入名称': 'Please enter a name', '请输入新名称': 'Please enter a new name',
+  '确认删除': 'Confirm delete', '确认操作': 'Confirm action', '已切换': 'Switched',
 }
 
 export function translateText(text) {
