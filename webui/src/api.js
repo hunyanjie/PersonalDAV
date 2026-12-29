@@ -109,6 +109,12 @@ export default {
   deleteApiToken(id) { return request('DELETE', `/auth/tokens/${id}`) },
   updateTokenNote(id, note) { return request('PUT', `/auth/tokens/${id}/note`, { body: { note } }) },
 
+  // Users (v4.0)
+  listUsers() { return request('GET', '/users') },
+  createUser(data) { return request('POST', '/users', { body: data }) },
+  updateUser(id, data) { return request('PUT', `/users/${id}`, { body: data }) },
+  deleteUser(id) { return request('DELETE', `/users/${id}`) },
+
   // Files
   listFiles(path = '/') { return request('GET', '/files', { params: { path } }) },
   uploadFile(file, path = '/', overwrite = false) {

@@ -33,6 +33,10 @@
           <Folder :size="20" />
           <span v-show="!sidebarCollapsed || mobileMenuOpen">文件</span>
         </router-link>
+        <router-link v-if="showUsersNav" to="/users" active-class="active" :title="sidebarCollapsed ? '用户管理' : ''">
+          <UserCog :size="20" />
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">用户管理</span>
+        </router-link>
         <router-link to="/settings" active-class="active" :title="sidebarCollapsed ? '设置' : ''">
           <Settings :size="20" />
           <span v-show="!sidebarCollapsed || mobileMenuOpen">设置</span>
@@ -71,15 +75,21 @@
 
 <script>
 import { 
-  LayoutDashboard, Users, Calendar, ListTodo, Folder, 
-  Settings, LogOut, Menu, ChevronLeft 
+  LayoutDashboard, Users, UserCog, Calendar, ListTodo, Folder,
+  Settings, LogOut, Menu, ChevronLeft
 } from 'lucide-vue-next'
 import api from '../api.js'
 
 export default {
   components: { 
-    LayoutDashboard, Users, Calendar, ListTodo, Folder, 
-    Settings, LogOut, Menu, ChevronLeft 
+    LayoutDashboard, Users, UserCog, Calendar, ListTodo, Folder,
+    Settings, LogOut, Menu, ChevronLeft
+  },
+  computed: {
+    showUsersNav() {
+      const role = localStorage.getItem('role') || ''
+      return !role || role === 'admin'
+    },
   },
   data: () => ({
     sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
@@ -117,6 +127,7 @@ export default {
     },
     logout() {
       localStorage.removeItem('token')
+      localStorage.removeItem('role')
       this.$router.push('/login')
     },
   },

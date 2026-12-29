@@ -76,6 +76,7 @@ export default {
       try {
         const res = await api.login(this.password, this.browserFingerprint(), this.username)
         localStorage.setItem('token', res.token)
+        localStorage.setItem('role', res.role || '')
         this.$router.push(this.$route.query.redirect || '/')
       } catch (e) {
         this.error = e.message || '登录失败，请检查密码'

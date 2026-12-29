@@ -9,6 +9,7 @@ import Schedule from '../views/Schedule.vue'
 import CalendarEventEdit from '../views/CalendarEventEdit.vue'
 import Files from '../views/Files.vue'
 import Settings from '../views/Settings.vue'
+import UsersView from '../views/Users.vue'
 
 const routes = [
   { path: '/login', component: Login },
@@ -26,6 +27,7 @@ const routes = [
       { path: 'calendar/:uid/edit', component: CalendarEventEdit, meta: { title: '编辑事件' } },
       { path: 'files', component: Files, meta: { title: '文件' } },
       { path: 'settings', component: Settings, meta: { title: '设置' } },
+      { path: 'users', component: UsersView, meta: { title: '用户管理' } },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   },
