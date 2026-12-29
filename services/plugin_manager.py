@@ -106,6 +106,12 @@ class PluginContext:
     def event_bus(self):
         return event_bus
 
+    @property
+    def vfs(self):
+        """v4.0 VFS 管理器，云盘插件可在此注册 Provider。"""
+        from services.vfs import get_vfs_manager
+        return get_vfs_manager()
+
     def on(self, event_type: str, callback: Callable[..., Any]) -> Callable[[], None]:
         """Subscribe to an EventBus event; returns an unsubscribe function."""
         wrapper = self._manager._subscribe(self.plugin_id, event_type, callback)

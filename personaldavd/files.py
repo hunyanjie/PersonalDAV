@@ -32,26 +32,33 @@ def _mount_svc():
     return FileMountService()
 
 
-def _remote_svc():
-    from services.remote_browse_service import RemoteBrowseService
-    return RemoteBrowseService()
+def _vfs_svc():
+    from services.vfs import get_vfs_manager
+    return get_vfs_manager()
+
+
+def _raise_vfs_http_error(exc: Exception):
+    from services.vfs import VFSAccessDenied, VFSNotFound, VFSProviderError, VFSReadOnly
+    if isinstance(exc, VFSNotFound):
+        raise HTTPException(404, str(exc)) from exc
+    if isinstance(exc, (VFSAccessDenied, VFSReadOnly)):
+        raise HTTPException(403, str(exc)) from exc
+    if isinstance(exc, VFSProviderError):
+        raise HTTPException(502, str(exc)) from exc
+    if isinstance(exc, ValueError):
+        raise HTTPException(403, str(exc)) from exc
+    raise HTTPException(500, str(exc)) from exc
 
 
 def _resolve_read_abs(path: str, want_file: bool = False) -> str:
-    """读取远程文件时先缓存到本地，再复用现有的文本/卡片/媒体处理。"""
-    from services.remote_browse_service import is_remote_path, split_remote_path
-    if is_remote_path(path):
-        key, sub = split_remote_path(path)
-        try:
-            abs_path = _remote_svc().fetch(key, sub)
-        except FileNotFoundError as e:
-            raise HTTPException(404, str(e))
-        except (OSError, ValueError) as e:
-            raise HTTPException(502, str(e))
-        if want_file and not os.path.isfile(abs_path):
-            raise HTTPException(404, "文件不存在")
-        return abs_path
-    return _resolve_abs(path, want_file)
+    """通过 VFS 获取可读本地路径（远程文件按需缓存到本地）。"""
+    try:
+        abs_path = _vfs_svc().materialize(path)
+    except Exception as exc:
+        _raise_vfs_http_error(exc)
+    if want_file and not os.path.isfile(abs_path):
+        raise HTTPException(404, "文件不存在")
+    return abs_path
 
 
 def _resolve_abs(path: str, want_file: bool = False) -> str:
@@ -396,58 +403,13 @@ async def list_files(
     token: str = Depends(get_current_token),
 ):
     from .daemon import logger
-
-    if path == "/" or path == "":
-        items = await asyncio.to_thread(_mount_svc().get_root_entries)
-        try:
-            items = list(items) + await asyncio.to_thread(_remote_svc().root_entries)
-        except Exception:
-            pass
-        if logger:
-            logger.debug(f"Root entries: {len(items)} items")
-        return items
-
-    from services.remote_browse_service import is_remote_path, split_remote_path
-    if path == "/@remote":
-        return await asyncio.to_thread(_remote_svc().root_entries)
-    if is_remote_path(path):
-        key, sub = split_remote_path(path)
-        try:
-            return await asyncio.to_thread(_remote_svc().list, key, sub)
-        except FileNotFoundError as e:
-            raise HTTPException(404, str(e))
-        except (OSError, ValueError) as e:
-            raise HTTPException(502, str(e))
-
-    def _list():
-        svc = _mount_svc()
-        try:
-            mount_name, abs_path = svc.resolve(path)
-        except ValueError as e:
-            raise HTTPException(403, str(e))
-        if not os.path.isdir(abs_path):
-            os.makedirs(abs_path, exist_ok=True)
-        items = []
-        try:
-            for name in sorted(os.listdir(abs_path)):
-                full = os.path.join(abs_path, name)
-                try:
-                    st = os.stat(full)
-                    item_path = (path.rstrip("/") + "/" + name).replace("//", "/")
-                    items.append({
-                        "name": name,
-                        "path": item_path,
-                        "is_dir": os.path.isdir(full),
-                        "size": st.st_size if os.path.isfile(full) else 0,
-                        "modified_at": datetime.fromtimestamp(st.st_mtime).isoformat(),
-                    })
-                except Exception:
-                    pass
-        except Exception as e:
-            raise HTTPException(500, f"读取目录失败: {e}")
-        return items
-
-    return await asyncio.to_thread(_list)
+    try:
+        items = await asyncio.to_thread(_vfs_svc().list, path or "/")
+    except Exception as exc:
+        _raise_vfs_http_error(exc)
+    if logger:
+        logger.debug(f"Root entries: {len(items)} items")
+    return items
 
 
 def _media_service():
