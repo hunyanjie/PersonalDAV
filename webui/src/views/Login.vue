@@ -15,10 +15,17 @@
 
       <form @submit.prevent="doLogin" class="login-form">
         <div class="input-group">
-          <label>管理员密码</label>
+          <label>用户名</label>
+          <div class="input-wrapper">
+            <User :size="18" class="input-icon" />
+            <input v-model="username" type="text" autocomplete="username" placeholder="多用户模式填写，单用户可留空" />
+          </div>
+        </div>
+        <div class="input-group">
+          <label>密码</label>
           <div class="input-wrapper">
             <Lock :size="18" class="input-icon" />
-            <input v-model="password" type="password" placeholder="请输入密码..." />
+            <input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码..." />
           </div>
         </div>
         <button type="submit" class="login-btn" :disabled="loading">
@@ -35,12 +42,12 @@
 </template>
 
 <script>
-import { Lock, AlertCircle } from 'lucide-vue-next'
+import { Lock, User, AlertCircle } from 'lucide-vue-next'
 import api from '../api.js'
 
 export default {
-  components: { Lock, AlertCircle },
-  data: () => ({ password: '', loading: false, error: '' }),
+  components: { Lock, User, AlertCircle },
+  data: () => ({ username: '', password: '', loading: false, error: '' }),
   computed: {
     currentBrandColor() {
       // Access CSS variables or fallback
@@ -67,7 +74,7 @@ export default {
     async doLogin() {
       this.loading = true; this.error = ''
       try {
-        const res = await api.login(this.password, this.browserFingerprint())
+        const res = await api.login(this.password, this.browserFingerprint(), this.username)
         localStorage.setItem('token', res.token)
         this.$router.push(this.$route.query.redirect || '/')
       } catch (e) {

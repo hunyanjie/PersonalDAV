@@ -39,8 +39,8 @@ function qs(params) {
 
 export default {
   // Auth
-  login(password, fingerprint = '') {
-    return request('POST', '/auth/token', { body: { password, fingerprint } })
+  login(password, fingerprint = '', username = '') {
+    return request('POST', '/auth/token', { body: { password, fingerprint, username } })
   },
 
   // Contacts
