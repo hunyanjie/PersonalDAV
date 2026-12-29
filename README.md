@@ -12,6 +12,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 - 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化，默认关闭按需启用（v4.0 新增）
 - 🗂️ **VFS 统一文件抽象层** — 本地挂载和 SMB/FTP/FTPS/SFTP/WebDAV 远程连接统一到同一套文件接口，远程保持只读，后续云盘可作为插件 Provider 接入（v4.0 新增）
+- 👥 **多用户隔离与权限** — 支持管理员、编辑者、查看者三种角色；登录可使用用户名和密码，联系人和日程按用户隔离，每个用户有独立文件目录和空间配额（v4.0 新增）
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
 - 📇 **名片识别** — 网页、桌面端、正式 EXE 和正式 Docker 镜像都支持上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；源码运行可按需安装 OCR 依赖，功能默认关闭（v3.5 新增）
@@ -166,7 +167,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（123 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（133 项）→ MCP 内部工具测试（62 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -254,6 +255,7 @@ python tests/run_all.py
 | `GET /api/stats` | 服务器统计数据与较昨日趋势（v3.4） |
 | `GET /api/trash` / `POST /api/trash/restore` | 回收站列表 / 还原（v3.4） |
 | `GET/POST /api/auth/tokens` | 应用专用密码的查看与创建（v3.4） |
+| `GET/POST/PUT/DELETE /api/users` | 多用户账户管理（仅管理员，v4.0） |
 | `GET /api/apple/config` | 生成 Apple 设备配置文件（v3.4） |
 | `GET /api/apple/qr` | 生成 Apple 配置下载二维码（v3.4） |
 | `GET /api/auth/logs` | 鉴权日志查询（v3.2） |
@@ -277,6 +279,20 @@ python tests/run_all.py
 - 用户名: (任意)
 - 密码: (访问密码，如已设置)
 
+## 多用户与权限
+
+单用户模式保持原样：不需要用户名，使用管理员密码即可。首次通过 `/api/users` 或 MCP 创建第一位用户时，该用户必须是管理员；原有联系人和日程会自动归入该管理员，程序进入多用户模式。
+
+内置角色：
+
+| 角色 | 权限 |
+|------|------|
+| `admin` | 全部权限，包括用户、令牌、设置和挂载管理 |
+| `editor` | 联系人和日程的读写、文件上传/重命名/删除、回收站、DAV 读写 |
+| `viewer` | 联系人和日程只读、文件和回收站只读、DAV 只读 |
+
+多用户模式下，API 令牌和 Basic Auth 都绑定到具体用户；联系人和日程按用户隔离，文件保存在 `data/users/<用户ID>/files/`，可在用户资料中设置 `quota_mb` 空间上限。
+
 ## 插件
 
 程序启动时会扫描 `plugins/` 目录（打包版为 EXE 同目录）。每个插件一个子目录，默认主文件为 `main.py`；可用 `plugin.json` 的 `entry`（兼容 `main`）指定其他文件或子目录入口（如 `src/plugin/main.py`）。入口支持 `on_load(ctx)` / `register(ctx)` / `setup(ctx)`，通过 `ctx.on(event_type, callback)` 监听事件总线。
@@ -291,7 +307,7 @@ v4.0 新增 `services/vfs/`。本地挂载使用 `/...` 路径，远程连接使
 
 ## MCP 可用工具
 
-MCP 服务提供 58 个工具供 AI 调用：
+MCP 服务提供 62 个工具供 AI 调用：
 
 | 工具 | 说明 |
 |------|------|
@@ -321,6 +337,7 @@ MCP 服务提供 58 个工具供 AI 调用：
 | `trash_list` / `trash_restore` / `trash_delete` / `trash_clear` | **v3.5** 回收站查看、还原、永久删除和清空 |
 | `mount_list` / `mount_set_quota` | **v3.5** 查看挂载点和设置空间上限 |
 | `media_info` | **v3.5** 查询媒体时长、编码和转码信息 |
+| `user_list` / `user_create` / `user_update` / `user_delete` | **v4.0** 多用户账户、角色和文件配额管理 |
 
 ## 项目架构
 
@@ -361,7 +378,7 @@ PersonalDAV/
 │   ├── trash/               # 文件回收站（v3.4）
 │   ├── tools/ffmpeg/        # 自动下载的 ffmpeg（v3.5）
 │   └── log/                 # 日志文件
-├── mcp_tools/               # MCP 工具模块（58 个工具，分文件管理）
+├── mcp_tools/               # MCP 工具模块（62 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
 ├── database/                # 数据访问层（SQLite + Repository）
 │   └── repositories/        # 泛型 CRUD 仓储
@@ -501,7 +518,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 123 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 133 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程
