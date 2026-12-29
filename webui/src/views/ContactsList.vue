@@ -3,23 +3,23 @@
     <div class="toolbar glass">
       <div class="search-box">
         <Search :size="18" class="search-icon" />
-        <input v-model="query" placeholder="搜索姓名、邮箱或电话..." @input="debounceSearch" class="search-input" />
+        <input v-model="query" :placeholder="$t('contacts.searchPlaceholder')" @input="debounceSearch" class="search-input" />
       </div>
-      <select v-model="groupFilter" class="group-select" @change="onGroupChange" title="按分组筛选">
-        <option value="">全部分组</option>
+      <select v-model="groupFilter" class="group-select" @change="onGroupChange" :title="$t('contacts.groups')">
+        <option value="">{{ $t('contacts.allGroups') }}</option>
         <option v-for="g in groups" :key="g" :value="g">{{ g }}</option>
       </select>
       <div class="toolbar-actions">
         <label class="btn-tool btn-import">
-          <Upload :size="18" /> <span class="hide-mobile">导入 .vcf</span>
+          <Upload :size="18" /> <span class="hide-mobile">{{ $t('contacts.importVcf') }}</span>
           <input type="file" accept=".vcf,.vcard" @change="doImport" hidden />
         </label>
         <label class="btn-tool btn-import" :class="{ disabled: ocrLoading }">
-          <ScanText :size="18" /> <span class="hide-mobile">{{ ocrLoading ? '识别中...' : '识别名片' }}</span>
+          <ScanText :size="18" /> <span class="hide-mobile">{{ ocrLoading ? $t('contacts.scanning') : $t('contacts.scanCard') }}</span>
           <input type="file" accept="image/*" @change="doOcr" hidden :disabled="ocrLoading" />
         </label>
         <router-link to="/contacts/new" class="btn-tool btn-primary">
-          <Plus :size="18" /> <span class="hide-mobile">新建联系人</span>
+          <Plus :size="18" /> <span class="hide-mobile">{{ $t('contacts.newContact') }}</span>
         </router-link>
       </div>
     </div>
@@ -29,11 +29,11 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th><div class="th-inner"><User :size="14" /> 姓名</div></th>
-              <th class="hide-mobile"><div class="th-inner"><Mail :size="14" /> 邮箱</div></th>
-              <th class="hide-tablet"><div class="th-inner"><Phone :size="14" /> 电话</div></th>
-              <th class="hide-tablet"><div class="th-inner"><Tag :size="14" /> 分组</div></th>
-              <th class="col-actions">操作</th>
+              <th><div class="th-inner"><User :size="14" /> {{ $t('contacts.name') }}</div></th>
+              <th class="hide-mobile"><div class="th-inner"><Mail :size="14" /> {{ $t('contacts.email') }}</div></th>
+              <th class="hide-tablet"><div class="th-inner"><Phone :size="14" /> {{ $t('contacts.phone') }}</div></th>
+              <th class="hide-tablet"><div class="th-inner"><Tag :size="14" /> {{ $t('contacts.groups') }}</div></th>
+              <th class="col-actions">{{ $t('contacts.actions') }}</th>
             </tr>
           </thead>
           <transition-group tag="tbody" name="list">
@@ -61,24 +61,24 @@
               </td>
               <td class="actions">
                 <!-- 始终可见的三个点按钮 (对标文件页面) -->
-                <button class="btn-icon btn-more-trigger" @click.stop="toggleMenu(c.uid)" title="更多">
+                <button class="btn-icon btn-more-trigger" @click.stop="toggleMenu(c.uid)" :title="$t('contacts.more')">
                   <MoreHorizontal :size="20" />
                 </button>
                 
                 <!-- 仅在侧滑或桌面端显示的按钮组 -->
                 <div class="row-actions-main" :style="swipeStyle(c.uid)">
-                  <button class="btn-icon" @touchstart.stop @click.stop="doExport(c)" title="导出 VCF"><ArrowDownToLine :size="16" /></button>
-                  <router-link :to="`/contacts/${c.uid}/edit`" class="btn-icon" title="编辑" @touchstart.stop @click.stop><Pencil :size="16" /></router-link>
-                  <button class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(c.uid)" title="删除"><Trash2 :size="16" /></button>
+                  <button class="btn-icon" @touchstart.stop @click.stop="doExport(c)" :title="$t('contacts.exportVcf')"><ArrowDownToLine :size="16" /></button>
+                  <router-link :to="`/contacts/${c.uid}/edit`" class="btn-icon" :title="$t('contacts.edit')" @touchstart.stop @click.stop><Pencil :size="16" /></router-link>
+                  <button class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(c.uid)" :title="$t('contacts.delete')"><Trash2 :size="16" /></button>
                 </div>
 
                 <!-- 弹出式菜单 (层级修正) -->
                 <transition name="pop">
                   <div v-if="_menuUid === c.uid" class="ctx-menu-popover glass" @click.stop>
-                    <div class="ctx-item" @click="doExport(c); _menuUid = null"><ArrowDownToLine :size="16" /> 导出 VCF</div>
-                    <router-link :to="`/contacts/${c.uid}/edit`" class="ctx-item" @click="_menuUid = null"><Pencil :size="16" /> 编辑信息</router-link>
+                    <div class="ctx-item" @click="doExport(c); _menuUid = null"><ArrowDownToLine :size="16" /> {{ $t('contacts.exportVcf') }}</div>
+                    <router-link :to="`/contacts/${c.uid}/edit`" class="ctx-item" @click="_menuUid = null"><Pencil :size="16" /> {{ $t('contacts.editInfo') }}</router-link>
                     <div class="ctx-divider" />
-                    <div class="ctx-item danger" @click="doDelete(c.uid); _menuUid = null"><Trash2 :size="16" /> 删除联系人</div>
+                    <div class="ctx-item danger" @click="doDelete(c.uid); _menuUid = null"><Trash2 :size="16" /> {{ $t('contacts.deleteContact') }}</div>
                   </div>
                 </transition>
               </td>
@@ -88,13 +88,13 @@
       </div>
       <div v-else class="empty-state">
         <div class="empty-icon"><Users :size="48" /></div>
-        <p>{{ loading ? '正在加载...' : '暂无联系人' }}</p>
+        <p>{{ loading ? $t('contacts.loading') : $t('contacts.empty') }}</p>
       </div>
     </div>
 
     <div v-if="total > pageSize" class="pagination-bar glass">
       <div class="page-info hide-mobile">
-        共 <strong>{{ total }}</strong> 条记录
+        {{ $t('contacts.records').replace('{n}', total) }}
       </div>
       <div class="page-controls">
         <button :disabled="page === 0" @click="page--" class="btn-page"><ChevronLeft :size="18" /></button>

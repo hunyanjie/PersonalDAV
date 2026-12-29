@@ -3,56 +3,56 @@
     <div class="security-card glass">
       <div class="head">
         <div>
-          <h3><ShieldCheck :size="20" /> 账号安全</h3>
-          <p class="subtitle">为当前账户开启 TOTP 双重验证；登录时需要输入验证器中的 6 位验证码。</p>
+          <h3><ShieldCheck :size="20" /> {{ $t('security.title') }}</h3>
+          <p class="subtitle">{{ $t('security.subtitle') }}</p>
         </div>
-        <span class="status" :class="{ on: status.enabled }">{{ status.enabled ? '已开启' : '未开启' }}</span>
+        <span class="status" :class="{ on: status.enabled }">{{ status.enabled ? $t('security.enabled') : $t('security.disabled') }}</span>
       </div>
 
       <div v-if="error" class="error"><AlertCircle :size="15" /> {{ error }}</div>
 
       <div v-if="!status.enabled" class="section">
         <div class="step">
-          <b>1. 生成密钥</b>
-          <p>点击后会生成一个新的 TOTP 密钥。请把密钥添加到 Microsoft Authenticator、Google Authenticator、1Password 等验证器。</p>
+          <b>{{ $t('security.step1') }}</b>
+          <p>{{ $t('security.step1Desc') }}</p>
           <button class="btn-primary" @click="setup" :disabled="loading">
-            <KeyRound :size="15" /> {{ setupData ? '重新生成密钥' : '生成双重验证密钥' }}
+            <KeyRound :size="15" /> {{ setupData ? $t('security.regenerate') : $t('security.generate') }}
           </button>
         </div>
         <div v-if="setupData" class="step">
-          <b>2. 用验证器扫描二维码</b>
+          <b>{{ $t('security.step2') }}</b>
           <div v-if="setupData.qr_data_url" class="qr-wrap">
-            <img :src="setupData.qr_data_url" alt="双重验证二维码" class="qr-img" />
-            <p class="qr-tip">打开 Microsoft Authenticator、Google Authenticator 或 1Password 扫码即可添加</p>
+            <img :src="setupData.qr_data_url" alt="2FA QR" class="qr-img" />
+            <p class="qr-tip">{{ $t('security.qrTip') }}</p>
           </div>
           <div class="secret-box">
-            <div><span>账户</span><code>{{ setupData.account }}</code></div>
-            <div><span>密钥</span><code>{{ setupData.secret }}</code></div>
-            <button class="btn-ghost" @click="copySecret"><Copy :size="14" /> 复制密钥</button>
+            <div><span>{{ $t('security.account') }}</span><code>{{ setupData.account }}</code></div>
+            <div><span>{{ $t('security.secret') }}</span><code>{{ setupData.secret }}</code></div>
+            <button class="btn-ghost" @click="copySecret"><Copy :size="14" /> {{ $t('security.copySecret') }}</button>
           </div>
-          <p class="uri">扫码失败时可手动输入密钥，或使用链接：{{ setupData.uri }}</p>
+          <p class="uri">{{ $t('security.manualHint') }} {{ setupData.uri }}</p>
         </div>
         <div v-if="setupData" class="step">
-          <b>3. 输入验证码并开启</b>
+          <b>{{ $t('security.step3') }}</b>
           <div class="inline">
-            <input v-model.trim="code" inputmode="numeric" maxlength="6" placeholder="6 位验证码" @keyup.enter="enable" />
-            <button class="btn-primary" @click="enable" :disabled="loading || !code">开启双重验证</button>
+            <input v-model.trim="code" inputmode="numeric" maxlength="6" :placeholder="$t('security.codePlaceholder')" @keyup.enter="enable" />
+            <button class="btn-primary" @click="enable" :disabled="loading || !code">{{ $t('security.enable') }}</button>
           </div>
         </div>
       </div>
 
       <div v-else class="section">
-        <div class="info"><b>双重验证已开启。</b> 登录时需要输入验证器中的验证码；恢复码可用于找回登录。</div>
+        <div class="info"><b>{{ $t('security.enabledInfo') }}</b> {{ $t('security.enabledInfo2') }}</div>
         <div v-if="recoveryCodes.length" class="recovery">
-          <b>恢复码（只显示这一次，请立即保存）</b>
+          <b>{{ $t('security.recoveryTitle') }}</b>
           <div class="codes"><code v-for="c in recoveryCodes" :key="c">{{ c }}</code></div>
-          <button class="btn-ghost" @click="copyRecovery"><Copy :size="14" /> 复制全部恢复码</button>
+          <button class="btn-ghost" @click="copyRecovery"><Copy :size="14" /> {{ $t('security.copyRecovery') }}</button>
         </div>
         <div class="step">
-          <b>关闭双重验证</b>
+          <b>{{ $t('security.disableTitle') }}</b>
           <div class="inline">
-            <input v-model="password" type="password" placeholder="输入当前密码" autocomplete="current-password" />
-            <button class="btn-danger" @click="disable" :disabled="loading || !password">关闭</button>
+            <input v-model="password" type="password" :placeholder="$t('security.currentPassword')" autocomplete="current-password" />
+            <button class="btn-danger" @click="disable" :disabled="loading || !password">{{ $t('security.disable') }}</button>
           </div>
         </div>
       </div>
@@ -60,16 +60,16 @@
       <div v-if="!me.single_user" class="passkey-section">
         <div class="passkey-head">
           <div>
-            <h4><KeyRound :size="18" /> 修改我的密码</h4>
-            <p class="subtitle">当前账户：{{ me.username }}</p>
+            <h4><KeyRound :size="18" /> {{ $t('security.changePwTitle') }}</h4>
+            <p class="subtitle">{{ $t('security.currentAccount') }}{{ me.username }}</p>
           </div>
         </div>
         <div class="pw-form">
-          <input v-model="oldPassword" type="password" placeholder="当前密码" autocomplete="current-password" />
-          <input v-model="newPassword" type="password" placeholder="新密码（至少 6 位）" autocomplete="new-password" />
-          <input v-model="confirmPassword" type="password" placeholder="确认新密码" autocomplete="new-password" />
+          <input v-model="oldPassword" type="password" :placeholder="$t('security.currentPassword')" autocomplete="current-password" />
+          <input v-model="newPassword" type="password" :placeholder="$t('security.newPasswordPlaceholder')" autocomplete="new-password" />
+          <input v-model="confirmPassword" type="password" :placeholder="$t('security.confirmPasswordPlaceholder')" autocomplete="new-password" />
           <button class="btn-primary" @click="changeOwnPassword" :disabled="passwordBusy || !oldPassword || !newPassword">
-            <KeyRound :size="15" /> {{ passwordBusy ? '保存中...' : '修改密码' }}
+            <KeyRound :size="15" /> {{ passwordBusy ? $t('security.save') : $t('security.changePw') }}
           </button>
         </div>
         <p v-if="passwordError" class="error"><AlertCircle :size="14" /> {{ passwordError }}</p>
@@ -78,28 +78,28 @@
       <div class="passkey-section">
         <div class="passkey-head">
           <div>
-            <h4><Fingerprint :size="18" /> 通行密钥（WebAuthn / 指纹 / 面容 / 安全密钥）</h4>
-            <p class="subtitle">添加后可在登录页免密码登录，或在支持的系统上配合生物识别使用。</p>
+            <h4><Fingerprint :size="18" /> {{ $t('security.passkeyTitle') }}</h4>
+            <p class="subtitle">{{ $t('security.passkeyDesc') }}</p>
           </div>
         </div>
         <div v-if="!passkeySupported" class="passkey-warn">
-          <AlertCircle :size="15" /> 当前浏览器不支持 WebAuthn（需要 HTTPS 或 localhost）。
+          <AlertCircle :size="15" /> {{ $t('security.passkeyUnsupported') }}
         </div>
         <template v-else>
           <div v-if="passkeys.length" class="passkey-list">
             <div v-for="p in passkeys" :key="p.id" class="passkey-row">
               <div>
-                <b>{{ p.name || '通行密钥' }}</b>
-                <span>添加于 {{ formatTime(p.created_at) }}{{ p.last_used_at ? ' · 最近使用 ' + formatTime(p.last_used_at) : '' }}</span>
+                <b>{{ p.name || $t('security.passkeyTitle') }}</b>
+                <span>{{ formatTime(p.created_at) }}{{ p.last_used_at ? ' · ' + formatTime(p.last_used_at) : '' }}</span>
               </div>
-              <button class="btn-sm danger" @click="removePasskey(p)"><Trash2 :size="14" /> 删除</button>
+              <button class="btn-sm danger" @click="removePasskey(p)"><Trash2 :size="14" /> {{ $t('security.remove') }}</button>
             </div>
           </div>
-          <div v-else class="passkey-empty">还没有添加通行密钥</div>
+          <div v-else class="passkey-empty">{{ $t('security.passkeyEmpty') }}</div>
           <div class="inline passkey-add">
-            <input v-model="passkeyName" maxlength="60" placeholder="通行密钥名称，如：我的笔记本" />
+            <input v-model="passkeyName" maxlength="60" :placeholder="$t('security.passkeyNamePlaceholder')" />
             <button class="btn-primary" @click="registerPasskey" :disabled="passkeyBusy">
-              <Plus :size="15" /> {{ passkeyBusy ? '等待验证器...' : '添加通行密钥' }}
+              <Plus :size="15" /> {{ passkeyBusy ? $t('security.passkeyWaiting') : $t('security.addPasskey') }}
             </button>
           </div>
           <p v-if="passkeyError" class="error"><AlertCircle :size="14" /> {{ passkeyError }}</p>

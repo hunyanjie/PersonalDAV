@@ -70,7 +70,7 @@
           <button class="mobile-menu-btn" @click="mobileMenuOpen = true">
             <Menu :size="24" />
           </button>
-          <h2>{{ $route.meta.title || '' }}</h2>
+          <h2>{{ $route.meta.titleKey ? $t($route.meta.titleKey) : ($route.meta.title || '') }}</h2>
         </div>
       </header>
       <div class="content">
