@@ -1056,7 +1056,7 @@ export default {
     previewError() { return this._previewError },
     isRemotePath() {
       const path = this.currentPath || ''
-      return path === '/@remote' || path.startsWith('/@remote/') || path === '/@s3' || path.startsWith('/@s3/')
+      return path.startsWith('/@')
     },
     videoStatusText() {
       if (this.videoStatus === 'loading') return '正在读取媒体信息...'

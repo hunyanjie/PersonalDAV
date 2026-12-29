@@ -735,6 +735,13 @@ const SETTING_DEFS = [
   { key: 's3_secret_key', label: 'S3 Secret Key', type: 'text', inputType: 'password' },
   { key: 's3_bucket', label: 'S3 存储桶', type: 'text' },
   { key: 's3_prefix', label: 'S3 前缀目录', type: 'text' },
+  { key: 'onedrive_client_id', label: 'OneDrive Client ID', type: 'text' },
+  { key: 'onedrive_client_secret', label: 'OneDrive Client Secret', type: 'text', inputType: 'password' },
+  { key: 'onedrive_refresh_token', label: 'OneDrive Refresh Token', type: 'text', inputType: 'password' },
+  { key: 'onedrive_tenant_id', label: 'OneDrive 租户 ID（默认 common）', type: 'text' },
+  { key: 'gdrive_client_id', label: 'Google Drive Client ID', type: 'text' },
+  { key: 'gdrive_client_secret', label: 'Google Drive Client Secret', type: 'text', inputType: 'password' },
+  { key: 'gdrive_refresh_token', label: 'Google Drive Refresh Token', type: 'text', inputType: 'password' },
   { key: 'file_version_limit', label: '文件历史版本保留数量', type: 'text', inputType: 'number', min: 1 },
   { key: 'file_version_total_mb', label: '文件历史版本总容量上限 (MB)', type: 'text', inputType: 'number', min: 1 },
   { key: 'office_preview_mode', label: 'Office 文档预览', type: 'combo', options: [

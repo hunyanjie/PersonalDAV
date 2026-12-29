@@ -51,6 +51,13 @@ SIMPLE_SETTINGS = [
     SettingDef("s3_secret_key", "S3 Secret Key:", "entry", "基本设置", default="", width=26),
     SettingDef("s3_bucket", "S3 存储桶:", "entry", "基本设置", default="", width=20),
     SettingDef("s3_prefix", "S3 前缀目录:", "entry", "基本设置", default="", width=24),
+    SettingDef("onedrive_client_id", "OneDrive Client ID:", "entry", "基本设置", default="", width=28),
+    SettingDef("onedrive_client_secret", "OneDrive Client Secret:", "entry", "基本设置", default="", width=28),
+    SettingDef("onedrive_refresh_token", "OneDrive Refresh Token:", "entry", "基本设置", default="", width=36),
+    SettingDef("onedrive_tenant_id", "OneDrive 租户 ID（默认 common）:", "entry", "基本设置", default="common", width=20),
+    SettingDef("gdrive_client_id", "Google Drive Client ID:", "entry", "基本设置", default="", width=28),
+    SettingDef("gdrive_client_secret", "Google Drive Client Secret:", "entry", "基本设置", default="", width=28),
+    SettingDef("gdrive_refresh_token", "Google Drive Refresh Token:", "entry", "基本设置", default="", width=36),
 
     # ========== 自动备份 ==========
     SettingDef("backup_enabled", "启用定时备份", "check", "基本设置", default=False, db_default="False"),

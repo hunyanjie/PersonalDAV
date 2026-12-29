@@ -105,6 +105,52 @@ class TestIntegrations(unittest.TestCase):
         manager.unregister_provider("/@s3")
         self.assertFalse(any(item.get("path") == "/@s3" for item in manager.list("/")))
 
+    def test_onedrive_and_gdrive_providers_with_fake_clients(self):
+        class FakeClient:
+            def __init__(self):
+                self.files = {
+                    "docs": {"name": "docs", "is_dir": True, "size": 0, "modified_at": "2026-01-01"},
+                    "docs/a.txt": {"name": "a.txt", "is_dir": False, "size": 5, "modified_at": "2026-01-01"},
+                }
+            def list_children(self, rel):
+                prefix = rel + "/" if rel else ""
+                out = []
+                for key, info in self.files.items():
+                    if key.startswith(prefix) and "/" not in key[len(prefix):]:
+                        out.append(dict(info))
+                return out
+            def stat(self, rel):
+                if not rel:
+                    return {"name": "Cloud", "is_dir": True, "size": 0, "modified_at": ""}
+                if rel not in self.files:
+                    raise KeyError(rel)
+                return dict(self.files[rel])
+            def read_bytes(self, rel, max_bytes=None):
+                data = b"hello"
+                return data[:max_bytes] if max_bytes is not None else data
+            def download(self, rel, dest):
+                with open(dest, "wb") as handle:
+                    handle.write(b"hello")
+
+        for folder, prefix, protocol in (("onedrive_storage", "/@onedrive", "OneDrive"), ("gdrive_storage", "/@gdrive", "Google Drive")):
+            module = _load_plugin(os.path.join(os.getcwd(), "plugins", folder, "plugin.py"))
+            provider_cls = module.OneDriveProvider if folder == "onedrive_storage" else module.GoogleDriveProvider
+            provider = provider_cls(FakeClient())
+            root = provider.stat(prefix)
+            self.assertTrue(root.is_dir)
+            items = provider.list(prefix)
+            names = {(i.name, i.is_dir) for i in items}
+            self.assertIn(("docs", True), names)
+            sub = provider.list(f"{prefix}/docs")
+            self.assertEqual(sub[0].name, "a.txt")
+            self.assertEqual(sub[0].path, f"{prefix}/docs/a.txt")
+            self.assertEqual(sub[0].protocol, protocol)
+            self.assertEqual(provider.read_bytes(f"{prefix}/docs/a.txt"), b"hello")
+            with self.assertRaises(VFSNotFound):
+                provider.stat(f"{prefix}/missing.txt")
+            with self.assertRaises(VFSNotFound):
+                provider._rel("/other/path")
+
     def test_mqtt_payload(self):
         module = _load_plugin(os.path.join(os.getcwd(), "plugins", "mqtt_notifier", "plugin.py"))
         import json

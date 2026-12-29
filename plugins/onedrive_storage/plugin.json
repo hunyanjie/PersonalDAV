@@ -1,0 +1,8 @@
+{
+  "id": "onedrive_storage",
+  "name": "OneDrive 云存储",
+  "version": "0.1.0",
+  "description": "通过 VFS Provider 只读浏览和下载 OneDrive 文件，挂载在 /@onedrive。需要先在设置中填写 Azure 应用 client_id 与 refresh_token（可选 client_secret、tenant_id）。",
+  "entry": "plugin.py",
+  "enabled_by_default": false
+}

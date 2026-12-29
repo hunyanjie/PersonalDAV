@@ -1,0 +1,8 @@
+{
+  "id": "gdrive_storage",
+  "name": "Google Drive 云存储",
+  "version": "0.1.0",
+  "description": "通过 VFS Provider 只读浏览和下载 Google Drive 文件，挂载在 /@gdrive。需要先在设置中填写 OAuth client_id、client_secret 与 refresh_token。",
+  "entry": "plugin.py",
+  "enabled_by_default": false
+}

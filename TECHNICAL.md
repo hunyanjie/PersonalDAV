@@ -117,6 +117,9 @@ services/vfs/
 
 - `plugins/mqtt_notifier`：可选依赖 `paho-mqtt`（`pip install -e ".[mqtt]"`），监听 `EVENT_CONTACTS_CHANGED / EVENT_EVENTS_CHANGED / EVENT_SETTINGS_CHANGED`，把事件以 JSON 发布到 `mqtt_topic`（默认 `personaldav/events`）；配置键 `mqtt_broker / mqtt_port / mqtt_username / mqtt_password / mqtt_tls`，未配置或缺少依赖时仅记录警告不阻塞启动。
 - `plugins/s3_storage`：可选依赖 `boto3`（`pip install -e ".[cloud]"`），实现只读 `S3Provider`（`/@s3` 前缀），支持 `list / stat / materialize / read_bytes`；`VFSManager` 根目录会为插件 Provider 显示入口并支持 `unregister_provider()`。配置键 `s3_endpoint / s3_region / s3_access_key / s3_secret_key / s3_bucket / s3_prefix`。
+- `plugins/onedrive_storage`：基于 Microsoft Graph API 的只读 `OneDriveProvider`（`/@onedrive`），使用 `onedrive_client_id / onedrive_client_secret / onedrive_refresh_token / onedrive_tenant_id` 通过 refresh_token 自动获取并续期 access_token；支持 `list / stat / materialize / read_bytes`，缺少配置时只提示不阻塞启动。
+- `plugins/gdrive_storage`：基于 Google Drive API v3 的只读 `GoogleDriveProvider`（`/@gdrive`），使用 `gdrive_client_id / gdrive_client_secret / gdrive_refresh_token` 换取 access_token，按名称递归解析路径并缓存文件 ID；支持 `list / stat / materialize / read_bytes`。
+- `VFSManager` 根目录会为所有插件注册的前缀显示只读入口；云存储插件写入会自动被 `read_only=True` 拒绝。
 - `webui/src/i18n.js`：默认中文，`pdav-locale` 保存在 localStorage；设置 → 视觉主题可切换简体中文 / English，`main.js` 注册 `$t()` 全局方法；已翻译侧边栏、角色、登录页、首次创建管理员引导、设置导航、概览页和用户管理页。
 
 ## 插件系统（v4.0）
@@ -283,7 +286,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（168 项）
+1. pytest 单元测试（169 项）
 2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -2014,7 +2017,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 168 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 169 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
