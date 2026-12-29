@@ -120,7 +120,7 @@ services/vfs/
 - `plugins/onedrive_storage`：基于 Microsoft Graph API 的只读 `OneDriveProvider`（`/@onedrive`），使用 `onedrive_client_id / onedrive_client_secret / onedrive_refresh_token / onedrive_tenant_id` 通过 refresh_token 自动获取并续期 access_token；支持 `list / stat / materialize / read_bytes`，缺少配置时只提示不阻塞启动。
 - `plugins/gdrive_storage`：基于 Google Drive API v3 的只读 `GoogleDriveProvider`（`/@gdrive`），使用 `gdrive_client_id / gdrive_client_secret / gdrive_refresh_token` 换取 access_token，按名称递归解析路径并缓存文件 ID；支持 `list / stat / materialize / read_bytes`。
 - `VFSManager` 根目录会为所有插件注册的前缀显示只读入口；云存储插件写入会自动被 `read_only=True` 拒绝。
-- `webui/src/i18n.js`：默认中文，`pdav-locale` 保存在 localStorage；设置 → 视觉主题可切换简体中文 / English，`main.js` 注册 `$t()` 全局方法；已翻译侧边栏、角色、页面标题（路由 `titleKey`）、登录页、首次创建管理员引导、设置导航、概览页、用户管理页、账号安全页、联系人页、日历月视图、日程视图、日程编辑表单主体、日程详情弹窗，以及文件管理页的工具栏、新建目录/重命名/预览方式/历史版本/分享弹窗、列表、预览页脚和回收站；设置页的服务器、Apple 配置、提醒、挂载、MCP/令牌、插件、备份、媒体工具、审计/系统日志和主题等主要区块。
+- `webui/src/i18n.js`：默认中文，`pdav-locale` 保存在 localStorage；设置 → 视觉主题可切换简体中文 / English，`main.js` 注册 `$t()` 全局方法；已翻译侧边栏、角色、页面标题（路由 `titleKey`）、登录页、首次创建管理员引导、设置导航、概览页、用户管理页、账号安全页、联系人页、日历月视图、日程视图、日程编辑表单主体、日程详情弹窗，以及文件管理页的工具栏、新建目录/重命名/预览方式/历史版本/分享弹窗、列表、预览页脚和回收站，文本编辑器工具栏/查找替换/定位行/菜单标题，音频播放器、压缩包预览、Flash 提示和联系人/日程卡片预览；设置页的服务器、Apple 配置、提醒、挂载、MCP/令牌、插件、备份、媒体工具、审计/系统日志和主题等主要区块。
 
 ## 插件系统（v4.0）
 

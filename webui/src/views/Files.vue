@@ -207,22 +207,22 @@
           <div class="preview-header">
             <h3><Code2 :size="18" /> {{ textItem.name }}<span v-if="textDirty" class="dirty-dot">●</span></h3>
             <div class="editor-header-actions">
-              <button class="btn-icon-soft" @click="textPickerOpen = !textPickerOpen" title="打开另一个文本文件">＋</button>
-              <button class="btn-icon-soft" :class="{ active: textSidebarOpen }" @click="toggleTextSidebar" title="文档结构 / 函数列表"><ListTree :size="17" /></button>
-              <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" title="行号">123</button>
-              <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" title="减小字号">A-</button>
-              <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" title="增大字号">A+</button>
-              <button class="btn-icon-soft" :class="{ active: textWrap }" @click="textWrap = !textWrap" title="自动换行"><WrapText :size="17" /></button>
-              <button class="btn-icon-soft" :class="{ active: textFindOpen }" @click="openTextFind" title="查找/替换 (Ctrl+F)"><Search :size="17" /></button>
-              <button v-if="!textEditing && !textItem.remote" class="btn-icon-soft" @click="textEditing = true" title="编辑"><Pencil :size="17" /></button>
-              <button class="btn-icon-soft" @click="closeText" title="关闭标签页"><X :size="18" /></button>
+              <button class="btn-icon-soft" @click="textPickerOpen = !textPickerOpen" :title="$t('files.openAnother')">＋</button>
+              <button class="btn-icon-soft" :class="{ active: textSidebarOpen }" @click="toggleTextSidebar" :title="$t('files.outline')"><ListTree :size="17" /></button>
+              <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" :title="$t('files.lineNumbers')">123</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" :title="$t('files.fontSmaller')">A-</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" :title="$t('files.fontLarger')">A+</button>
+              <button class="btn-icon-soft" :class="{ active: textWrap }" @click="textWrap = !textWrap" :title="$t('files.wrap')"><WrapText :size="17" /></button>
+              <button class="btn-icon-soft" :class="{ active: textFindOpen }" @click="openTextFind" :title="$t('files.findReplace')"><Search :size="17" /></button>
+              <button v-if="!textEditing && !textItem.remote" class="btn-icon-soft" @click="textEditing = true" :title="$t('files.edit')"><Pencil :size="17" /></button>
+              <button class="btn-icon-soft" @click="closeText" :title="$t('files.closeTab')"><X :size="18" /></button>
             </div>
           </div>
           <div class="editor-menubar" @click.stop>
             <div v-for="(label, key) in editorMenuLabels" :key="key" class="editor-menu"
               :class="{ open: editorMenu === key }">
               <button class="editor-menu-trigger" :class="{ active: editorMenu === key }"
-                @click.stop="toggleEditorMenu(key)">{{ label }}</button>
+                @click.stop="toggleEditorMenu(key)">{{ $t(label) }}</button>
               <div v-if="editorMenu === key" class="editor-menu-dropdown">
                 <template v-for="(item, index) in menuItems(key)" :key="key + '-' + index">
                   <div v-if="item.type === 'sep'" class="editor-menu-sep"></div>
@@ -239,8 +239,8 @@
           <div v-if="hashResult" class="hash-bar">
             <span class="hash-label">{{ hashResult.label }}</span>
             <code class="hash-value">{{ hashResult.value }}</code>
-            <button class="btn-sm" @click="copyHashResult">复制</button>
-            <button class="btn-icon-soft" @click="hashResult = null" title="关闭"><X :size="14" /></button>
+            <button class="btn-sm" @click="copyHashResult">{{ $t('files.copy') }}</button>
+            <button class="btn-icon-soft" @click="hashResult = null" :title="$t('files.close')"><X :size="14" /></button>
           </div>
           <div v-if="textTabs.length" class="editor-tabs">
             <button v-for="(tab, i) in textTabs" :key="tab.item.path" class="editor-tab"
@@ -250,7 +250,7 @@
               <span class="tab-close" @click.stop="closeTextTab(i)">×</span>
             </button>
             <select v-if="textPickerOpen" class="editor-open-select" @change="openTextFromPicker">
-              <option value="">打开文件...</option>
+              <option value="">{{ $t('files.openFile') }}</option>
               <option v-for="file in textOpenCandidates" :key="file.path" :value="file.path">{{ file.name }}</option>
             </select>
           </div>
@@ -258,29 +258,29 @@
             <div class="editor-main">
               <div v-if="textFindOpen" class="find-bar">
                 <div class="find-row">
-                  <input v-model="textFind" class="find-input find-input-main" placeholder="查找内容" @keyup.enter="findNext" />
-                  <input v-model="textReplace" class="find-input" placeholder="替换为" @keyup.enter="replaceOne" />
-                  <span class="find-count">{{ textMatchCount }} 处</span>
+                  <input v-model="textFind" class="find-input find-input-main" :placeholder="$t('files.findPlaceholder')" @keyup.enter="findNext" />
+                  <input v-model="textReplace" class="find-input" :placeholder="$t('files.replacePlaceholder')" @keyup.enter="replaceOne" />
+                  <span class="find-count">{{ $t('files.matches').replace('{n}', textMatchCount) }}</span>
                   <button class="btn-icon-soft" @click="textFindOpen = false"><X :size="15" /></button>
                 </div>
                 <div class="find-row find-options-row">
-                  <label class="find-option"><input v-model="textFindCase" type="checkbox" /> 区分大小写</label>
-                  <label class="find-option"><input v-model="textFindWhole" type="checkbox" :disabled="textFindRegex" /> 全字匹配</label>
-                  <label class="find-option"><input v-model="textFindRegex" type="checkbox" /> 正则</label>
-                  <button class="btn-sm" @click="findPrev">上一个</button>
-                  <button class="btn-sm" @click="findNext">下一个</button>
-                  <button class="btn-sm" @click="replaceOne">替换</button>
-                  <button class="btn-sm" @click="replaceAll">全部替换</button>
+                  <label class="find-option"><input v-model="textFindCase" type="checkbox" /> {{ $t('files.findCase') }}</label>
+                  <label class="find-option"><input v-model="textFindWhole" type="checkbox" :disabled="textFindRegex" /> {{ $t('files.findWhole') }}</label>
+                  <label class="find-option"><input v-model="textFindRegex" type="checkbox" /> {{ $t('files.findRegex') }}</label>
+                  <button class="btn-sm" @click="findPrev">{{ $t('files.findPrev') }}</button>
+                  <button class="btn-sm" @click="findNext">{{ $t('files.findNext') }}</button>
+                  <button class="btn-sm" @click="replaceOne">{{ $t('files.replace') }}</button>
+                  <button class="btn-sm" @click="replaceAll">{{ $t('files.replaceAll') }}</button>
                 </div>
               </div>
               <div v-if="textGotoOpen" class="goto-bar">
-                <span>定位到行</span>
-                <input v-model="textGotoLine" type="number" min="1" placeholder="行号" @keyup.enter="gotoLine" />
-                <button class="btn-sm btn-primary" @click="gotoLine">定位</button>
+                <span>{{ $t('files.gotoLine') }}</span>
+                <input v-model="textGotoLine" type="number" min="1" :placeholder="$t('files.gotoLinePlaceholder')" @keyup.enter="gotoLine" />
+                <button class="btn-sm btn-primary" @click="gotoLine">{{ $t('files.goto') }}</button>
                 <button class="btn-icon-soft" @click="textGotoOpen = false"><X :size="15" /></button>
               </div>
               <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
-                <div v-if="textLoading" class="preview-error">正在读取文件...</div>
+                <div v-if="textLoading" class="preview-error">{{ $t('files.readingFileShort') }}</div>
                 <div v-else-if="textError" class="preview-error">{{ textError }}</div>
                 <template v-else>
                   <div v-if="textEditing && textLineNumbers" ref="lineNumbers" class="line-numbers"
@@ -370,12 +370,12 @@
               <div class="flash-wrap">
                 <object :data="videoSrc" type="application/x-shockwave-flash" class="flash-object">
                   <div class="flash-fallback">
-                    <p>浏览器没有启用 Flash 插件，无法运行这个 SWF 的互动内容。</p>
-                    <p>需要安装支持 Flash 的浏览器插件或使用 Ruffle 等 Flash 运行器。</p>
+                    <p>{{ $t('files.flashFallback1') }}</p>
+                    <p>{{ $t('files.flashFallback2') }}</p>
                   </div>
                 </object>
                 <p class="flash-note">
-                  互动模式会运行原始 Flash 内容，按钮和游戏操作由插件处理；请只打开你信任的 SWF。
+                  {{ $t('files.flashNote') }}
                 </p>
               </div>
             </template>
@@ -386,25 +386,25 @@
               <Wand2 v-else :size="26" />
               <p>{{ videoError || videoStatusText }}</p>
               <button v-if="videoInfo && videoInfo.ffmpeg === false" class="btn-sm btn-primary"
-                @click="goMediaSettings">打开媒体工具设置</button>
+                @click="goMediaSettings">{{ $t('files.openMediaSettings') }}</button>
             </div>
           </div>
           <div class="preview-footer">
             <span class="video-meta">{{ videoInfo ? formatSize(videoInfo.size) : '' }}<template v-if="videoInfo"> · {{ videoInfo.mime }}</template></span>
             <button v-if="videoInfo && videoInfo.ext === '.swf' && videoMode !== 'flash'" class="btn-sm"
               @click="playFlashInteractive">
-              <ExternalLink :size="14" /> Flash 互动模式
+              <ExternalLink :size="14" /> {{ $t('files.flashInteractive') }}
             </button>
             <button v-if="videoMode === 'flash'" class="btn-sm"
               @click="openFlashWindow">
-              <ExternalLink :size="14" /> 新窗口打开
+              <ExternalLink :size="14" /> {{ $t('files.openNewWindow') }}
             </button>
             <button v-if="videoMode !== 'native' && videoMode !== 'hls' && videoInfo && !videoInfo.native && videoInfo.ffmpeg" class="btn-sm btn-primary"
               @click="startVideoTranscode" :disabled="videoTranscoding">
-              <Wand2 :size="14" /> {{ videoTranscoding ? '准备中...' : (videoInfo?.ext === '.swf' ? '转码画面' : '转码播放') }}
+              <Wand2 :size="14" /> {{ videoTranscoding ? $t('files.preparing') : (videoInfo?.ext === '.swf' ? $t('files.transcodeFrames') : $t('files.transcodePlay')) }}
             </button>
-            <button class="btn-sm" @click="api().downloadFile(videoItem.path)">下载</button>
-            <button class="btn-sm" @click="closeVideo">关闭</button>
+            <button class="btn-sm" @click="api().downloadFile(videoItem.path)">{{ $t('files.download') }}</button>
+            <button class="btn-sm" @click="closeVideo">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -428,7 +428,7 @@
               </div>
               <h2 class="audio-title">{{ audioItem.name }}</h2>
               <div class="audio-sub">
-                {{ audioInfo?.mime || '音频' }} · {{ formatSize(audioItem.size) }}
+                {{ audioInfo?.mime || $t('files.audio') }} · {{ formatSize(audioItem.size) }}
                 <span v-if="audioInfo?.ext"> · {{ audioInfo.ext.replace('.', '').toUpperCase() }}</span>
               </div>
 
@@ -447,22 +447,22 @@
 
               <div class="audio-controls">
                 <button class="audio-ctrl" :class="{ active: audioShuffle }" @click="toggleAudioShuffle"
-                  :title="audioShuffle ? '关闭随机播放' : '随机播放'"><Shuffle :size="17" /></button>
-                <button class="audio-ctrl" @click="prevAudio" title="上一首"><SkipBack :size="20" /></button>
+                  :title="audioShuffle ? $t('files.shuffleOff') : $t('files.shuffleOn')"><Shuffle :size="17" /></button>
+                <button class="audio-ctrl" @click="prevAudio" :title="$t('files.prevTrack')"><SkipBack :size="20" /></button>
                 <button class="audio-play-main" @click="toggleAudioPlay"
-                  :title="audioPlaying ? '暂停' : '播放'">
+                  :title="audioPlaying ? $t('files.pause') : $t('files.play')">
                   <Pause v-if="audioPlaying" :size="24" />
                   <Play v-else :size="24" />
                 </button>
-                <button class="audio-ctrl" @click="nextAudio" title="下一首"><SkipForward :size="20" /></button>
+                <button class="audio-ctrl" @click="nextAudio" :title="$t('files.nextTrack')"><SkipForward :size="20" /></button>
                 <button class="audio-ctrl" :class="{ active: audioRepeat !== 'off' }" @click="cycleAudioRepeat"
-                  :title="audioRepeat === 'off' ? '循环关闭' : (audioRepeat === 'all' ? '列表循环' : '单曲循环')">
+                  :title="audioRepeat === 'off' ? $t('files.repeatOff') : (audioRepeat === 'all' ? $t('files.repeatAll') : $t('files.repeatOne'))">
                   <Repeat1 v-if="audioRepeat === 'one'" :size="18" />
                   <Repeat v-else :size="18" />
                 </button>
-                <span class="audio-repeat-label">{{ audioRepeat === 'off' ? '' : (audioRepeat === 'all' ? '循环' : '单曲') }}</span>
+                <span class="audio-repeat-label">{{ audioRepeat === 'off' ? '' : (audioRepeat === 'all' ? $t('files.loopAll') : $t('files.loopOne')) }}</span>
                 <div class="audio-volume">
-                  <button class="audio-ctrl" @click="toggleAudioMute" :title="audioVolume ? '静音' : '取消静音'">
+                  <button class="audio-ctrl" @click="toggleAudioMute" :title="audioVolume ? $t('files.mute') : $t('files.unmute')">
                     <VolumeX v-if="!audioVolume" :size="17" />
                     <Volume2 v-else :size="17" />
                   </button>
@@ -471,20 +471,20 @@
                 </div>
               </div>
 
-              <div v-if="audioLoading" class="audio-status"><Loader2 :size="20" class="spin" /> 正在读取音频...</div>
+              <div v-if="audioLoading" class="audio-status"><Loader2 :size="20" class="spin" /> {{ $t('files.loadingAudio') }}</div>
               <div v-else-if="audioError || audioStatus === 'transcode-available' || audioStatus === 'processing' || audioStatus === 'unavailable'" class="audio-status">
                 <p>{{ audioError || audioStatusText }}</p>
                 <button v-if="audioInfo?.ffmpeg && !audioTranscoding" class="btn-sm btn-primary"
-                  @click="startAudioTranscode"><Wand2 :size="14" /> 转码播放</button>
+                  @click="startAudioTranscode"><Wand2 :size="14" /> {{ $t('files.transcodePlay') }}</button>
                 <button v-if="audioInfo?.ffmpeg === false" class="btn-sm btn-primary"
-                  @click="goMediaSettings">打开媒体工具设置</button>
+                  @click="goMediaSettings">{{ $t('files.openMediaSettings') }}</button>
               </div>
             </div>
 
             <aside class="audio-playlist">
               <div class="audio-playlist-head">
-                <span><ListMusic :size="15" /> 播放列表</span>
-                <span>{{ audioPlaylist.length }} 首</span>
+                <span><ListMusic :size="15" /> {{ $t('files.playlist') }}</span>
+                <span>{{ $t('files.tracks').replace('{n}', audioPlaylist.length) }}</span>
               </div>
               <div class="audio-playlist-body">
                 <button v-for="(track, index) in audioPlaylist" :key="track.path"
@@ -498,9 +498,9 @@
             </aside>
           </div>
           <div class="preview-footer audio-footer">
-            <span class="audio-footer-hint">支持随机、列表循环和单曲循环</span>
-            <button class="btn-sm" @click="api().downloadFile(audioItem.path)">下载</button>
-            <button class="btn-sm" @click="closeAudio">关闭</button>
+            <span class="audio-footer-hint">{{ $t('files.audioHint') }}</span>
+            <button class="btn-sm" @click="api().downloadFile(audioItem.path)">{{ $t('files.download') }}</button>
+            <button class="btn-sm" @click="closeAudio">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -515,16 +515,16 @@
             <button class="btn-icon-soft" @click="closeArchive" title="关闭"><X :size="18" /></button>
           </div>
           <div class="archive-toolbar">
-            <input v-model="archiveFilter" class="archive-filter" placeholder="筛选压缩包内文件..." />
-            <span class="archive-count">{{ archiveEntries.length }} 项</span>
-            <span v-if="archiveNeedsPassword" class="archive-lock"><Lock :size="13" /> 已加密</span>
-            <button v-if="archiveNeedsPassword || archivePasswordTried" class="btn-sm" @click="askArchivePassword('list', null)">输入密码</button>
+            <input v-model="archiveFilter" class="archive-filter" :placeholder="$t('files.archiveFilter')" />
+            <span class="archive-count">{{ $t('files.items').replace('{n}', archiveEntries.length) }}</span>
+            <span v-if="archiveNeedsPassword" class="archive-lock"><Lock :size="13" /> {{ $t('files.encrypted') }}</span>
+            <button v-if="archiveNeedsPassword || archivePasswordTried" class="btn-sm" @click="askArchivePassword('list', null)">{{ $t('files.enterPassword') }}</button>
           </div>
           <div class="archive-body">
             <div class="archive-list">
-              <div v-if="archiveLoading" class="preview-error">正在读取压缩包...</div>
+              <div v-if="archiveLoading" class="preview-error">{{ $t('files.readingArchive') }}</div>
               <div v-else-if="archiveError" class="preview-error">{{ archiveError }}</div>
-              <div v-else-if="!filteredArchiveEntries.length" class="preview-error">压缩包为空</div>
+              <div v-else-if="!filteredArchiveEntries.length" class="preview-error">{{ $t('files.emptyArchive') }}</div>
               <div v-for="entry in filteredArchiveEntries" :key="entry.name"
                 class="archive-entry" :class="{ selected: archiveEntry?.name === entry.name, dir: entry.is_dir }"
                 @click="previewArchiveEntry(entry)">
@@ -535,32 +535,32 @@
               </div>
             </div>
             <div class="archive-preview">
-              <div v-if="archivePreviewLoading" class="preview-error">正在读取文件内容...</div>
-              <div v-else-if="!archiveEntry" class="archive-placeholder">选择一个文件查看内容</div>
-              <div v-else-if="archiveEntry.is_dir" class="archive-placeholder">这是一个目录</div>
+              <div v-if="archivePreviewLoading" class="preview-error">{{ $t('files.readingContent') }}</div>
+              <div v-else-if="!archiveEntry" class="archive-placeholder">{{ $t('files.chooseFile') }}</div>
+              <div v-else-if="archiveEntry.is_dir" class="archive-placeholder">{{ $t('files.isFolder') }}</div>
               <div v-else-if="archivePreview?.error" class="preview-error">{{ archivePreview.error }}</div>
               <img v-else-if="archivePreview?.data_url" :src="archivePreview.data_url" class="archive-image" />
               <pre v-else-if="archivePreview?.is_text" class="archive-text">{{ archivePreview.content }}</pre>
-              <div v-else-if="archivePreview" class="archive-placeholder">此文件类型不支持直接预览，可提取后打开。</div>
-              <div v-else class="archive-placeholder">选择一个文件查看内容</div>
+              <div v-else-if="archivePreview" class="archive-placeholder">{{ $t('files.unsupportedExtract') }}</div>
+              <div v-else class="archive-placeholder">{{ $t('files.chooseFile') }}</div>
             </div>
           </div>
           <div class="preview-footer">
             <button v-if="archiveEntry && !archiveEntry.is_dir" class="btn-sm btn-primary" @click="extractArchiveEntry(archiveEntry)">
-              提取到当前目录
+              {{ $t('files.extractHere') }}
             </button>
-            <button class="btn-sm" @click="closeArchive">关闭</button>
+            <button class="btn-sm" @click="closeArchive">{{ $t('files.close') }}</button>
           </div>
           <div v-if="archivePrompt" class="archive-password-overlay">
             <div class="archive-password-box glass">
-              <h4><Lock :size="16" /> 需要解压密码</h4>
-              <p>该压缩包已加密，请输入密码。密码会保留到当前标签页关闭。</p>
+              <h4><Lock :size="16" /> {{ $t('files.passwordTitle') }}</h4>
+              <p>{{ $t('files.passwordDesc') }}</p>
               <p v-if="archivePrompt.message" class="archive-prompt-error">{{ archivePrompt.message }}</p>
               <input v-model="archivePrompt.value" class="archive-password-input" type="password"
-                placeholder="压缩包密码" @keyup.enter="confirmArchivePassword" />
+                :placeholder="$t('files.archivePasswordPlaceholder')" @keyup.enter="confirmArchivePassword" />
               <div class="dialog-actions">
-                <button class="btn-sm" @click="archivePrompt = null">取消</button>
-                <button class="btn-sm btn-primary" @click="confirmArchivePassword">确定</button>
+                <button class="btn-sm" @click="archivePrompt = null">{{ $t('files.cancel') }}</button>
+                <button class="btn-sm btn-primary" @click="confirmArchivePassword">{{ $t('files.confirm') }}</button>
               </div>
             </div>
           </div>
@@ -580,36 +580,36 @@
             <button class="btn-icon-soft" @click="closeCard" title="关闭"><X :size="18" /></button>
           </div>
           <div class="preview-body card-body">
-            <div v-if="cardLoading" class="preview-error">正在解析卡片...</div>
+            <div v-if="cardLoading" class="preview-error">{{ $t('files.parsingCard') }}</div>
             <div v-else-if="cardError" class="preview-error">{{ cardError }}</div>
             <div v-else-if="cardData" class="card-form">
               <template v-if="cardKind === 'contact'">
-                <label>姓名<input v-model="cardData.full_name" /></label>
-                <label>邮箱<input v-model="cardData.email" /></label>
-                <label>电话<input v-model="cardData.phone" /></label>
-                <label>分组<input v-model="cardData.groups" /></label>
-                <label>公司<input v-model="cardData.org" /></label>
-                <label>地址<input v-model="cardData.address" /></label>
-                <label class="full">备注<textarea v-model="cardData.note" rows="4"></textarea></label>
+                <label>{{ $t('files.fieldName') }}<input v-model="cardData.full_name" /></label>
+                <label>{{ $t('files.fieldEmail') }}<input v-model="cardData.email" /></label>
+                <label>{{ $t('files.fieldPhone') }}<input v-model="cardData.phone" /></label>
+                <label>{{ $t('files.fieldGroups') }}<input v-model="cardData.groups" /></label>
+                <label>{{ $t('files.fieldOrg') }}<input v-model="cardData.org" /></label>
+                <label>{{ $t('files.fieldAddress') }}<input v-model="cardData.address" /></label>
+                <label class="full">{{ $t('files.fieldNote') }}<textarea v-model="cardData.note" rows="4"></textarea></label>
               </template>
               <template v-else>
-                <label class="full">标题<input v-model="cardData.summary" /></label>
-                <label>开始<input v-model="cardData.dtstart" placeholder="2026-11-24T10:00" /></label>
-                <label>结束<input v-model="cardData.dtend" placeholder="2026-11-24T11:00" /></label>
-                <label>地点<input v-model="cardData.location" /></label>
-                <label>分类<input v-model="cardData.categories" /></label>
-                <label class="full">备注<textarea v-model="cardData.description" rows="4"></textarea></label>
-                <label class="full">重复规则<input v-model="cardData.rrule" placeholder="例如 FREQ=WEEKLY;BYDAY=MO" /></label>
+                <label class="full">{{ $t('files.fieldTitle') }}<input v-model="cardData.summary" /></label>
+                <label>{{ $t('files.fieldStart') }}<input v-model="cardData.dtstart" placeholder="2026-11-24T10:00" /></label>
+                <label>{{ $t('files.fieldEnd') }}<input v-model="cardData.dtend" placeholder="2026-11-24T11:00" /></label>
+                <label>{{ $t('files.fieldLocation') }}<input v-model="cardData.location" /></label>
+                <label>{{ $t('files.fieldCategories') }}<input v-model="cardData.categories" /></label>
+                <label class="full">{{ $t('files.fieldNote') }}<textarea v-model="cardData.description" rows="4"></textarea></label>
+                <label class="full">{{ $t('files.fieldRepeat') }}<input v-model="cardData.rrule" :placeholder="$t('files.repeatPlaceholder')" /></label>
               </template>
             </div>
           </div>
           <div class="preview-footer">
-            <span v-if="cardItem && cardItem.remote" class="editor-meta">远程文件为只读预览</span>
+            <span v-if="cardItem && cardItem.remote" class="editor-meta">{{ $t('files.remoteReadonly') }}</span>
             <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm btn-primary" @click="saveCard" :disabled="cardSaving">
-              <Save :size="14" /> {{ cardSaving ? '保存中...' : '保存' }}
+              <Save :size="14" /> {{ cardSaving ? $t('files.saving') : $t('files.save') }}
             </button>
-            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm" @click="editCardRaw">原始文本编辑</button>
-            <button class="btn-sm" @click="closeCard">关闭</button>
+            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm" @click="editCardRaw">{{ $t('files.rawTextEdit') }}</button>
+            <button class="btn-sm" @click="closeCard">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -631,10 +631,10 @@
                 @touchstart="onImgTouchStart" @touchmove="onImgTouchMove" @touchend="onImgTouchEnd">
                 <img :src="previewSrc" :style="imgStyle" class="preview-img" :class="{ dragging: _isPanning }" draggable="false" @error="onPreviewImageError" />
                 <div class="img-zoom-bar">
-                  <button @click="zoomOut" class="zoom-btn" title="缩小">−</button>
+                  <button @click="zoomOut" class="zoom-btn" :title="$t('files.zoomOut')">−</button>
                   <span class="zoom-label">{{ Math.round(_zoom * 100) }}%</span>
-                  <button @click="zoomIn" class="zoom-btn" title="放大">+</button>
-                  <button @click="zoomReset" class="zoom-btn" title="适应窗口"><RefreshCw :size="14" /></button>
+                  <button @click="zoomIn" class="zoom-btn" :title="$t('files.zoomIn')">+</button>
+                  <button @click="zoomReset" class="zoom-btn" :title="$t('files.fitWindow')"><RefreshCw :size="14" /></button>
                 </div>
               </div>
               <iframe v-else :src="previewSrc" class="preview-iframe" />
@@ -876,12 +876,12 @@ const ENCODING_LABELS = {
   'cp1252': 'Windows-1252',
 }
 const EDITOR_MENU_LABELS = {
-  edit: '编辑',
-  search: '搜索',
-  view: '视图',
-  encoding: '编码',
-  language: '语言',
-  tools: '工具',
+  edit: 'files.menuEdit',
+  search: 'files.menuSearch',
+  view: 'files.menuView',
+  encoding: 'files.menuEncoding',
+  language: 'files.menuLanguage',
+  tools: 'files.menuTools',
 }
 
 export default {
