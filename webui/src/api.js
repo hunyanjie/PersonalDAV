@@ -155,6 +155,7 @@ export default {
   // Backup (v4.0)
   backupStatus() { return request('GET', '/backup/status') },
   runBackup() { return request('POST', '/backup/run') },
+  restoreBackup(file, password = '') { return request('POST', '/backup/restore', { body: { file, password } }) },
 
   // Plugins (v4.0)
   listPlugins() { return request('GET', '/plugins') },

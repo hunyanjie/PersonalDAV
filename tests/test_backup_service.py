@@ -46,6 +46,32 @@ class TestBackupService(unittest.TestCase):
         self.assertTrue(status["encrypted"])
         self.assertTrue(status["files"])
 
+    def test_restore_database_settings_and_attachments(self):
+        from utils.path_helper import resolve_data_path
+        ss = SettingsService()
+        ss.set_setting("backup_password", "restore-pass")
+        ss.set_setting("restore_marker", "before")
+        attach_dir = resolve_data_path("calendar_attachments")
+        os.makedirs(attach_dir, exist_ok=True)
+        attach_file = os.path.join(attach_dir, "keep.txt")
+        with open(attach_file, "w", encoding="utf-8") as handle:
+            handle.write("attachment-before")
+        backup = BackupService().run_backup("manual")
+        ss.set_setting("restore_marker", "after")
+        os.remove(attach_file)
+        with self.assertRaises(ValueError):
+            BackupService.restore(backup["file"], "wrong-pass")
+        outside = os.path.join(self.tmp, "outside.bin")
+        with open(outside, "wb") as handle:
+            handle.write(b"x")
+        with self.assertRaises(ValueError):
+            BackupService.restore(outside)
+        result = BackupService.restore(backup["file"], "restore-pass")
+        self.assertTrue(result["restored"])
+        self.assertEqual(SettingsService().get_setting("restore_marker"), "before")
+        with open(attach_file, "r", encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "attachment-before")
+
     def test_remote_upload_dispatch_and_error_status(self):
         from unittest.mock import patch
         with patch.object(BackupService, "_upload_remote", return_value="sftp://host/backups/a.zip"):

@@ -158,6 +158,81 @@ class BackupService:
         return digest.hexdigest()
 
     @classmethod
+    def restore(cls, file_or_name: str, password: str = "") -> dict[str, Any]:
+        """从备份文件恢复数据库、设置和日历附件。仅允许备份目录中的文件。"""
+        with cls._lock:
+            ss = cls._settings()
+            directory = os.path.abspath(cls.backup_dir())
+            raw = str(file_or_name or "").strip()
+            if not raw:
+                raise ValueError("请指定备份文件名")
+            candidate = os.path.abspath(raw if os.path.isabs(raw) else os.path.join(directory, raw))
+            if candidate != directory and not candidate.startswith(directory + os.sep):
+                raise ValueError("只能还原备份目录中的文件")
+            if not os.path.isfile(candidate):
+                raise FileNotFoundError("备份文件不存在")
+            temp_zip = ""
+            zip_path = candidate
+            try:
+                if candidate.endswith(".enc"):
+                    pwd = password or (ss.get_setting("backup_password", "") or "")
+                    if not pwd:
+                        raise ValueError("该备份已加密，请输入备份密码")
+                    import tempfile as _tempfile
+                    fd, temp_zip = _tempfile.mkstemp(prefix=".pdav-restore-", suffix=".zip", dir=directory)
+                    os.close(fd)
+                    if not decrypt_file(candidate, temp_zip, pwd):
+                        raise ValueError("备份密码错误或文件已损坏")
+                    zip_path = temp_zip
+                with zipfile.ZipFile(zip_path) as zf:
+                    names = zf.namelist()
+                    if "dav_data.db" not in names:
+                        raise ValueError("备份文件中缺少数据库")
+                    for name in names:
+                        normalized = name.replace("\\", "/")
+                        if normalized.startswith("/") or ".." in normalized.split("/"):
+                            raise ValueError("备份文件路径不安全")
+                with tempfile.TemporaryDirectory(prefix="pdav-restore-") as tmp:
+                    with zipfile.ZipFile(zip_path) as zf:
+                        zf.extractall(tmp)
+                    src_db = os.path.join(tmp, "dav_data.db")
+                    if not os.path.isfile(src_db):
+                        raise ValueError("备份数据库为空")
+                    from database.db_manager import Database
+                    db = Database()
+                    db_path = db.db_path
+                    db.close()
+                    try:
+                        shutil.copy2(src_db, db_path)
+                    finally:
+                        db.reopen()
+                    src_attachments = os.path.join(tmp, "calendar_attachments")
+                    if os.path.isdir(src_attachments):
+                        from utils.path_helper import resolve_data_path
+                        dest_root = resolve_data_path("calendar_attachments")
+                        os.makedirs(dest_root, exist_ok=True)
+                        for dirpath, _dirs, files in os.walk(src_attachments):
+                            rel_dir = os.path.relpath(dirpath, src_attachments)
+                            for name in files:
+                                src_file = os.path.join(dirpath, name)
+                                dst_dir = dest_root if rel_dir == "." else os.path.join(dest_root, rel_dir)
+                                os.makedirs(dst_dir, exist_ok=True)
+                                shutil.copy2(src_file, os.path.join(dst_dir, name))
+                    ss._cache.clear()
+                    return {
+                        "restored": True,
+                        "file": os.path.basename(candidate),
+                        "db_path": db_path,
+                        "restored_at": datetime.now().isoformat(),
+                    }
+            finally:
+                if temp_zip and os.path.exists(temp_zip):
+                    try:
+                        os.remove(temp_zip)
+                    except OSError:
+                        pass
+
+    @classmethod
     def _ensure_ftp_dirs(cls, ftp, path: str) -> None:
         parts = [p for p in (path or "").replace("\\", "/").split("/") if p]
         for part in parts:

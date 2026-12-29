@@ -11,7 +11,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 ## 功能特性
 
 - 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化；默认关闭，可在设置 → 插件中启用、停用、重载，也提供 REST API 与 MCP 工具（v4.0 新增）
-- 💾 **自动加密备份** — 可定时备份数据库、设置和日历附件，支持密码加密、保留数量限制、数据无变化时跳过，并可上传到 WebDAV / FTP / FTPS / SFTP / S3；设置页可立即备份（v4.0 新增）
+- 💾 **自动加密备份** — 可定时备份数据库、设置和日历附件，支持密码加密、保留数量限制、数据无变化时跳过，并可上传到 WebDAV / FTP / FTPS / SFTP / S3；设置页可立即备份，也可从备份文件还原数据库和附件（v4.0 新增）
 - 🔌 **外部集成** — 内置 MQTT 消息通知插件（联系人和日程变化发布 JSON）与 S3 云存储插件（只读浏览/下载 S3 兼容存储，挂载到 `/@s3`）；按需安装 `paho-mqtt` / `boto3`，默认关闭（v4.0 新增）
 - 🌐 **多语言界面** — 设置 → 视觉主题中可切换简体中文 / English，已覆盖侧边栏、登录页、首次创建管理员引导、设置导航、概览页和用户管理页（v4.0 新增，后续页面持续补充）
 - 🗂️ **VFS 统一文件抽象层** — 本地挂载和 SMB/FTP/FTPS/SFTP/WebDAV 远程连接统一到同一套文件接口，远程保持只读，后续云盘可作为插件 Provider 接入（v4.0 新增）
@@ -172,7 +172,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（167 项）→ MCP 内部工具测试（79 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（168 项）→ MCP 内部工具测试（80 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -266,6 +266,7 @@ python tests/run_all.py
 | `GET/POST /api/auth/setup/*` | 首次启动状态、创建首位管理员或暂不创建（无需登录，v4.0） |
 | `GET/POST /api/plugins*` | 查看插件列表、启用、停用、重载（v4.0） |
 | `GET /api/backup/status` / `POST /api/backup/run` | 查看自动备份状态与备份文件列表 / 立即执行一次备份（v4.0） |
+| `POST /api/backup/restore` | 从备份文件恢复数据库、设置和日历附件（v4.0） |
 | `GET/POST/PUT /api/auth/mfa*` | 当前用户双重验证状态、密钥、开启和关闭（v4.0） |
 | `GET /api/files/versions` | 查看、下载、还原和删除文件历史版本（v4.0） |
 | `GET/POST/DELETE /api/shares` | 创建和管理公开下载/上传链接（v4.0） |
@@ -329,7 +330,7 @@ v4.0 新增 `services/vfs/`。本地挂载使用 `/...` 路径，远程连接使
 
 ## MCP 可用工具
 
-MCP 服务提供 79 个工具供 AI 调用：
+MCP 服务提供 80 个工具供 AI 调用：
 
 | 工具 | 说明 |
 |------|------|
@@ -360,7 +361,7 @@ MCP 服务提供 79 个工具供 AI 调用：
 | `mount_list` / `mount_set_quota` | **v3.5** 查看挂载点和设置空间上限 |
 | `media_info` | **v3.5** 查询媒体时长、编码和转码信息 |
 | `plugin_list` / `plugin_enable` / `plugin_disable` / `plugin_reload` | **v4.0** 插件列表、启用、停用与热重载 |
-| `backup_status` / `backup_run` | **v4.0** 自动备份状态与立即执行一次备份 |
+| `backup_status` / `backup_run` / `backup_restore` | **v4.0** 自动备份状态、立即执行一次备份与从备份还原 |
 | `mfa_reset` | **v4.0** 管理员重置指定用户的双重验证与所有通行密钥 |
 | `user_list` / `user_create` / `user_update` / `user_delete` | **v4.0** 多用户账户、角色和文件配额管理 |
 | `mfa_status` / `mfa_setup` / `mfa_enable` / `mfa_disable` | **v4.0** 双重验证状态、密钥、开启和关闭 |
@@ -406,7 +407,7 @@ PersonalDAV/
 │   ├── trash/               # 文件回收站（v3.4）
 │   ├── tools/ffmpeg/        # 自动下载的 ffmpeg（v3.5）
 │   └── log/                 # 日志文件
-├── mcp_tools/               # MCP 工具模块（79 个工具，分文件管理）
+├── mcp_tools/               # MCP 工具模块（80 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
 ├── database/                # 数据访问层（SQLite + Repository）
 │   └── repositories/        # 泛型 CRUD 仓储
@@ -546,7 +547,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 167 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 168 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程

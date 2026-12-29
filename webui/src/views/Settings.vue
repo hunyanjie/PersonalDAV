@@ -512,6 +512,7 @@
               <div v-for="f in backupStatus.files" :key="f.name" class="backup-file-row">
                 <span>{{ f.name }}</span>
                 <span class="backup-size">{{ (f.size / 1024).toFixed(1) }} KB · {{ (f.mtime || '').replace('T', ' ').split('.')[0] }}</span>
+                <button class="btn-sm" @click="restoreBackupFile(f)">还原</button>
               </div>
             </div>
           </section>
@@ -976,6 +977,19 @@ export default {
         else if (key === 'backup_sftp_password') { this.backupSftpPasswordSet = true; this.backupForm.sftp_password = '' }
         window.showToast('备份密码已保存', 'success')
       } catch (e) { window.showToast('保存失败：' + ((e && e.message) || e), 'error') }
+    },
+    async restoreBackupFile(f) {
+      const ok = await window.showConfirm({
+        title: '从备份还原',
+        message: `确定从「${f.name}」恢复数据库和附件吗？当前数据会被覆盖，建议先立即备份一次。`,
+        type: 'danger', confirmText: '还原',
+      })
+      if (!ok) return
+      try {
+        await api.restoreBackup(f.name, '')
+        window.showToast('数据已从备份恢复，正在刷新...', 'success')
+        setTimeout(() => location.reload(), 800)
+      } catch (e) { window.showToast('还原失败：' + ((e && e.message) || e), 'error') }
     },
     async runBackupNow() {
       this.backupRunning = true

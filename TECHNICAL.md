@@ -109,7 +109,8 @@ services/vfs/
 - 保留策略：`backup_keep_count` 默认 5，保留最新的若干份；`backup_dir` 留空时使用 `data_dir/backups`。
 - 远程上传：`backup_remote_type` 选择 `webdav` / `ftp` / `sftp` / `s3`（留空且配置了 `backup_webdav_url` 时兼容旧版 WebDAV）。WebDAV 使用 PUT（`backup_webdav_url` / `backup_webdav_username` / `backup_webdav_password`）；FTP/FTPS 使用 `backup_ftp_host / backup_ftp_port / backup_ftp_username / backup_ftp_password / backup_ftp_path / backup_ftp_tls`；SFTP 使用 `backup_sftp_host / backup_sftp_port / backup_sftp_username / backup_sftp_password / backup_sftp_path`；S3 复用 `s3_endpoint / s3_region / s3_access_key / s3_secret_key / s3_bucket` 并以 `backup_s3_prefix` 作为目录前缀（需要可选依赖 boto3）。
 - 调度：`daemon.py` 生命周期和桌面端启动时调用 `BackupService.start_scheduler()`，每 60 秒检查一次是否到期；退出时停止线程。
-- 接口：`GET /api/backup/status`（`settings:read`）、`POST /api/backup/run`（`settings:write`）；MCP `backup_status` / `backup_run`。
+- 接口：`GET /api/backup/status`（`settings:read`）、`POST /api/backup/run`（`settings:write`）、`POST /api/backup/restore`（`settings:write`，仅允许还原备份目录内文件）；MCP `backup_status` / `backup_run` / `backup_restore`。
+- 还原：`BackupService.restore(file, password)` 支持加密备份（未填写密码时使用设置中的 `backup_password`），校验压缩包路径安全后恢复数据库（关闭连接→复制→重新打开，并清理设置缓存）和 `calendar_attachments`，WebUI 备份列表中每个备份提供“还原”按钮并带二次确认。
 - 设置页：WebUI「设置 → 备份」支持启用、间隔、保留数量、目录、密码、WebDAV 配置、立即备份和查看最近备份；桌面端设置“基本设置”也包含对应字段。
 
 ## 内置插件与界面语言（v4.0）
@@ -282,8 +283,8 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（167 项）
-2. MCP 内部工具检查（79 个工具）
+1. pytest 单元测试（168 项）
+2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
 5. DAV 协议检查
@@ -698,7 +699,7 @@ PersonalDAV/
 │   └── log/
 │       ├── dav_server.log     # 日志文件（轮转）
 │       └── personaldavd.log   # 守护进程日志（v3.2 轮转）
-├── mcp_tools/                 # MCP 工具模块（79 个工具）
+├── mcp_tools/                 # MCP 工具模块（80 个工具）
 │   ├── _state.py              # 共享状态（服务实例惰性 getter）
 │   ├── helpers.py             # JSON 序列化 / check_safety
 │   ├── server_tools.py        # DAV 服务器启停（3 个）
@@ -1800,7 +1801,7 @@ class MCPServer:
 
 `start()` 在 daemon 线程中依次执行：工具注册 → `sse_app()` 构建 → `uvicorn.Server.run()`，调用后立即返回，不阻塞主线程。`stop()` 设置 `should_exit = True`。
 
-### 暴露的工具（共 79 个）
+### 暴露的工具（共 80 个）
 
 #### DAV 核心工具（16 个）
 
@@ -1979,7 +1980,7 @@ from .mcp import create_mcp_app
 app.mount("/mcp", create_mcp_app(), name="mcp")
 ```
 
-`create_mcp_app()` 创建 FastMCP 实例，注册全部 79 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
+`create_mcp_app()` 创建 FastMCP 实例，注册全部 80 个工具，调用 `sse_app()` 返回 Starlette ASGI 子应用。该子应用通过 `app.mount()` 挂载到 `/mcp` 前缀下，与 DAV 路由、REST API 共享同一端口和鉴权中间件。
 
 路径变化：`/sse` → `/mcp/sse`，`/messages/` → `/mcp/messages/`。
 
@@ -2013,7 +2014,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 167 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 168 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2022,7 +2023,7 @@ pytest tests/ -v -q
 | `test_fuzzing.py` | 模糊测试：65 种变异输入 × 5 解析入口（vobject vCard/iCal、手动解析、service 入口）= 325 子测试 (v2.5) |
 | `test_memory_leak.py` | 重复创建/销毁 tkinter widget 验证无内存泄漏（tracemalloc + gc 对象追踪）(v2.5)                |
 | `test_ui_snapshot.py` | 像素截图对比 + GUI 控件结构验证；`SNAPSHOT_UPDATE=1` 更新参考图 (v2.5)                       |
-| `_run_mcp_tools_check.py` | MCP 全部 79 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个，v4.0增加到62个) |
+| `_run_mcp_tools_check.py` | MCP 全部 80 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个，v4.0增加到62个) |
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |
 | `test_ffmpeg_manager.py` | 自定义路径优先、系统 PATH 回退、zip/tar.xz 提取、平台下载地址、禁用自动下载时不启动 (v3.5) |
 | `test_path_helper.py` | 项目搬家后旧 FTP/SFTP/TFTP 路径按项目名映射到新目录，目标不存在时保持原值 (v3.5) |

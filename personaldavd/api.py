@@ -1009,6 +1009,21 @@ async def backup_run(token: str = Depends(get_current_token)):
     return await asyncio.to_thread(BackupService.run_backup, "manual")
 
 
+@api_router.post("/backup/restore", summary="从备份文件恢复数据库和附件")
+async def backup_restore(body: dict, token: str = Depends(get_current_token)):
+    from services.backup_service import BackupService
+    try:
+        return await asyncio.to_thread(
+            BackupService.restore,
+            str(body.get("file") or ""),
+            str(body.get("password") or ""),
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
 @api_router.get("/plugins", summary="列出插件及加载状态")
 async def list_plugins(token: str = Depends(get_current_token)):
     from services.plugin_manager import get_plugin_manager, _enabled_ids_from_settings

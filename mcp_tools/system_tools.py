@@ -58,6 +58,21 @@ def register(mcp):
             logger.exception("MCP 异常: backup_run")
             return safe_json({"error": str(e)})
 
+    @mcp.tool(description="从备份文件恢复数据库和日历附件（会覆盖当前数据）")
+    def backup_restore(file: str, password: str = "", confirmed: bool = False) -> str:
+        logger.info("MCP 调用: backup_restore")
+        if check_readonly():
+            return safe_json({"error": "只读模式不支持此操作"})
+        blocked = check_safety(f"从备份 {file} 恢复数据", confirmed)
+        if blocked:
+            return safe_json({"error": blocked})
+        try:
+            from services.backup_service import BackupService
+            return safe_json(BackupService.restore(file, password))
+        except Exception as e:
+            logger.exception("MCP 异常: backup_restore")
+            return safe_json({"error": str(e)})
+
     @mcp.tool(description="在指定日期范围内推荐空闲会议时间，自动避开已有日程与重复日程")
     def suggest_event_times(
         date_from: str,
