@@ -302,8 +302,8 @@ python tests/run_all.py
 ## 双重验证、文件历史与分享
 
 - **双重验证**：登录后进入“账号安全”，点击生成密钥，添加到任意 TOTP 验证器（Google Authenticator、Microsoft Authenticator、1Password 等），输入 6 位验证码即可开启。开启时会显示 8 个一次性恢复码，请妥善保存；关闭需要输入当前密码。
-- **文件历史**：文本保存、上传覆盖和 VFS 写入前会自动备份旧内容，默认每个文件保留 20 个历史版本，可在设置键 `file_version_limit` 调整。历史版本可通过 `/api/files/versions` 查看、下载、还原或删除。
-- **公开分享**：通过 `POST /api/shares` 可以创建 `download`（文件/目录下载）或 `upload`（目录上传请求）链接，支持 `expires_days`、`max_uses`、`password` 和 `note`。下载链接为 `/api/public/share/{token}`；上传请求页面为 `/api/public/upload/{token}`，访客无需登录即可上传。
+- **文件历史**：文本保存、上传覆盖和 VFS 写入前会自动备份旧内容，默认每个文件保留 20 个历史版本，可在设置键 `file_version_limit` 调整。文件管理页右键（或“更多”）选择“历史版本”可以查看、下载、还原或删除；也提供 `/api/files/versions` 接口。
+- **公开分享**：在文件管理页右键选择“分享”可以创建 `download`（文件/目录下载）或 `upload`（目录上传请求）链接，支持有效期、次数限制、访问密码和备注；工具栏“分享”按钮可以管理已有链接。下载链接为 `/api/public/share/{token}`；上传请求页面为 `/api/public/upload/{token}`，访客无需登录即可上传。
 
 ## 插件
 
