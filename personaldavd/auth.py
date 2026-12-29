@@ -94,6 +94,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if not svc.check_rate_limit(client_ip):
             return Response("Too Many Requests", status_code=429)
 
+        # 公开分享/上传请求使用随机令牌自行鉴权，不要求登录。
+        if path.startswith("/api/public/"):
+            request.state.auth_context = AuthContext("public")
+            return await call_next(request)
+
         # Apple 描述文件二维码：用短时签名 URL 让手机浏览器直接下载，不需要 Bearer 令牌。
         # 手机扫码请求通常没有 Referer，也不一定符合 DAV 的 User-Agent 白名单，因此这两项检查不适用于签名 URL。
         if path == "/api/apple/config":

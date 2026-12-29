@@ -302,6 +302,10 @@ async def get_token(body: AuthTokenRequest, request: Request):
         if not user:
             await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", "用户名或密码错误", user_agent=ua, fingerprint=fp)
             raise HTTPException(401, "用户名或密码错误")
+        if user_svc.mfa_status(user["id"]).get("enabled"):
+            if not user_svc.verify_mfa_code(user["id"], body.totp_code):
+                await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", f"双重验证失败: {user['username']}", user_agent=ua, fingerprint=fp)
+                raise HTTPException(401, "需要双重验证码或验证码错误")
         scopes = sorted(user_svc.role_scopes(user["role"]))
         from services.api_token_service import ApiTokenService
         token = ApiTokenService().create_token(
@@ -957,6 +961,51 @@ async def delete_user(user_id: str, token: str = Depends(get_current_token)):
     if not ok:
         raise HTTPException(404, "用户不存在")
     return {"deleted": True}
+
+
+def _require_mfa_user(request: Request) -> str:
+    ctx = get_auth_context(request)
+    if not ctx or not ctx.user_id:
+        raise HTTPException(400, "仅多用户模式支持双重验证")
+    return ctx.user_id
+
+
+@api_router.get("/auth/mfa/status", summary="当前用户双重验证状态")
+async def mfa_status(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    return UserService().mfa_status(_require_mfa_user(request))
+
+
+@api_router.post("/auth/mfa/setup", summary="生成 TOTP 双重验证密钥")
+async def mfa_setup(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    user_id = _require_mfa_user(request)
+    try:
+        return UserService().setup_totp(user_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@api_router.post("/auth/mfa/enable", summary="验证并开启双重验证，返回一次性恢复码")
+async def mfa_enable(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    user_id = _require_mfa_user(request)
+    try:
+        codes = UserService().enable_totp(user_id, str(body.get("code", "")))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"enabled": True, "recovery_codes": codes}
+
+
+@api_router.post("/auth/mfa/disable", summary="关闭双重验证（需要当前密码）")
+async def mfa_disable(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    user_id = _require_mfa_user(request)
+    try:
+        UserService().disable_totp(user_id, str(body.get("password", "")))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"enabled": False}
 
 def _apple_request_origin(request: Request) -> tuple[str, str, int]:
     """返回 (scheme, host, port)，优先使用当前请求的真实协议与端口。"""

@@ -113,6 +113,7 @@ class AuthTokenOut(BaseModel):
 class AuthTokenRequest(BaseModel):
     password: str
     username: str = ""
+    totp_code: str = ""
     fingerprint: str = ""
     scopes: list[str] = []
 

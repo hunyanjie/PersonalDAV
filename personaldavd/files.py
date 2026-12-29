@@ -13,7 +13,7 @@ import zipfile
 import subprocess
 from urllib.parse import quote
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form, Body
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from .auth import get_current_token
 from .config import DaemonConfig
@@ -144,7 +144,8 @@ def _read_text_file(abs_path: str, max_bytes: int = _MAX_TEXT_BYTES) -> dict:
     }
 
 
-def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8", line_ending: str | None = None) -> None:
+def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8", line_ending: str | None = None,
+                     api_path: str | None = None) -> None:
     if line_ending is None:
         line_ending = _detect_line_ending(abs_path) if os.path.exists(abs_path) else "LF"
     content = _normalize_line_ending(content, line_ending)
@@ -153,6 +154,9 @@ def _write_text_file(abs_path: str, content: str, encoding: str = "utf-8", line_
     except UnicodeEncodeError:
         raise HTTPException(400, f"内容包含 {encoding} 无法表示的字符，未保存")
     _check_user_quota(abs_path, len(data))
+    if api_path and os.path.isfile(abs_path):
+        from services.file_version_service import FileVersionService
+        FileVersionService().snapshot(abs_path, api_path, note="编辑前自动备份")
     if len(data) > _MAX_TEXT_BYTES:
         raise HTTPException(413, f"文本内容超过 {_MAX_TEXT_BYTES // (1024 * 1024)} MB，未保存")
     fd, tmp_path = tempfile.mkstemp(prefix=".pdav-edit-", dir=os.path.dirname(abs_path))
@@ -720,10 +724,77 @@ async def save_text_file(
             "".encode(encoding)
         except LookupError:
             raise HTTPException(400, f"不支持的编码: {encoding}")
-        _write_text_file(abs_path, str(content), encoding)
+        _write_text_file(abs_path, str(content), encoding, api_path=path)
         stat = os.stat(abs_path)
         return {"path": path, "saved": True, "size": stat.st_size, "mtime": stat.st_mtime}
     return await asyncio.to_thread(_save)
+
+
+@files_router.get("/files/versions", summary="列出文件历史版本")
+async def list_file_versions(
+    path: str = Query(..., description="文件路径"),
+    token: str = Depends(get_current_token),
+):
+    from services.file_version_service import FileVersionService
+    return {"versions": FileVersionService().list_versions(path)}
+
+
+@files_router.get("/files/versions/{version_id}/download", summary="下载文件历史版本")
+async def download_file_version(
+    version_id: str,
+    token: str = Depends(get_current_token),
+):
+    from fastapi.responses import Response
+    from services.file_version_service import FileVersionService
+    from utils.http_helpers import content_disposition
+    svc = FileVersionService()
+    version = svc.get_version(version_id)
+    if not version:
+        raise HTTPException(404, "历史版本不存在")
+    data = svc.read_bytes(version_id)
+    if data is None:
+        raise HTTPException(404, "历史版本内容不存在")
+    filename = os.path.basename(version["path"].rstrip("/")) or "version"
+    return Response(content=data, media_type="application/octet-stream",
+                    headers={"Content-Disposition": content_disposition(filename, "attachment")})
+
+
+@files_router.post("/files/versions/{version_id}/restore", summary="还原文件历史版本")
+async def restore_file_version(
+    version_id: str,
+    body: dict | None = Body(default=None),
+    token: str = Depends(get_current_token),
+):
+    from services.file_version_service import FileVersionService
+    svc = FileVersionService()
+    version = svc.get_version(version_id)
+    if not version:
+        raise HTTPException(404, "历史版本不存在")
+    target_path = str((body or {}).get("path") or version["path"])
+    def _restore():
+        try:
+            _, abs_path = _mount_svc().resolve(target_path)
+        except ValueError as exc:
+            raise HTTPException(403, str(exc))
+        data = svc.read_bytes(version_id)
+        if data is None:
+            raise HTTPException(404, "历史版本内容不存在")
+        _check_user_quota(abs_path, len(data))
+        if not svc.restore(version_id, abs_path, target_path):
+            raise HTTPException(404, "还原失败")
+        return {"restored": True, "path": target_path, "version": version_id}
+    return await asyncio.to_thread(_restore)
+
+
+@files_router.delete("/files/versions/{version_id}", summary="删除文件历史版本")
+async def delete_file_version(
+    version_id: str,
+    token: str = Depends(get_current_token),
+):
+    from services.file_version_service import FileVersionService
+    if not FileVersionService().delete(version_id):
+        raise HTTPException(404, "历史版本不存在")
+    return {"deleted": True}
 
 
 @files_router.post("/files/archive/list", summary="列出压缩包内容")
@@ -866,7 +937,7 @@ async def save_card(
             uid = str(body.get("uid") or (old.uid if old else "") or "")
             fields = EventCreate(**{k: v for k, v in data.items() if k in EventCreate.model_fields})
             raw = _event_fields_to_ical(fields, uid=uid)
-        _write_text_file(abs_path, raw, "utf-8")
+        _write_text_file(abs_path, raw, "utf-8", api_path=path)
         return {"kind": kind, "raw": raw, "saved": True}
     return await asyncio.to_thread(_save)
 
@@ -931,6 +1002,9 @@ async def upload_file(
                 dest = os.path.join(target_dir, f"{base}({counter}){ext}")
         _check_user_quota(dest, len(content))
         if os.path.exists(dest) and overwrite:
+            api_dest = "/" + os.path.basename(dest) if mount_name == "user" else f"/{mount_name}/{os.path.basename(dest)}"
+            from services.file_version_service import FileVersionService
+            FileVersionService().snapshot(dest, api_dest, note="上传覆盖前自动备份")
             os.remove(dest)
         try:
             with open(dest, "wb") as f:

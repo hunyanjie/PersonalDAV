@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -23,11 +24,11 @@ _EDITOR_SCOPES = [
     "files:read", "files:upload", "files:rename", "files:delete",
     "dav:read", "dav:write",
     "trash:read", "trash:write",
-    "stats:read",
+    "stats:read", "mfa:manage", "shares:manage",
 ]
 _VIEWER_SCOPES = [
     "contacts:read", "events:read", "files:read", "dav:read",
-    "trash:read", "stats:read",
+    "trash:read", "stats:read", "mfa:manage", "shares:manage",
 ]
 ROLE_SCOPES: dict[str, frozenset[str]] = {
     "admin": frozenset(ALL_SCOPES),
@@ -244,6 +245,99 @@ class UserService:
         if not verify_password(password, user.get("_password_hash", "")):
             return None
         return user
+
+    # ── TOTP 双重验证 ──
+    def _mfa_row(self, user_id: str) -> tuple[str, int, str] | None:
+        row = self._db().query_one(
+            "SELECT totp_secret, totp_enabled, recovery_codes FROM users WHERE id=?",
+            (user_id,),
+        )
+        if not row:
+            return None
+        return (row[0] or "", int(row[1] or 0), row[2] or "[]")
+
+    def mfa_status(self, user_id: str) -> dict[str, Any]:
+        row = self._mfa_row(user_id)
+        if not row:
+            return {"enabled": False, "configured": False}
+        secret, enabled, _codes = row
+        return {"enabled": bool(enabled), "configured": bool(secret)}
+
+    def setup_totp(self, user_id: str) -> dict[str, str]:
+        from services.totp import generate_secret, provisioning_uri
+        user = self.get_user(user_id)
+        if not user:
+            raise ValueError("用户不存在")
+        row = self._mfa_row(user_id)
+        if row and row[1]:
+            raise ValueError("双重验证已开启，请先关闭后再重新设置")
+        secret = generate_secret()
+        self._db().execute(
+            "UPDATE users SET totp_secret=?, totp_enabled=0, recovery_codes='[]' WHERE id=?",
+            (secret, user_id),
+        )
+        return {
+            "secret": secret,
+            "uri": provisioning_uri(secret, user["username"]),
+            "issuer": "PersonalDAV",
+            "account": user["username"],
+        }
+
+    def enable_totp(self, user_id: str, code: str) -> list[str]:
+        from services.totp import generate_recovery_codes, hash_recovery_code, verify_totp
+        row = self._mfa_row(user_id)
+        if not row or not row[0]:
+            raise ValueError("请先生成双重验证密钥")
+        secret = row[0]
+        if not verify_totp(secret, code):
+            raise ValueError("验证码错误")
+        codes = generate_recovery_codes()
+        hashes = [hash_recovery_code(c) for c in codes]
+        self._db().execute(
+            "UPDATE users SET totp_enabled=1, recovery_codes=? WHERE id=?",
+            (json.dumps(hashes), user_id),
+        )
+        return codes
+
+    def get_totp_uri(self, user_id: str) -> str:
+        from services.totp import provisioning_uri
+        user = self.get_user(user_id)
+        row = self._mfa_row(user_id)
+        if not user or not row or not row[0]:
+            return ""
+        return provisioning_uri(row[0], user["username"])
+
+    def disable_totp(self, user_id: str, password: str) -> None:
+        user = self.get_user(user_id)
+        if not user or not verify_password(password, user.get("_password_hash", "")):
+            raise ValueError("密码错误")
+        self._db().execute(
+            "UPDATE users SET totp_secret='', totp_enabled=0, recovery_codes='[]' WHERE id=?",
+            (user_id,),
+        )
+
+    def verify_mfa_code(self, user_id: str, code: str) -> bool:
+        from services.totp import hash_recovery_code, verify_totp
+        row = self._mfa_row(user_id)
+        if not row or not row[1]:
+            return True
+        secret, _enabled, codes_json = row
+        if verify_totp(secret, code):
+            return True
+        # 允许使用一次性恢复码，使用后立即失效。
+        normalized = str(code or "").strip().upper()
+        if not normalized:
+            return False
+        target = hash_recovery_code(normalized)
+        try:
+            hashes = json.loads(codes_json)
+        except Exception:
+            hashes = []
+        if target in hashes:
+            hashes.remove(target)
+            self._db().execute("UPDATE users SET recovery_codes=? WHERE id=?", (json.dumps(hashes), user_id))
+            return True
+        return False
 
     def files_root(self, user_id: str) -> str:
         from utils.path_helper import resolve_data_path

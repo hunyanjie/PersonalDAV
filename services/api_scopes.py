@@ -30,6 +30,8 @@ SCOPE_LABELS: Final[dict[str, str]] = {
     "stats:read": "统计(只读)",
     "tokens:manage": "API 令牌管理",
     "users:manage": "用户管理",
+    "mfa:manage": "双重验证管理",
+    "shares:manage": "分享链接管理",
 }
 
 ALL_SCOPES: Final[frozenset[str]] = frozenset(SCOPE_LABELS)
@@ -64,6 +66,13 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     ("POST", "/api/users", "users:manage"),
     ("PUT", "/api/users", "users:manage"),
     ("DELETE", "/api/users", "users:manage"),
+    # 分享链接（v4.0）
+    ("GET", "/api/shares", "shares:manage"),
+    ("POST", "/api/shares", "shares:manage"),
+    ("DELETE", "/api/shares", "shares:manage"),
+    # 双重验证（当前用户）
+    ("GET", "/api/auth/mfa", "mfa:manage"),
+    ("POST", "/api/auth/mfa", "mfa:manage"),
     # 令牌管理
     ("GET", "/api/auth/tokens", "tokens:manage"),
     ("POST", "/api/auth/tokens", "tokens:manage"),
@@ -89,6 +98,9 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     ("PUT", "/api/files/mounts", "files:manage"),
     ("DELETE", "/api/files/mounts", "files:manage"),
     # 文件内容 / 媒体 / 压缩包 / 卡片
+    ("GET", "/api/files/versions", "files:read"),
+    ("POST", "/api/files/versions", "files:upload"),
+    ("DELETE", "/api/files/versions", "files:delete"),
     ("GET", "/api/files/media", "files:read"),
     ("HEAD", "/api/files/media", "files:read"),
     ("POST", "/api/files/media/ffmpeg", "settings:write"),

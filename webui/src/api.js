@@ -39,8 +39,8 @@ function qs(params) {
 
 export default {
   // Auth
-  login(password, fingerprint = '', username = '') {
-    return request('POST', '/auth/token', { body: { password, fingerprint, username } })
+  login(password, fingerprint = '', username = '', totp_code = '') {
+    return request('POST', '/auth/token', { body: { password, fingerprint, username, totp_code } })
   },
 
   // Contacts
@@ -114,6 +114,12 @@ export default {
   createUser(data) { return request('POST', '/users', { body: data }) },
   updateUser(id, data) { return request('PUT', `/users/${id}`, { body: data }) },
   deleteUser(id) { return request('DELETE', `/users/${id}`) },
+
+  // MFA (v4.0)
+  mfaStatus() { return request('GET', '/auth/mfa/status') },
+  setupMfa() { return request('POST', '/auth/mfa/setup') },
+  enableMfa(code) { return request('POST', '/auth/mfa/enable', { body: { code } }) },
+  disableMfa(password) { return request('POST', '/auth/mfa/disable', { body: { password } }) },
 
   // Files
   listFiles(path = '/') { return request('GET', '/files', { params: { path } }) },

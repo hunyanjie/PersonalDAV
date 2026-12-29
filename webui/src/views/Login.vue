@@ -28,6 +28,13 @@
             <input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码..." />
           </div>
         </div>
+        <div class="input-group">
+          <label>双重验证码（如已开启）</label>
+          <div class="input-wrapper">
+            <ShieldCheck :size="18" class="input-icon" />
+            <input v-model="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码或恢复码，可留空" />
+          </div>
+        </div>
         <button type="submit" class="login-btn" :disabled="loading">
           <span v-if="!loading">进入控制台</span>
           <span v-else class="loading-spinner"></span>
@@ -42,12 +49,12 @@
 </template>
 
 <script>
-import { Lock, User, AlertCircle } from 'lucide-vue-next'
+import { Lock, User, ShieldCheck, AlertCircle } from 'lucide-vue-next'
 import api from '../api.js'
 
 export default {
-  components: { Lock, User, AlertCircle },
-  data: () => ({ username: '', password: '', loading: false, error: '' }),
+  components: { Lock, User, ShieldCheck, AlertCircle },
+  data: () => ({ username: '', password: '', totp_code: '', loading: false, error: '' }),
   computed: {
     currentBrandColor() {
       // Access CSS variables or fallback
@@ -74,7 +81,7 @@ export default {
     async doLogin() {
       this.loading = true; this.error = ''
       try {
-        const res = await api.login(this.password, this.browserFingerprint(), this.username)
+        const res = await api.login(this.password, this.browserFingerprint(), this.username, this.totp_code)
         localStorage.setItem('token', res.token)
         localStorage.setItem('role', res.role || '')
         this.$router.push(this.$route.query.redirect || '/')

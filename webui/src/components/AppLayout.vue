@@ -37,6 +37,10 @@
           <UserCog :size="20" />
           <span v-show="!sidebarCollapsed || mobileMenuOpen">用户管理</span>
         </router-link>
+        <router-link to="/security" active-class="active" :title="sidebarCollapsed ? '账号安全' : ''">
+          <ShieldCheck :size="20" />
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">账号安全</span>
+        </router-link>
         <router-link to="/settings" active-class="active" :title="sidebarCollapsed ? '设置' : ''">
           <Settings :size="20" />
           <span v-show="!sidebarCollapsed || mobileMenuOpen">设置</span>
@@ -75,14 +79,14 @@
 
 <script>
 import { 
-  LayoutDashboard, Users, UserCog, Calendar, ListTodo, Folder,
+  LayoutDashboard, Users, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
   Settings, LogOut, Menu, ChevronLeft
 } from 'lucide-vue-next'
 import api from '../api.js'
 
 export default {
   components: { 
-    LayoutDashboard, Users, UserCog, Calendar, ListTodo, Folder,
+    LayoutDashboard, Users, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
     Settings, LogOut, Menu, ChevronLeft
   },
   computed: {

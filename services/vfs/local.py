@@ -113,6 +113,9 @@ class LocalVFSProvider(VFSProvider):
         if not os.path.isdir(parent):
             raise VFSNotFound(f"父目录不存在: {path}")
         try:
+            if os.path.isfile(abs_path):
+                from services.file_version_service import FileVersionService
+                FileVersionService().snapshot(abs_path, path, note="VFS 写入前自动备份")
             from services.user_context import current_user_id
             user_id = current_user_id()
             if user_id:

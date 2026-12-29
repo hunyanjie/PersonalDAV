@@ -15,6 +15,7 @@ from .config import DaemonConfig
 from .dav import dav_router
 from .api import api_router
 from .files import files_router
+from .shares import shares_router
 from .auth import AuthMiddleware
 from .metrics import RequestMetricsMiddleware
 from .logging import StructuredLogger
@@ -170,6 +171,7 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     # REST API 与 MCP 独立于 Web 面板开关；关闭 WebUI 只影响 SPA 静态页面。
     app.include_router(api_router, prefix="/api")
     app.include_router(files_router, prefix="/api")
+    app.include_router(shares_router, prefix="/api")
 
     # 兼容旧版 WebUI/旧标签页：它们会请求根路径 /health。
     @app.get("/health", include_in_schema=False)

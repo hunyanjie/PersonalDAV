@@ -109,6 +109,35 @@ class Database:
                       method TEXT,
                       detail TEXT)''')
 
+        # 公开分享链接（v4.0）
+        c.execute('''CREATE TABLE IF NOT EXISTS share_links
+                     (id TEXT PRIMARY KEY,
+                      token_hash TEXT UNIQUE NOT NULL,
+                      owner_id TEXT DEFAULT '',
+                      kind TEXT NOT NULL,
+                      target_path TEXT NOT NULL,
+                      password_hash TEXT DEFAULT '',
+                      expires_at TEXT DEFAULT '',
+                      max_uses INTEGER DEFAULT 0,
+                      use_count INTEGER DEFAULT 0,
+                      note TEXT DEFAULT '',
+                      created_at TEXT,
+                      active INTEGER DEFAULT 1)''')
+
+        # 文件历史版本表（v4.0）
+        c.execute('''CREATE TABLE IF NOT EXISTS file_versions
+                     (id TEXT PRIMARY KEY,
+                      owner_id TEXT DEFAULT '',
+                      path TEXT NOT NULL,
+                      size INTEGER DEFAULT 0,
+                      created_at TEXT,
+                      storage_path TEXT NOT NULL,
+                      note TEXT DEFAULT '')''')
+        try:
+            c.execute("CREATE INDEX IF NOT EXISTS idx_file_versions_owner_path ON file_versions(owner_id, path)")
+        except Exception:
+            pass
+
         # 多用户账户表（v4.0）
         c.execute('''CREATE TABLE IF NOT EXISTS users
                      (id TEXT PRIMARY KEY,
@@ -119,7 +148,10 @@ class Database:
                       is_active INTEGER NOT NULL DEFAULT 1,
                       quota_mb REAL,
                       created_at TEXT,
-                      updated_at TEXT)''')
+                      updated_at TEXT,
+                      totp_secret TEXT DEFAULT '',
+                      totp_enabled INTEGER NOT NULL DEFAULT 0,
+                      recovery_codes TEXT DEFAULT '[]')''')
         
         # 迁移: 为已有数据库添加时间戳列
         for table in ['contacts', 'events']:
@@ -157,6 +189,13 @@ class Database:
             except Exception: pass
         try: c.execute("ALTER TABLE remote_connections ADD COLUMN owner_id TEXT DEFAULT ''")
         except Exception: pass
+        for col, ddl in (
+            ('totp_secret', "TEXT DEFAULT ''"),
+            ('totp_enabled', "INTEGER NOT NULL DEFAULT 0"),
+            ('recovery_codes', "TEXT DEFAULT '[]'"),
+        ):
+            try: c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+            except Exception: pass
         try: c.execute("ALTER TABLE api_tokens ADD COLUMN user_id TEXT DEFAULT ''")
         except Exception: pass
         try: c.execute("ALTER TABLE auth_logs ADD COLUMN user_id TEXT DEFAULT ''")

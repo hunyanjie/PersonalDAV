@@ -10,6 +10,7 @@ import CalendarEventEdit from '../views/CalendarEventEdit.vue'
 import Files from '../views/Files.vue'
 import Settings from '../views/Settings.vue'
 import UsersView from '../views/Users.vue'
+import Security from '../views/Security.vue'
 
 const routes = [
   { path: '/login', component: Login },
@@ -28,6 +29,7 @@ const routes = [
       { path: 'files', component: Files, meta: { title: '文件' } },
       { path: 'settings', component: Settings, meta: { title: '设置' } },
       { path: 'users', component: UsersView, meta: { title: '用户管理' } },
+      { path: 'security', component: Security, meta: { title: '账号安全' } },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   },
