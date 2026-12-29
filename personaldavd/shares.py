@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import os
+import tempfile
 import zipfile
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 
 from .auth import get_current_token
 from services.file_mount_service import FileMountService
@@ -63,17 +66,40 @@ async def public_download(token: str, password: str = Query("")):
             vfs = get_vfs_manager()
             stat = vfs.stat(link["path"])
             if stat.get("is_dir"):
-                buffer = io.BytesIO()
-                with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-                    for directory, _dirs, files in os.walk(vfs.materialize(link["path"])):
-                        for name in files:
-                            full = os.path.join(directory, name)
-                            archive.write(full, os.path.relpath(full, vfs.materialize(link["path"])))
+                def _build_zip():
+                    with user_context(owner):
+                        base = vfs.materialize(link["path"])
+                        tmp = tempfile.TemporaryFile()
+                        try:
+                            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
+                                for directory, _dirs, files in os.walk(base):
+                                    for name in files:
+                                        full = os.path.join(directory, name)
+                                        archive.write(full, os.path.relpath(full, base))
+                            tmp.seek(0)
+                            return tmp
+                        except Exception:
+                            tmp.close()
+                            raise
+
+                fileobj = await asyncio.to_thread(_build_zip)
                 ShareService.record_use(link["id"])
                 filename = os.path.basename(link["path"].rstrip("/")) or "share"
-                return Response(
-                    content=buffer.getvalue(), media_type="application/zip",
+
+                def _stream():
+                    try:
+                        while True:
+                            chunk = fileobj.read(64 * 1024)
+                            if not chunk:
+                                break
+                            yield chunk
+                    finally:
+                        fileobj.close()
+
+                return StreamingResponse(
+                    _stream(), media_type="application/zip",
                     headers={"Content-Disposition": content_disposition(filename + ".zip", "attachment")},
+                    background=BackgroundTask(fileobj.close),
                 )
             abs_path = vfs.materialize(link["path"])
         except Exception as exc:

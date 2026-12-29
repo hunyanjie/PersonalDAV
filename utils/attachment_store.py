@@ -4,27 +4,76 @@ import base64
 from utils.logger import logger
 
 
-def get_attachments_dir() -> str:
-    """返回当前数据目录下的日历附件目录（随 data_dir 设置变化）。"""
+def _legacy_attachments_dir() -> str:
     from utils.path_helper import resolve_data_path
     path = resolve_data_path("calendar_attachments")
     os.makedirs(path, exist_ok=True)
     return path
 
 
+def get_attachments_dir() -> str:
+    """返回当前数据目录下的日历附件目录（随 data_dir 设置变化，按用户隔离）。"""
+    base = _legacy_attachments_dir()
+    try:
+        from services.user_context import current_user_id
+        owner = current_user_id()
+        if owner:
+            base = os.path.join(base, "users", owner)
+            os.makedirs(base, exist_ok=True)
+    except Exception:
+        pass
+    return base
+
+
+def _allowed_dirs() -> list[str]:
+    """返回当前用户允许访问的附件目录，防止通过已知路径跨用户读取。"""
+    legacy = _legacy_attachments_dir()
+    try:
+        from services.user_context import current_user_id
+        owner = current_user_id()
+    except Exception:
+        owner = None
+    if not owner:
+        return [legacy]
+    dirs = [os.path.join(legacy, "users", owner)]
+    try:
+        from services.user_service import UserService
+        if UserService().uses_legacy_file_mounts(owner):
+            dirs.append(legacy)
+    except Exception:
+        pass
+    return [os.path.abspath(d) for d in dirs]
+
+
+def _is_allowed(path: str, dirs: list[str]) -> bool:
+    try:
+        target = os.path.abspath(path)
+    except Exception:
+        return False
+    for directory in dirs:
+        if target == directory or target.startswith(directory + os.sep):
+            return True
+    return False
+
+
 def _resolve_path(filepath: str) -> str:
-    """兼容旧记录中写死的 data/calendar_attachments/... 路径。"""
+    """兼容旧记录中写死的 data/calendar_attachments/... 路径，并按用户限制访问范围。"""
     if not filepath:
-        return filepath
+        return ""
+    dirs = _allowed_dirs()
     if os.path.isfile(filepath):
-        return filepath
-    # 旧记录可能保存的是相对路径；先按原始路径找，再按文件名回落到当前附件目录。
+        return filepath if _is_allowed(filepath, dirs) else ""
+    # 旧记录可能保存的是相对路径；先按原始路径找，再按文件名回落到当前用户的附件目录。
     from utils.path_helper import resolve_data_path
     candidate = resolve_data_path(filepath)
     if os.path.isfile(candidate):
-        return candidate
-    fallback = os.path.join(get_attachments_dir(), os.path.basename(filepath))
-    return fallback if os.path.isfile(fallback) else filepath
+        return candidate if _is_allowed(candidate, dirs) else ""
+    name = os.path.basename(filepath)
+    for directory in dirs:
+        fallback = os.path.join(directory, name)
+        if os.path.isfile(fallback):
+            return fallback
+    return ""
 
 
 def _ext(ext: str) -> str:
@@ -32,6 +81,14 @@ def _ext(ext: str) -> str:
 
 
 def save(data: bytes, filename: str, fmttype: str = "application/octet-stream") -> dict:
+    try:
+        from services.user_context import current_user_id
+        owner = current_user_id()
+    except Exception:
+        owner = None
+    if owner:
+        from services.user_service import UserService
+        UserService().check_quota(owner, len(data))
     attachments_dir = get_attachments_dir()
     uid = str(uuid.uuid4())
     _, e = os.path.splitext(filename)

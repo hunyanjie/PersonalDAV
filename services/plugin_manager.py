@@ -271,6 +271,37 @@ class PluginManager:
         self.unload_plugin(plugin_id)
         return self.load_plugin(plugin_id)
 
+    def is_enabled(self, plugin_id: str) -> bool:
+        if not self._scanned:
+            self.scan()
+        record = self._records.get(plugin_id)
+        if record is None:
+            return False
+        return bool(record.enabled_by_default or plugin_id in _enabled_ids_from_settings())
+
+    def set_enabled(self, plugin_id: str, enabled: bool) -> PluginRecord:
+        """启用或停用插件，并持久化到 enabled_plugins 设置。"""
+        with self._lock:
+            if not self._scanned:
+                self.scan()
+            record = self._records.get(plugin_id)
+            if record is None:
+                raise PluginError(f"插件不存在: {plugin_id}")
+            from services.settings_service import SettingsService
+            ids = _enabled_ids_from_settings()
+            if enabled:
+                ids.add(plugin_id)
+            else:
+                ids.discard(plugin_id)
+            SettingsService().set_setting(
+                "enabled_plugins", json.dumps(sorted(ids), ensure_ascii=False)
+            )
+            if enabled:
+                return self.load_plugin(plugin_id, scan=False)
+            self.unload_plugin(plugin_id)
+            record.error = ""
+            return record
+
     # ── EventBus bridge ──
     def _subscribe(self, plugin_id: str, event_type: str, callback: Callable[..., Any]) -> Callable[..., Any]:
         def wrapper(*args: Any, **kwargs: Any) -> Any:

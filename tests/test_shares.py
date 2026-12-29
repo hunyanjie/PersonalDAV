@@ -50,6 +50,17 @@ class TestShares(unittest.TestCase):
             ShareService.record_use(resolved["id"])
             self.assertIsNone(svc.resolve(link["token"]))
 
+    def test_share_token_encrypted_in_database(self):
+        from database.db_manager import Database
+        with user_context(self.user["id"]):
+            link = ShareService().create("download", "/share.txt")
+            raw = link["token"]
+            row = Database().query_one("SELECT token FROM share_links WHERE id=?", (link["id"],))
+            self.assertNotEqual(row[0], raw)
+            listed = ShareService().list_links()
+            self.assertEqual(listed[0]["token"], raw)
+            self.assertEqual(ShareService().resolve(raw)["id"], link["id"])
+
     def test_share_requires_correct_password_and_isolates_users(self):
         with user_context(self.user["id"]):
             svc = ShareService()

@@ -354,6 +354,40 @@
           </section>
 
 
+          <!-- Plugins -->
+          <section v-if="activeSection === 'plugins'" class="config-section">
+            <h3><Puzzle :size="20" /> 本地插件</h3>
+            <div class="info-banner">
+              <Info :size="16" />
+              <span>插件放在项目根目录（或 EXE 同目录）的 plugins/ 文件夹中，每个插件包含 plugin.json。启用后立即加载，停用后卸载。</span>
+            </div>
+            <div class="section-header">
+              <span class="plugin-count">共 {{ plugins.length }} 个插件</span>
+              <button class="btn-refresh" @click="loadPlugins" :disabled="pluginsLoading">
+                <RotateCw :size="14" :class="{ spinning: pluginsLoading }" /> 刷新
+              </button>
+            </div>
+            <div v-if="pluginsLoading" class="empty-logs">加载中...</div>
+            <div v-else-if="!plugins.length" class="empty-logs">plugins/ 目录中没有发现插件</div>
+            <div v-else class="plugin-list">
+              <div v-for="p in plugins" :key="p.id" class="plugin-row glass">
+                <div class="plugin-info">
+                  <b>{{ p.name || p.id }} <small>v{{ p.version || '0.0.0' }}</small></b>
+                  <span class="plugin-desc">{{ p.description || '无描述' }}</span>
+                  <span class="plugin-meta">ID：{{ p.id }} · 路径：{{ p.directory }}</span>
+                  <span v-if="p.error" class="plugin-error">加载失败：{{ p.error }}</span>
+                </div>
+                <div class="plugin-actions">
+                  <span class="status-tag" :class="{ off: !p.loaded }">
+                    {{ p.loaded ? '已加载' : (p.enabled ? '未加载' : '未启用') }}
+                  </span>
+                  <button class="btn-sm" @click="togglePlugin(p)">{{ p.enabled ? '停用' : '启用' }}</button>
+                  <button class="btn-sm" @click="reloadPlugin(p)" :disabled="!p.enabled">重载</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <!-- Media tools -->
           <section v-if="activeSection === 'media'" class="config-section">
             <h3><Film :size="20" /> 媒体工具</h3>
@@ -523,7 +557,7 @@
 import { 
   Server, Sliders, FolderTree, Bot, ShieldCheck, 
   Terminal, Palette, Info, Pencil, Trash2, Plus, 
-  RotateCw, RotateCcw, Download, Smartphone, Bell, Film
+  RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
 } from 'lucide-vue-next'
 import api from '../api.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
@@ -551,6 +585,8 @@ const SETTING_DEFS = [
   { key: 'ftp_encoding', label: 'FTP 文件编码', type: 'combo', options: [
     { text: 'UTF-8', val: 'utf-8' }, { text: 'GBK (中文)', val: 'gbk' }, { text: 'Big5', val: 'big5' }
   ]},
+  { key: 'file_version_limit', label: '文件历史版本保留数量', type: 'text', inputType: 'number', min: 1 },
+  { key: 'file_version_total_mb', label: '文件历史版本总容量上限 (MB)', type: 'text', inputType: 'number', min: 1 },
   { key: 'office_preview_mode', label: 'Office 文档预览', type: 'combo', options: [
     { text: '关闭', val: 'off' }, { text: 'LibreOffice（推荐）', val: 'libreoffice' },
     { text: 'ONLYOFFICE（Docker）', val: 'onlyoffice' }, { text: '微软 Office Online（需公网 IP）', val: 'ms_online' },
@@ -569,7 +605,7 @@ export default {
   components: { 
     Server, Sliders, FolderTree, Bot, ShieldCheck, 
     Terminal, Palette, Info, Pencil, Trash2, Plus, 
-    RotateCw, RotateCcw, Download, Smartphone, Film
+    RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
   },
   data: () => ({
     activeSection: 'server',
@@ -578,6 +614,7 @@ export default {
       { id: 'app', label: '通用选项', iconComp: 'Sliders' },
       { id: 'mounts', label: '文件挂载', iconComp: 'FolderTree' },
       { id: 'media', label: '媒体工具', iconComp: 'Film' },
+      { id: 'plugins', label: '插件', iconComp: 'Puzzle' },
       { id: 'reminders', label: '提醒设置', iconComp: 'Bell' },
       { id: 'apple-config', label: 'Apple 配置', iconComp: 'Smartphone' },
       { id: 'mcp', label: 'AI 服务', iconComp: 'Bot' },
@@ -627,6 +664,8 @@ export default {
     browserNotificationsEnabled: false,
     defaultReminderOptions: ["日程发生时", "5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"],
     defaultAlldayOptions: ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"],
+    plugins: [],
+    pluginsLoading: false,
     ffmpegStatus: {},
     ffmpegPath: '',
     ffmpegAutoDownload: false,
@@ -685,6 +724,7 @@ export default {
     activeSection(n) {
       if (n === 'mounts') this.loadMounts()
       if (n === 'media') this.loadFFmpeg()
+      if (n === 'plugins') this.loadPlugins()
     },
     '$route'(to) {
       const n = to?.query?.section
@@ -698,6 +738,8 @@ export default {
       try { 
         const raw = await api.listSettings()
         const processed = { ...raw }
+        if (processed.file_version_limit === undefined) processed.file_version_limit = '20'
+        if (processed.file_version_total_mb === undefined) processed.file_version_total_mb = '1024'
         this.editableDefs.forEach(d => {
           if (d.type === 'check') processed[d.key] = raw[d.key] === 'True'
           else if (d.type === 'number') processed[d.key] = parseInt(raw[d.key]) || 0
@@ -710,6 +752,30 @@ export default {
       await this.loadLogs()
       await this.loadSystemLogs()
       this.loading = false
+    },
+    async loadPlugins() {
+      this.pluginsLoading = true
+      try {
+        const res = await api.listPlugins()
+        this.plugins = res.plugins || []
+      } catch (e) {
+        window.showToast('读取插件列表失败：' + ((e && e.message) || e), 'error')
+      } finally { this.pluginsLoading = false }
+    },
+    async togglePlugin(p) {
+      try {
+        if (p.enabled) await api.disablePlugin(p.id)
+        else await api.enablePlugin(p.id)
+        window.showToast(p.enabled ? '插件已停用' : '插件已启用', 'success')
+        await this.loadPlugins()
+      } catch (e) { window.showToast((e && e.message) || '操作失败', 'error') }
+    },
+    async reloadPlugin(p) {
+      try {
+        await api.reloadPlugin(p.id)
+        window.showToast('插件已重载', 'success')
+        await this.loadPlugins()
+      } catch (e) { window.showToast((e && e.message) || '重载失败', 'error') }
     },
     async loadFFmpeg() {
       this.ffmpegChecking = true
@@ -1204,6 +1270,18 @@ export default {
 .reminder-check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--text-primary); cursor: pointer; }
 
 /* Apple config QR and guide */
+.plugin-count { font-size: 13px; color: var(--text-secondary); }
+.plugin-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.plugin-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); }
+.plugin-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.plugin-info b { font-size: 14px; }
+.plugin-info small { color: var(--text-tertiary); font-weight: normal; margin-left: 4px; }
+.plugin-desc { font-size: 12px; color: var(--text-secondary); }
+.plugin-meta { font-size: 11px; color: var(--text-tertiary); word-break: break-all; }
+.plugin-error { font-size: 12px; color: var(--danger); word-break: break-all; }
+.plugin-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+@media (max-width: 700px) { .plugin-row { flex-direction: column; align-items: flex-start; } }
+
 .apple-qr-card { margin-top: 28px; padding: 20px; border: 1px solid var(--border-base); border-radius: var(--radius-md); background: #fafafa; }
 .apple-qr-head h4, .apple-guide h4 { margin: 0 0 6px; font-size: 15px; color: var(--text-primary); }
 .apple-qr-head p { margin: 0 0 16px; font-size: 13px; color: var(--text-secondary); }

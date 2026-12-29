@@ -997,6 +997,59 @@ def _require_mfa_user(request: Request) -> str:
     return ctx.user_id
 
 
+@api_router.get("/plugins", summary="列出插件及加载状态")
+async def list_plugins(token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, _enabled_ids_from_settings
+    mgr = get_plugin_manager()
+    enabled_ids = _enabled_ids_from_settings()
+    plugins = []
+    for item in await asyncio.to_thread(mgr.list_plugins):
+        entry = dict(item)
+        entry["enabled"] = bool(entry.get("enabled_by_default") or entry["id"] in enabled_ids)
+        plugins.append(entry)
+    return {"plugins": plugins}
+
+
+@api_router.post("/plugins/{plugin_id}/enable", summary="启用插件")
+async def enable_plugin(plugin_id: str, token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, PluginError
+    try:
+        record = await asyncio.to_thread(get_plugin_manager().set_enabled, plugin_id, True)
+    except PluginError as exc:
+        raise HTTPException(404, str(exc))
+    result = record.to_dict()
+    result["enabled"] = True
+    return {"plugin": result}
+
+
+@api_router.post("/plugins/{plugin_id}/disable", summary="停用插件")
+async def disable_plugin(plugin_id: str, token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, PluginError
+    try:
+        record = await asyncio.to_thread(get_plugin_manager().set_enabled, plugin_id, False)
+    except PluginError as exc:
+        raise HTTPException(404, str(exc))
+    result = record.to_dict()
+    result["enabled"] = False
+    return {"plugin": result}
+
+
+@api_router.post("/plugins/{plugin_id}/reload", summary="重新加载插件")
+async def reload_plugin(plugin_id: str, token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, PluginError
+    mgr = get_plugin_manager()
+    try:
+        await asyncio.to_thread(mgr.scan)
+        if not any(p.get("id") == plugin_id for p in mgr.list_plugins()):
+            raise PluginError(f"插件不存在: {plugin_id}")
+        record = await asyncio.to_thread(mgr.reload_plugin, plugin_id)
+    except PluginError as exc:
+        raise HTTPException(404, str(exc))
+    result = record.to_dict()
+    result["enabled"] = mgr.is_enabled(plugin_id)
+    return {"plugin": result}
+
+
 @api_router.get("/auth/setup/status", summary="首次启动是否需要创建管理员账户")
 async def auth_setup_status():
     from services.user_service import UserService

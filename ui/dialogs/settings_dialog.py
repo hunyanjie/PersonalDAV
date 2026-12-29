@@ -30,6 +30,8 @@ SIMPLE_SETTINGS = [
     SettingDef("mcp_enabled", "启用 MCP 服务", "check", "MCP 服务", default=False, db_default="False"),
     SettingDef("mcp_port", "MCP 服务端口:", "entry", "MCP 服务", default="8100", width=10),
     SettingDef("auto_check_update", "启动时自动检查更新", "check", "基本设置", default=True, db_default="True"),
+    SettingDef("file_version_limit", "文件历史版本保留数量:", "entry", "基本设置", default="20", width=8),
+    SettingDef("file_version_total_mb", "文件历史版本总容量上限 (MB):", "entry", "基本设置", default="1024", width=8),
     SettingDef("mcp_readonly", "只读模式（禁止写操作）", "check", "MCP 服务", default=False, db_default="False"),
     SettingDef("mcp_safety_mode", "操作安全模式:", "combo", "MCP 服务",
                default="需要确认", db_default="confirm",
@@ -128,6 +130,7 @@ class SettingsDialog(tk.Toplevel):
         search_frame = ttk.Frame(notebook); notebook.add(search_frame, text="搜索")
         mount_frame = ttk.Frame(notebook); notebook.add(mount_frame, text="文件挂载")
         media_frame = ttk.Frame(notebook); notebook.add(media_frame, text="媒体工具")
+        plugin_frame = ttk.Frame(notebook); notebook.add(plugin_frame, text="插件")
 
         self.create_server_settings(server_frame)
         self.create_calendar_settings(calendar_frame)
@@ -139,6 +142,7 @@ class SettingsDialog(tk.Toplevel):
         self.create_search_settings(search_frame)
         self.create_mount_settings(mount_frame)
         self.create_media_settings(media_frame)
+        self.create_plugin_settings(plugin_frame)
 
         btn_frame = ttk.Frame(main_frame)
         btn_frame.pack(fill=tk.X, pady=10)
@@ -1677,6 +1681,80 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         dir_path = filedialog.askdirectory(title="选择数据存储目录", parent=self)
         if dir_path:
             self.data_dir_var.set(dir_path)
+
+    def create_plugin_settings(self, parent):
+        frame = ttk.LabelFrame(parent, text="本地插件")
+        frame.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
+        ttk.Label(
+            frame,
+            text="插件放在项目根目录（或 EXE 同目录）的 plugins/ 下，每个插件一个文件夹并包含 plugin.json。",
+            foreground="gray",
+        ).pack(anchor="w", padx=8, pady=(6, 4))
+        cols = ("id", "name", "version", "status", "error")
+        self._plugin_tree = ttk.Treeview(frame, columns=cols, show="headings", selectmode="browse", height=10)
+        for col, text, width in (
+            ("id", "插件 ID", 140), ("name", "名称", 140), ("version", "版本", 70),
+            ("status", "状态", 90), ("error", "错误", 240),
+        ):
+            self._plugin_tree.heading(col, text=text)
+            self._plugin_tree.column(col, width=width, anchor="w")
+        self._plugin_tree.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
+        btn_f = ttk.Frame(frame)
+        btn_f.pack(fill=tk.X, padx=8, pady=6)
+        ttk.Button(btn_f, text="启用", command=lambda: self._plugin_toggle(True)).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_f, text="停用", command=lambda: self._plugin_toggle(False)).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_f, text="重载", command=self._plugin_reload).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_f, text="刷新", command=self._refresh_plugins).pack(side=tk.RIGHT, padx=3)
+        self._plugin_records = {}
+        self._refresh_plugins()
+
+    def _refresh_plugins(self):
+        from services.plugin_manager import get_plugin_manager, _enabled_ids_from_settings
+        try:
+            mgr = get_plugin_manager()
+            mgr.scan()
+            enabled = _enabled_ids_from_settings()
+            records = mgr.list_plugins()
+        except Exception as exc:
+            messagebox.showerror("插件", f"读取插件列表失败：{exc}", parent=self)
+            return
+        self._plugin_tree.delete(*self._plugin_tree.get_children())
+        self._plugin_records = {}
+        for p in records:
+            self._plugin_records[p["id"]] = p
+            status = "已加载" if p.get("loaded") else ("已启用" if p.get("enabled_by_default") or p["id"] in enabled else "未启用")
+            self._plugin_tree.insert("", tk.END, iid=p["id"], values=(
+                p["id"], p.get("name", ""), p.get("version", ""), status, p.get("error", ""),
+            ))
+
+    def _selected_plugin(self):
+        sel = self._plugin_tree.selection()
+        if not sel:
+            messagebox.showinfo("提示", "请先选择一个插件", parent=self)
+            return None
+        return sel[0]
+
+    def _plugin_toggle(self, enabled: bool):
+        plugin_id = self._selected_plugin()
+        if not plugin_id:
+            return
+        from services.plugin_manager import get_plugin_manager
+        try:
+            get_plugin_manager().set_enabled(plugin_id, enabled)
+        except Exception as exc:
+            messagebox.showerror("插件", f"操作失败：{exc}", parent=self)
+        self._refresh_plugins()
+
+    def _plugin_reload(self):
+        plugin_id = self._selected_plugin()
+        if not plugin_id:
+            return
+        from services.plugin_manager import get_plugin_manager
+        try:
+            get_plugin_manager().reload_plugin(plugin_id)
+        except Exception as exc:
+            messagebox.showerror("插件", f"重载失败：{exc}", parent=self)
+        self._refresh_plugins()
 
     def _export_backup(self):
         from datetime import datetime

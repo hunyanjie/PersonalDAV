@@ -163,6 +163,23 @@ class TestPluginSystem(unittest.TestCase):
         self.assertEqual(first.events, [])
         self.assertEqual(second.events, ["v2"])
 
+    def test_set_enabled_persists_and_loads(self):
+        from services.settings_service import SettingsService
+        from tests._test_db import init_temp_db
+        init_temp_db("pdav-plugins-")
+        SettingsService._instance = None
+        SettingsService._cache.clear()
+        _write_plugin(self.tmp, "demo", body="loaded = True\n")
+        mgr = PluginManager(self.tmp)
+        self.assertFalse(mgr.is_enabled("demo"))
+        record = mgr.set_enabled("demo", True)
+        self.assertTrue(record.loaded)
+        self.assertTrue(mgr.is_enabled("demo"))
+        self.assertIn("demo", SettingsService().get_setting("enabled_plugins", ""))
+        mgr.set_enabled("demo", False)
+        self.assertFalse(mgr.is_enabled("demo"))
+        self.assertFalse(mgr._records["demo"].loaded)
+
     def test_context_unsubscribe_function(self):
         _write_plugin(
             self.tmp,

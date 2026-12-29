@@ -52,6 +52,21 @@ class TestFileVersions(unittest.TestCase):
             self.assertEqual(svc.list_versions("/note.txt"), [])
             self.assertIsNone(svc.get_version(version["id"]))
 
+    def test_total_size_limit_prunes_oldest_but_keeps_newest(self):
+        SettingsService().set_setting("file_version_total_mb", "1")
+        svc = FileVersionService()
+        other = os.path.join(self.tmp, "big.txt")
+        with open(other, "wb") as handle:
+            handle.write(b"x" * 700_000)
+        first = svc.snapshot(other, "/big1.txt")
+        with open(other, "wb") as handle:
+            handle.write(b"y" * 700_000)
+        second = svc.snapshot(other, "/big2.txt")
+        self.assertIsNotNone(first)
+        self.assertIsNotNone(second)
+        self.assertIsNone(svc.get_version(first["id"]))
+        self.assertIsNotNone(svc.get_version(second["id"]))
+
     def test_version_limit_prunes_old(self):
         SettingsService().set_setting("file_version_limit", "2")
         svc = FileVersionService()

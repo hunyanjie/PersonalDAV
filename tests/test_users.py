@@ -181,6 +181,22 @@ class TestUsers(unittest.TestCase):
         with user_context(editor["id"]):
             self.assertEqual(FileMountService().get_root_entries(), [])
 
+    def test_attachments_isolated_and_counted_in_quota(self):
+        from utils import attachment_store
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor", quota_mb=0.001)
+        with user_context(editor["id"]):
+            with self.assertRaises(ValueError):
+                attachment_store.save(b"x" * 2000, "big.bin")
+            rec = attachment_store.save(b"small", "small.bin")
+            self.assertIn(os.path.join("users", editor["id"]), rec["filepath"])
+            self.assertTrue(os.path.isfile(rec["filepath"]))
+            self.assertGreaterEqual(us.usage_bytes(editor["id"]), 5)
+        with user_context(admin["id"]):
+            self.assertNotIn(os.path.join("users", editor["id"]), attachment_store.get_attachments_dir())
+            self.assertIsNone(attachment_store.read({"filepath": rec["filepath"]}))
+
     def test_legacy_schema_migration_supports_same_uid_per_user(self):
         import sqlite3
         path = os.path.join(self.tmp, "legacy.db")

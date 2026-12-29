@@ -43,6 +43,15 @@ class FileVersionService:
         except Exception:
             return 20
 
+    @staticmethod
+    def _total_limit_bytes() -> int:
+        try:
+            from services.settings_service import SettingsService
+            mb = max(1, int(SettingsService().get_setting("file_version_total_mb", "1024")))
+            return mb * 1024 * 1024
+        except Exception:
+            return 1024 * 1024 * 1024
+
     @classmethod
     def _normalize_path(cls, api_path: str) -> str:
         value = "/" + str(api_path or "").replace("\\", "/").strip("/")
@@ -70,6 +79,7 @@ class FileVersionService:
                 (version_id, owner, path, size, now, dest, note),
             )
             cls._prune(owner, path)
+            cls._prune_total(owner)
             return cls._to_dict((version_id, owner, path, size, now, dest, note))
         except Exception as exc:
             logger.warning(f"保存文件历史版本失败: {path}: {exc}")
@@ -93,6 +103,29 @@ class FileVersionService:
             except OSError:
                 pass
             Database().execute("DELETE FROM file_versions WHERE id=?", (version_id,))
+
+    @classmethod
+    def _prune_total(cls, owner: str) -> None:
+        """限制每个用户的文件历史版本总占用，超出时从最旧版本开始清理。"""
+        limit = cls._total_limit_bytes()
+        rows = Database().query(
+            "SELECT id, size, storage_path FROM file_versions WHERE owner_id=? ORDER BY created_at ASC",
+            (owner,),
+        )
+        total = sum(int(row[1] or 0) for row in rows)
+        if total <= limit:
+            return
+        # 至少保留最新版本，避免单个超大文件的版本被立即清空。
+        for version_id, size, storage_path in rows[:-1]:
+            if total <= limit:
+                break
+            try:
+                if storage_path and os.path.exists(storage_path):
+                    os.remove(storage_path)
+            except OSError:
+                pass
+            Database().execute("DELETE FROM file_versions WHERE id=?", (version_id,))
+            total -= int(size or 0)
 
     @staticmethod
     def _to_dict(row: tuple) -> dict[str, Any]:

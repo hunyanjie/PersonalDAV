@@ -55,13 +55,18 @@ class ShareService:
         if kind == "upload" and not stat.get("is_dir"):
             raise ShareError("上传请求的目标必须是目录")
         raw = secrets.token_urlsafe(24)
+        try:
+            from utils.crypto import encrypt
+            stored_token = encrypt(raw)
+        except Exception:
+            stored_token = raw
         link_id = str(uuid.uuid4())
         now = datetime.now()
         expires_at = (now + timedelta(days=int(expires_days))).isoformat() if expires_days else ""
         self._db_execute(
             "INSERT INTO share_links (id, token_hash, token, owner_id, kind, target_path, password_hash, expires_at, "
             "max_uses, use_count, note, created_at, active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (link_id, self._hash_token(raw), raw, self._owner(), kind, path,
+            (link_id, self._hash_token(raw), stored_token, self._owner(), kind, path,
              hash_password(password) if password else "", expires_at, int(max_uses or 0), 0, note,
              now.isoformat(), 1),
         )
@@ -83,6 +88,13 @@ class ShareService:
     def _to_dict(row: tuple) -> dict[str, Any]:
         (link_id, owner, kind, path, expires_at, max_uses, use_count,
          note, created_at, active, token) = row
+        # 数据库只保存加密后的令牌；旧版明文令牌 decrypt 失败时原样返回，保持兼容。
+        if token:
+            try:
+                from utils.crypto import decrypt
+                token = decrypt(token)
+            except Exception:
+                pass
         return {
             "id": link_id, "owner_id": owner, "kind": kind, "path": path,
             "expires_at": expires_at or "", "max_uses": int(max_uses or 0),

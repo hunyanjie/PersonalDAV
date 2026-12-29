@@ -274,6 +274,24 @@ class UserService:
             return self.create_user(username, password, role="admin", display_name=display_name)
 
     # ── TOTP 双重验证 ──
+    @staticmethod
+    def _encrypt_totp(secret: str) -> str:
+        try:
+            from utils.crypto import encrypt
+            return encrypt(secret)
+        except Exception:
+            return secret
+
+    @staticmethod
+    def _decrypt_totp(secret: str) -> str:
+        if not secret:
+            return ""
+        try:
+            from utils.crypto import decrypt
+            return decrypt(secret)
+        except Exception:
+            return secret
+
     def _mfa_row(self, user_id: str) -> tuple[str, int, str] | None:
         row = self._db().query_one(
             "SELECT totp_secret, totp_enabled, recovery_codes FROM users WHERE id=?",
@@ -281,7 +299,7 @@ class UserService:
         )
         if not row:
             return None
-        return (row[0] or "", int(row[1] or 0), row[2] or "[]")
+        return (self._decrypt_totp(row[0] or ""), int(row[1] or 0), row[2] or "[]")
 
     def mfa_status(self, user_id: str) -> dict[str, Any]:
         row = self._mfa_row(user_id)
@@ -301,7 +319,7 @@ class UserService:
         secret = generate_secret()
         self._db().execute(
             "UPDATE users SET totp_secret=?, totp_enabled=0, recovery_codes='[]' WHERE id=?",
-            (secret, user_id),
+            (self._encrypt_totp(secret), user_id),
         )
         return {
             "secret": secret,
@@ -508,12 +526,22 @@ class UserService:
         except Exception:
             return 0
         total = 0
-        for dirpath, _dirs, files in os.walk(root):
-            for name in files:
-                try:
-                    total += os.path.getsize(os.path.join(dirpath, name))
-                except OSError:
-                    pass
+        roots = [root]
+        try:
+            from utils.path_helper import resolve_data_path
+            roots.append(resolve_data_path(os.path.join("calendar_attachments", "users", user_id)))
+            roots.append(resolve_data_path(os.path.join("file_versions", user_id or "_shared")))
+        except Exception:
+            pass
+        for base in roots:
+            if not os.path.isdir(base):
+                continue
+            for dirpath, _dirs, files in os.walk(base):
+                for name in files:
+                    try:
+                        total += os.path.getsize(os.path.join(dirpath, name))
+                    except OSError:
+                        pass
         return total
 
     def quota_bytes(self, user_id: str) -> int | None:

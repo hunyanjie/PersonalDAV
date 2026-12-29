@@ -152,6 +152,12 @@ export default {
     return `${BASE}/files/versions/${id}/download${t ? '?token=' + encodeURIComponent(t) : ''}`
   },
 
+  // Plugins (v4.0)
+  listPlugins() { return request('GET', '/plugins') },
+  enablePlugin(id) { return request('POST', `/plugins/${encodeURIComponent(id)}/enable`) },
+  disablePlugin(id) { return request('POST', `/plugins/${encodeURIComponent(id)}/disable`) },
+  reloadPlugin(id) { return request('POST', `/plugins/${encodeURIComponent(id)}/reload`) },
+
   // Shares (v4.0)
   listShares() { return request('GET', '/shares') },
   createShare(data) { return request('POST', '/shares', { body: data }) },

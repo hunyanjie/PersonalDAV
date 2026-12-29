@@ -70,6 +70,9 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     ("GET", "/api/shares", "shares:manage"),
     ("POST", "/api/shares", "shares:manage"),
     ("DELETE", "/api/shares", "shares:manage"),
+    # 插件管理（v4.0）
+    ("GET", "/api/plugins", "settings:read"),
+    ("POST", "/api/plugins", "settings:write"),
     # 双重验证（当前用户）
     ("GET", "/api/auth/mfa", "mfa:manage"),
     ("POST", "/api/auth/mfa", "mfa:manage"),
