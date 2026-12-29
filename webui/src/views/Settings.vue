@@ -125,13 +125,13 @@
               <div class="reminder-card">
                 <h4>{{ $t('set.defaultsNormal') }}</h4>
                 <label v-for="opt in defaultReminderOptions" :key="opt" class="reminder-check-row">
-                  <input type="checkbox" :value="opt" v-model="defaultReminders" /> {{ opt }}
+                  <input type="checkbox" :value="opt" v-model="defaultReminders" /> {{ $tr(opt) }}
                 </label>
               </div>
               <div class="reminder-card">
                 <h4>{{ $t('set.defaultsAllDay') }}</h4>
                 <label v-for="opt in defaultAlldayOptions" :key="opt" class="reminder-check-row">
-                  <input type="checkbox" :value="opt" v-model="defaultAlldayReminders" /> {{ opt }}
+                  <input type="checkbox" :value="opt" v-model="defaultAlldayReminders" /> {{ $tr(opt) }}
                 </label>
               </div>
             </div>
@@ -223,7 +223,7 @@
               </div>
               <div class="form-item">
                 <label>{{ $t('set.mcpSafety') }}</label>
-                <input :value="mcpSafetyLabel" disabled />
+                <input :value="$tr(mcpSafetyLabel)" disabled />
               </div>
               <div class="form-item full">
                 <label class="checkbox-label">
@@ -277,7 +277,7 @@
                       <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; max-height:240px; overflow-y:auto; margin-bottom:12px;">
                         <label v-for="(label, scope) in scopeOptions" :key="scope" class="scope-checkbox">
                           <input type="checkbox" :value="scope" v-model="tokenFormScopes" />
-                          <span>{{ label }}</span>
+                          <span>{{ $tr(label) }}</span>
                         </label>
                       </div>
                       <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:12px;">
@@ -326,7 +326,7 @@
               <div v-for="def in editableDefs" :key="def.key">
                 <div v-if="!def.showIf || def.showIf(settings)" class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">{{ def.label }}</div>
+                    <div class="setting-label">{{ $tr(def.label) }}</div>
                     <div class="setting-key">{{ def.key }}</div>
                   </div>
                   <div class="setting-control">
@@ -335,7 +335,7 @@
                     </template>
                     <template v-else-if="def.type === 'combo'">
                       <select v-model="settings[def.key]" @change="doUpdate(def.key, settings[def.key])">
-                        <option v-for="opt in def.options" :key="opt.val" :value="opt.val">{{ opt.text }}</option>
+                        <option v-for="opt in def.options" :key="opt.val" :value="opt.val">{{ $tr(opt.text) }}</option>
                       </select>
                     </template>
                     <template v-else>
