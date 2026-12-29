@@ -169,7 +169,7 @@ def required_scope(method: str, path: str) -> str | None:
     未分类的 ``/api/*`` 路由按“仅管理员令牌可访问”处理（fail closed），
     避免以后新增管理接口时忘记补作用域而造成越权。
     """
-    if path == "/api/health" or path.startswith("/api/public/"):
+    if path == "/api/health" or path == "/api/auth/me" or path.startswith("/api/public/"):
         return None
     if path in ("/api/auth/webauthn/login/options", "/api/auth/webauthn/login/verify"):
         return None

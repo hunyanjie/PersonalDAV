@@ -42,6 +42,7 @@ export default {
   login(password, fingerprint = '', username = '', totp_code = '') {
     return request('POST', '/auth/token', { body: { password, fingerprint, username, totp_code } })
   },
+  me() { return request('GET', '/auth/me') },
 
   // Contacts
   listContacts(offset = 0, limit = 50, group = '') { return request('GET', '/contacts', { params: qs({ offset, limit, group }) }) },

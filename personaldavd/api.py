@@ -970,6 +970,30 @@ def _require_mfa_user(request: Request) -> str:
     return ctx.user_id
 
 
+@api_router.get("/auth/me", summary="当前登录用户信息")
+async def auth_me(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    ctx = get_auth_context(request)
+    if not ctx:
+        return {"username": "", "role": "", "user_id": "", "single_user": True}
+    username = ctx.username or ctx.auth_type
+    role = ctx.role or ""
+    if not ctx.user_id:
+        # 单用户/豁免模式，返回占位身份便于前端显示
+        return {
+            "username": "管理员" if ctx.auth_type in ("bypass", "mcp", "basic") else "",
+            "role": "admin",
+            "user_id": "",
+            "single_user": True,
+        }
+    return {
+        "username": username,
+        "role": role,
+        "user_id": ctx.user_id,
+        "single_user": not UserService().is_multi_user_enabled(),
+    }
+
+
 @api_router.get("/auth/mfa/status", summary="当前用户双重验证状态")
 async def mfa_status(request: Request, token: str = Depends(get_current_token)):
     from services.user_service import UserService

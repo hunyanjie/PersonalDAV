@@ -47,6 +47,13 @@
         </router-link>
       </nav>
       <div class="sidebar-footer">
+        <div class="current-user" :title="sidebarCollapsed ? currentUserLabel : ''">
+          <User :size="18" />
+          <div v-show="!sidebarCollapsed || mobileMenuOpen" class="current-user-text">
+            <span class="current-user-name">{{ currentUsername }}</span>
+            <span class="current-user-role">{{ currentRoleLabel }}</span>
+          </div>
+        </div>
         <a href="#" @click.prevent="logout" :title="sidebarCollapsed ? '退出登录' : ''">
           <LogOut :size="18" />
           <span v-show="!sidebarCollapsed || mobileMenuOpen">退出登录</span>
@@ -79,30 +86,56 @@
 
 <script>
 import { 
-  LayoutDashboard, Users, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
+  LayoutDashboard, Users, User, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
   Settings, LogOut, Menu, ChevronLeft
 } from 'lucide-vue-next'
 import api from '../api.js'
 
 export default {
   components: { 
-    LayoutDashboard, Users, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
+    LayoutDashboard, Users, User, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
     Settings, LogOut, Menu, ChevronLeft
   },
   computed: {
     showUsersNav() {
-      const role = localStorage.getItem('role') || ''
-      return !role || role === 'admin'
+      return !this.userRole || this.userRole === 'admin'
+    },
+    currentUsername() {
+      return this.username || '未登录'
+    },
+    currentRoleLabel() {
+      return { admin: '管理员', editor: '编辑者', viewer: '查看者' }[this.userRole] || '用户'
+    },
+    currentUserLabel() {
+      return `${this.currentUsername}（${this.currentRoleLabel}）`
     },
   },
   data: () => ({
     sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
     mobileMenuOpen: false,
+    username: localStorage.getItem('username') || '',
+    userRole: localStorage.getItem('role') || '',
   }),
   async mounted() {
+    await this.syncCurrentUser()
     await this.syncServerTheme()
   },
   methods: {
+    async syncCurrentUser() {
+      try {
+        const me = await api.me()
+        if (me && me.username) {
+          this.username = me.username
+          localStorage.setItem('username', me.username)
+        }
+        if (me && me.role) {
+          this.userRole = me.role
+          localStorage.setItem('role', me.role)
+        } else if (me && me.single_user) {
+          this.userRole = 'admin'
+        }
+      } catch (e) { /* 保持本地缓存值 */ }
+    },
     async syncServerTheme() {
       try {
         const res = await api.getSetting('theme_hsl')
@@ -132,6 +165,7 @@ export default {
     logout() {
       localStorage.removeItem('token')
       localStorage.removeItem('role')
+      localStorage.removeItem('username')
       this.$router.push('/login')
     },
   },
@@ -234,6 +268,12 @@ export default {
 
 .sidebar-footer { padding: 16px; border-top: 1px solid rgba(255,255,255,.08); }
 .sidebar.collapsed .sidebar-footer { text-align: center; }
+.current-user { display: flex; align-items: center; gap: 10px; padding: 8px 12px 12px; color: rgba(255,255,255,.78); border-radius: var(--radius-md); }
+.current-user svg { flex-shrink: 0; opacity: .8; }
+.current-user-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.current-user-name { font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.current-user-role { font-size: 11px; color: rgba(255,255,255,.45); }
+.sidebar.collapsed .current-user { justify-content: center; padding: 8px 0 12px; }
 .sidebar-footer a { 
   display: flex;
   align-items: center;

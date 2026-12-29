@@ -93,6 +93,7 @@ export default {
         const res = await api.login(this.password, this.browserFingerprint(), this.username, this.totp_code)
         localStorage.setItem('token', res.token)
         localStorage.setItem('role', res.role || '')
+        localStorage.setItem('username', res.username || this.username.trim() || '')
         this.$router.push(this.$route.query.redirect || '/')
       } catch (e) {
         this.error = e.message || '登录失败，请检查密码'
@@ -108,6 +109,7 @@ export default {
         const res = await api.verifyPasskeyLogin(name, credential)
         localStorage.setItem('token', res.token)
         localStorage.setItem('role', res.role || '')
+        localStorage.setItem('username', res.username || name || '')
         this.$router.push(this.$route.query.redirect || '/')
       } catch (e) {
         this.error = (e && e.message) || '通行密钥登录失败'

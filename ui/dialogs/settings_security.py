@@ -20,12 +20,30 @@ class SecuritySettingsSection:
         ip_frame = ttk.Frame(sub); sub.add(ip_frame, text="IP 控制")
         rate_frame = ttk.Frame(sub); sub.add(rate_frame, text="频率限制")
         url_frame = ttk.Frame(sub); sub.add(url_frame, text="URL/Referer/远程")
+        user_frame = ttk.Frame(sub); sub.add(user_frame, text="用户账户")
 
         self._create_password_ui(pw_frame)
         self._create_ip_ui(ip_frame)
         self._create_rate_ui(rate_frame)
         self._create_url_auth_ui(url_frame)
+        self._create_user_ui(user_frame)
         self._refresh()
+
+    def _create_user_ui(self, parent):
+        frame = ttk.LabelFrame(parent, text="多用户账户")
+        frame.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+        ttk.Label(
+            frame,
+            text=("创建管理员、编辑者和查看者账户，设置文件空间配额。\n"
+                  "每个用户的联系人、日程和文件相互独立；首位管理员会接收旧数据。"),
+            justify=tk.LEFT,
+        ).pack(anchor="w", padx=10, pady=(10, 6))
+        ttk.Button(frame, text="打开用户管理", command=self._open_user_manager).pack(
+            anchor="w", padx=10, pady=4)
+
+    def _open_user_manager(self):
+        from ui.dialogs.user_manager_dialog import UserManagerDialog
+        UserManagerDialog(self.dialog)
 
     def _create_password_ui(self, parent):
         pw_f = ttk.LabelFrame(parent, text="访问密码")

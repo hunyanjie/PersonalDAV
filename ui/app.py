@@ -122,6 +122,11 @@ class DAVServerApp:
         file_menu.add_separator()
         file_menu.add_command(label="退出", command=self.on_closing)
 
+        user_menu = tk.Menu(self.menu_bar, tearoff=0)
+        self.menu_bar.add_cascade(label="用户", menu=user_menu)
+        user_menu.add_command(label="用户管理...", command=self.show_user_manager)
+        user_menu.add_command(label="创建管理员账户...", command=self.show_admin_setup)
+
         help_menu = tk.Menu(self.menu_bar, tearoff=0)
         self.menu_bar.add_cascade(label="帮助", menu=help_menu)
         help_menu.add_command(label="项目地址", command=self.open_project_url)
@@ -168,8 +173,34 @@ class DAVServerApp:
         self.root.wait_window(wiz)
         self.settings_service.set_setting("setup_wizard_completed", "True")
 
+    def show_user_manager(self):
+        from ui.dialogs.user_manager_dialog import UserManagerDialog
+        UserManagerDialog(self.root)
+
+    def show_admin_setup(self):
+        from ui.dialogs.admin_setup_dialog import AdminSetupDialog
+        AdminSetupDialog(self.root)
+
+    def _ensure_admin_account(self):
+        """升级或首次启动时，如果没有用户账户则引导创建首位管理员。"""
+        try:
+            from services.user_service import UserService
+            if UserService().list_users():
+                return
+            if self.settings_service.get_setting("admin_setup_skipped", "False") == "True":
+                return
+        except Exception:
+            return
+        try:
+            from ui.dialogs.admin_setup_dialog import AdminSetupDialog
+            dlg = AdminSetupDialog(self.root)
+            self.root.wait_window(dlg)
+        except Exception:
+            logger.exception("引导创建管理员账户失败")
+
     def _deferred_startup(self):
         self._show_setup_wizard()
+        self._ensure_admin_account()
         self._sync_mcp_server()
         if self.settings_service.get_setting("auto_start_server", "False") == "True":
             self.server_tab.start_server()

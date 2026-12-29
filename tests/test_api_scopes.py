@@ -33,6 +33,7 @@ class TestRequiredScope(unittest.TestCase):
 
     def test_health_and_unknown_api(self):
         self.assertIsNone(required_scope("GET", "/api/health"))
+        self.assertIsNone(required_scope("GET", "/api/auth/me"))
         # 未分类 API 默认要求令牌管理权限（fail closed）
         self.assertEqual(required_scope("GET", "/api/future-admin"), "tokens:manage")
 
