@@ -85,10 +85,10 @@
             <div class="apple-guide">
               <h4>{{ $t('set.guideTitle') }}</h4>
               <ol>
-                <li><strong>iPhone / iPad：</strong>扫描二维码 → 在 Safari 中打开 → 点击“允许”下载描述文件。</li>
-                <li>打开“设置 → 通用 → VPN 与设备管理”，找到 PersonalDAV 描述文件并点击安装。</li>
-                <li>如果使用 HTTPS 自签名证书：先在“设置 → 通用 → 关于本机 → 证书信任设置”中开启 PersonalDAV 证书信任。</li>
-                <li><strong>macOS：</strong>下载后用“系统设置 → 隐私与安全性”允许安装；自签名证书需在“钥匙串访问”中设为“始终信任”。</li>
+                <li v-html="$t('set.guide1')"></li>
+                <li>{{ $t('set.guide2') }}</li>
+                <li>{{ $t('set.guide3') }}</li>
+                <li v-html="$t('set.guide4')"></li>
               </ol>
             </div>
           </section>
@@ -425,73 +425,73 @@
                   <option value="webdav">WebDAV</option>
                   <option value="ftp">FTP / FTPS</option>
                   <option value="sftp">SFTP</option>
-                  <option value="s3">S3（使用 S3 插件配置）</option>
+                  <option value="s3">{{ $t('set.backupS3Option') }}</option>
                 </select>
               </div>
               <template v-if="backupForm.remote_type === 'webdav'">
                 <div class="form-item full">
-                  <label>WebDAV 目录地址</label>
+                  <label>{{ $t('set.backupWebdavUrl') }}</label>
                   <input v-model="backupForm.webdav_url" placeholder="https://dav.example.com/backups" @change="saveBackupField('backup_webdav_url', backupForm.webdav_url)" />
                 </div>
                 <div class="form-item">
-                  <label>WebDAV 用户名</label>
+                  <label>{{ $t('set.backupWebdavUser') }}</label>
                   <input v-model="backupForm.webdav_username" @change="saveBackupField('backup_webdav_username', backupForm.webdav_username)" />
                 </div>
                 <div class="form-item">
-                  <label>WebDAV 密码</label>
-                  <input type="password" v-model="backupForm.webdav_password" :placeholder="backupWebdavPasswordSet ? '已设置，留空保持不变' : '远程密码'" @change="saveBackupPassword('backup_webdav_password', backupForm.webdav_password)" />
+                  <label>{{ $t('set.backupWebdavPassword') }}</label>
+                  <input type="password" v-model="backupForm.webdav_password" :placeholder="backupWebdavPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupRemotePassword')" @change="saveBackupPassword('backup_webdav_password', backupForm.webdav_password)" />
                 </div>
               </template>
               <template v-if="backupForm.remote_type === 'ftp'">
                 <div class="form-item">
-                  <label>FTP 服务器</label>
+                  <label>{{ $t('set.backupFtpServer') }}</label>
                   <input v-model="backupForm.ftp_host" @change="saveBackupField('backup_ftp_host', backupForm.ftp_host)" />
                 </div>
                 <div class="form-item">
-                  <label>FTP 端口</label>
+                  <label>{{ $t('set.backupFtpPort') }}</label>
                   <input type="number" v-model="backupForm.ftp_port" @change="saveBackupField('backup_ftp_port', backupForm.ftp_port)" />
                 </div>
                 <div class="form-item">
-                  <label>FTP 用户名</label>
+                  <label>{{ $t('set.backupFtpUser') }}</label>
                   <input v-model="backupForm.ftp_username" @change="saveBackupField('backup_ftp_username', backupForm.ftp_username)" />
                 </div>
                 <div class="form-item">
-                  <label>FTP 密码</label>
-                  <input type="password" v-model="backupForm.ftp_password" :placeholder="backupFtpPasswordSet ? '已设置，留空保持不变' : 'FTP 密码'" @change="saveBackupPassword('backup_ftp_password', backupForm.ftp_password)" />
+                  <label>{{ $t('set.backupFtpPassword') }}</label>
+                  <input type="password" v-model="backupForm.ftp_password" :placeholder="backupFtpPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupFtpPassword')" @change="saveBackupPassword('backup_ftp_password', backupForm.ftp_password)" />
                 </div>
                 <div class="form-item">
-                  <label>FTP 远程目录</label>
+                  <label>{{ $t('set.backupFtpPath') }}</label>
                   <input v-model="backupForm.ftp_path" @change="saveBackupField('backup_ftp_path', backupForm.ftp_path)" />
                 </div>
                 <div class="form-item">
-                  <label class="checkbox-label"><input type="checkbox" v-model="backupForm.ftp_tls" @change="saveBackupField('backup_ftp_tls', backupForm.ftp_tls ? 'True' : 'False')" /> 使用 TLS / FTPS</label>
+                  <label class="checkbox-label"><input type="checkbox" v-model="backupForm.ftp_tls" @change="saveBackupField('backup_ftp_tls', backupForm.ftp_tls ? 'True' : 'False')" /> {{ $t('set.backupFtpTls') }}</label>
                 </div>
               </template>
               <template v-if="backupForm.remote_type === 'sftp'">
                 <div class="form-item">
-                  <label>SFTP 服务器</label>
+                  <label>{{ $t('set.backupSftpServer') }}</label>
                   <input v-model="backupForm.sftp_host" @change="saveBackupField('backup_sftp_host', backupForm.sftp_host)" />
                 </div>
                 <div class="form-item">
-                  <label>SFTP 端口</label>
+                  <label>{{ $t('set.backupSftpPort') }}</label>
                   <input type="number" v-model="backupForm.sftp_port" @change="saveBackupField('backup_sftp_port', backupForm.sftp_port)" />
                 </div>
                 <div class="form-item">
-                  <label>SFTP 用户名</label>
+                  <label>{{ $t('set.backupSftpUser') }}</label>
                   <input v-model="backupForm.sftp_username" @change="saveBackupField('backup_sftp_username', backupForm.sftp_username)" />
                 </div>
                 <div class="form-item">
-                  <label>SFTP 密码</label>
-                  <input type="password" v-model="backupForm.sftp_password" :placeholder="backupSftpPasswordSet ? '已设置，留空保持不变' : 'SFTP 密码'" @change="saveBackupPassword('backup_sftp_password', backupForm.sftp_password)" />
+                  <label>{{ $t('set.backupSftpPassword') }}</label>
+                  <input type="password" v-model="backupForm.sftp_password" :placeholder="backupSftpPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupSftpPassword')" @change="saveBackupPassword('backup_sftp_password', backupForm.sftp_password)" />
                 </div>
                 <div class="form-item">
-                  <label>SFTP 远程目录</label>
+                  <label>{{ $t('set.backupSftpPath') }}</label>
                   <input v-model="backupForm.sftp_path" @change="saveBackupField('backup_sftp_path', backupForm.sftp_path)" />
                 </div>
               </template>
               <template v-if="backupForm.remote_type === 's3'">
                 <div class="form-item full">
-                  <label>S3 备份前缀目录（Endpoint / 存储桶等使用 S3 插件配置）</label>
+                  <label>{{ $t('set.backupS3Prefix') }}</label>
                   <input v-model="backupForm.s3_prefix" @change="saveBackupField('backup_s3_prefix', backupForm.s3_prefix)" />
                 </div>
               </template>
