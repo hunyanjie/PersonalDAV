@@ -123,6 +123,8 @@ def _init_environment(cfg: "DaemonConfig"):
     # 同步回收站索引（此时 data_dir 已确定）
     from services.trash_service import TrashService
     TrashService.startup_init()
+    from services.plugin_manager import load_enabled_plugins
+    load_enabled_plugins()
 
 
 @asynccontextmanager

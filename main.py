@@ -192,6 +192,8 @@ def main():
         backend = None
     app = DAVServerApp(root, backend=backend, cli_port=args.port, cli_log_level=args.log_level)
     root.protocol("WM_DELETE_WINDOW", app.on_closing)
+    from services.plugin_manager import load_enabled_plugins
+    load_enabled_plugins()
     from utils.window_utils import center_window
     center_window(root)
     root.mainloop()
