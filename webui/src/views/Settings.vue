@@ -807,6 +807,8 @@ export default {
     await this.loadMounts()
     this.loadFFmpeg()
     this.loadApiTokens()
+    if (this.activeSection === 'backup') this.loadBackupStatus()
+    if (this.activeSection === 'plugins') this.loadPlugins()
     this._logTimer = setInterval(() => {
       if (this.activeSection === 'syslogs') this.loadSystemLogs()
     }, 5000)
