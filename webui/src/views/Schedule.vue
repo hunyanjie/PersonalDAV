@@ -4,9 +4,9 @@
       <div class="agenda-header glass">
         <div class="ah-left">
           <span class="ah-title">{{ currentYearMonth }}</span>
-          <span class="ah-week tag">第 {{ currentWeek }} 周</span>
+          <span class="ah-week tag">{{ $t('schedule.week').replace('{n}', currentWeek) }}</span>
         </div>
-        <button class="btn-create" @click="createForFloatingDate"><Plus :size="18" /> 新建日程</button>
+        <button class="btn-create" @click="createForFloatingDate"><Plus :size="18" /> {{ $t('schedule.newEvent') }}</button>
       </div>
 
       <div class="scroll-viewport" ref="listRef" @scroll="onScroll">
@@ -46,7 +46,7 @@
                 <div class="card-content">
                   <div class="card-main">
                     <div class="card-title" :class="{ 'is-ended': item.status === 'ended' }">
-                      <span class="title-text">{{ item.summary || '(无标题)' }}</span>
+                      <span class="title-text">{{ item.summary || $t('schedule.untitled') }}</span>
                     </div>
                     <div class="card-time" :class="{ 'is-ended': item.status === 'ended' }">{{ item.range }}</div>
                   </div>
@@ -58,12 +58,12 @@
             </template>
 
             <template v-else-if="item.type === 'empty'">
-              <div class="empty-day">今日无日程</div>
+              <div class="empty-day">{{ $t('schedule.emptyDay') }}</div>
             </template>
           </div>
         </div>
         <div v-if="loading" class="list-loading">
-          <RotateCw :size="20" class="spinning" /> 正在加载更多...
+          <RotateCw :size="20" class="spinning" /> {{ $t('schedule.loadingMore') }}
         </div>
       </div>
     </div>
@@ -87,10 +87,10 @@
 
     <!-- Context Menu -->
     <div v-if="ctxMenu.show" class="ctx-menu glass" :style="{ top: ctxMenu.y + 'px', left: ctxMenu.x + 'px' }" @click.stop>
-      <div class="ctx-item" @click="exportSelected"><Share2 :size="14" /> 分享/导出</div>
-      <div class="ctx-item" @click="startEdit(eventsMap[ctxMenu.uids[0]])" v-if="ctxMenu.uids.length === 1"><Pencil :size="14" /> 编辑</div>
+      <div class="ctx-item" @click="exportSelected"><Share2 :size="14" /> {{ $t('schedule.shareExport') }}</div>
+      <div class="ctx-item" @click="startEdit(eventsMap[ctxMenu.uids[0]])" v-if="ctxMenu.uids.length === 1"><Pencil :size="14" /> {{ $t('schedule.edit') }}</div>
       <div class="ctx-divider"></div>
-      <div class="ctx-item danger" @click="deleteSelected"><Trash2 :size="14" /> 删除</div>
+      <div class="ctx-item danger" @click="deleteSelected"><Trash2 :size="14" /> {{ $t('schedule.delete') }}</div>
     </div>
   </div>
 </template>

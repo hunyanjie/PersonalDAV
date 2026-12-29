@@ -3,7 +3,7 @@
     <div v-if="visible" class="modal-overlay" @click.self="$emit('close')">
       <div class="modal-card glass">
         <div class="modal-header">
-          <h3>{{ eventId ? '编辑日程' : '新建日程' }}</h3>
+          <h3>{{ eventId ? $t('schedule.editEvent') : $t('schedule.createEvent') }}</h3>
           <button class="btn-close-circle" @click="$emit('close')"><X :size="20" /></button>
         </div>
         <div class="modal-body-scroll">

@@ -3,24 +3,24 @@
     <div class="toolbar glass">
       <div class="toolbar-left">
         <div class="nav-controls">
-          <button class="btn-icon" @click="monthOffset-=12" title="上一年"><ChevronsLeft :size="18" /></button>
-          <button class="btn-nav" @click="monthOffset--"><ChevronLeft :size="18" /> <span class="hide-mobile">上月</span></button>
-          <span class="month-label">{{ year }} 年 {{ month }} 月</span>
-          <button class="btn-nav btn-today" @click="goToday" title="回到今天">
-            <CalendarDays :size="18" /> <span>今天</span>
+          <button class="btn-icon" @click="monthOffset-=12" :title="$t('calendar.prevYear')"><ChevronsLeft :size="18" /></button>
+          <button class="btn-nav" @click="monthOffset--"><ChevronLeft :size="18" /> <span class="hide-mobile">{{ $t('calendar.prevMonth') }}</span></button>
+          <span class="month-label">{{ $t('calendar.monthLabel').replace('{year}', year).replace('{month}', month) }}</span>
+          <button class="btn-nav btn-today" @click="goToday" :title="$t('calendar.goToday')">
+            <CalendarDays :size="18" /> <span>{{ $t('calendar.today') }}</span>
           </button>
-          <button class="btn-nav" @click="monthOffset++"><span class="hide-mobile">下月</span> <ChevronRight :size="18" /></button>
-          <button class="btn-icon" @click="monthOffset+=12" title="下一年"><ChevronsRight :size="18" /></button>
+          <button class="btn-nav" @click="monthOffset++"><span class="hide-mobile">{{ $t('calendar.nextMonth') }}</span> <ChevronRight :size="18" /></button>
+          <button class="btn-icon" @click="monthOffset+=12" :title="$t('calendar.nextYear')"><ChevronsRight :size="18" /></button>
         </div>
       </div>
       
       <div class="toolbar-center">
         <div class="search-shell">
           <Search :size="16" class="search-icon" />
-          <input v-model="searchQuery" class="search-input" placeholder="搜索日程..." @input="doSearch" />
+          <input v-model="searchQuery" class="search-input" :placeholder="$t('calendar.searchPlaceholder')" @input="doSearch" />
         </div>
-        <select v-model="categoryFilter" class="cat-select" title="按分类筛选">
-          <option value="">全部分类</option>
+        <select v-model="categoryFilter" class="cat-select" :title="$t('calendar.filterByCategory')">
+          <option value="">{{ $t('calendar.allCategories') }}</option>
           <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
         </select>
       </div>
@@ -31,11 +31,11 @@
         </div>
         <div class="action-group">
           <label class="btn-tool btn-import">
-            <Download :size="18" /> <span class="hide-mobile">导入</span>
+            <Download :size="18" /> <span class="hide-mobile">{{ $t('calendar.import') }}</span>
             <input type="file" accept=".ics" @change="doImportICS" hidden />
           </label>
           <router-link to="/calendar/new" class="btn-tool btn-primary">
-            <Plus :size="18" /> <span class="hide-mobile">新建</span>
+            <Plus :size="18" /> <span class="hide-mobile">{{ $t('calendar.new') }}</span>
           </router-link>
         </div>
       </div>
@@ -50,7 +50,7 @@
       <div class="calendar-grid-wrapper glass" v-if="!searchQuery">
         <table class="cal-table">
           <thead>
-            <tr><th v-for="d in ['一','二','三','四','五','六','日']" :key="d">{{ d }}</th></tr>
+            <tr><th v-for="d in ['mon','tue','wed','thu','fri','sat','sun']" :key="d">{{ $t('weekday.' + d) }}</th></tr>
           </thead>
           <tbody>
             <tr v-for="(week, wi) in weeks" :key="wi">
@@ -78,9 +78,9 @@
         <div class="panel-header">
           <div class="panel-title">
             <CalendarDays :size="20" class="title-icon" />
-            <span class="panel-date">{{ selectedDay.year }}年{{ pad(selectedDay.month) }}月{{ pad(selectedDay.day) }}日</span>
+            <span class="panel-date">{{ $t('calendar.dayLabel').replace('{year}', selectedDay.year).replace('{month}', pad(selectedDay.month)).replace('{day}', pad(selectedDay.day)) }}</span>
           </div>
-          <button class="btn-sm btn-tool" @click="exportDay"><Share2 :size="14" /> <span class="hide-mobile">导出今日</span></button>
+          <button class="btn-sm btn-tool" @click="exportDay"><Share2 :size="14" /> <span class="hide-mobile">{{ $t('calendar.exportDay') }}</span></button>
         </div>
 
         <div class="timeline-container">
@@ -107,13 +107,13 @@
             <div class="card-side" :style="cardSideStyle(e)" />
             <div class="card-body">
               <div class="card-main">
-                <div class="card-title">{{ e.summary || '(无标题)' }}</div>
+                <div class="card-title">{{ e.summary || $t('calendar.untitled') }}</div>
                 <div class="card-time"><Clock :size="12" /> {{ formatTime(e.dtstart) }} - {{ formatTime(e.dtend) }}</div>
               </div>
               <div v-if="e.description" class="card-desc">{{ e.description }}</div>
             </div>
           </div>
-          <div v-if="!dayEvents.length" class="empty-day-hint">当日无日程</div>
+          <div v-if="!dayEvents.length" class="empty-day-hint">{{ $t('calendar.emptyDay') }}</div>
         </div>
       </div>
     </transition>
@@ -125,13 +125,13 @@
             <div class="card-side" :style="cardSideStyle(e)" />
             <div class="card-body">
               <div class="card-main">
-                <div class="card-title">{{ e.summary || '(无标题)' }}</div>
+                <div class="card-title">{{ e.summary || $t('calendar.untitled') }}</div>
                 <div class="card-time"><Clock :size="12" /> {{ formatTime(e.dtstart) }} - {{ formatTime(e.dtend) }}</div>
               </div>
               <div class="card-date">{{ formatDateFull(e.dtstart) }}</div>
             </div>
         </div>
-        <div v-if="!events.length" class="empty-hint">未找到相关日程</div>
+        <div v-if="!events.length" class="empty-hint">{{ $t('calendar.emptySearch') }}</div>
       </div>
     </transition>
 
