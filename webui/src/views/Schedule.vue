@@ -202,7 +202,7 @@ function getMinutes(icalStr) {
   return d ? d.getHours() * 60 + d.getMinutes() : 0
 }
 
-const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六']
+const WEEKDAY_KEYS = ['weekday.sun', 'weekday.mon', 'weekday.tue', 'weekday.wed', 'weekday.thu', 'weekday.fri', 'weekday.sat']
 const HEADER_HEIGHT = 56
 const ITEM_HEIGHT = 80
 const EMPTY_HEIGHT = 44
@@ -277,7 +277,7 @@ export default {
       let top = 0
       for (const g of this.grouped) {
         const dt = new Date(g.date + 'T00:00:00')
-        const wd = !isNaN(dt.getTime()) ? WEEKDAY_NAMES[dt.getDay()] : ''
+        const wd = !isNaN(dt.getTime()) ? tr(WEEKDAY_KEYS[dt.getDay()]) : ''
         const label = tr('schedule.monthDay', { month: parseInt(g.date.split('-')[1]), day: parseInt(g.date.split('-')[2]) })
         items.push({ type: 'header', key: 'h-' + g.date, top, height: HEADER_HEIGHT, dateStr: g.date, label, weekday: tr('schedule.weekPrefix') + wd, lunar: getLunar(g.date) })
         top += HEADER_HEIGHT

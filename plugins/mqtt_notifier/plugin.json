@@ -5,5 +5,6 @@
   "description": "把联系人、日程和设置变化以 JSON 消息发布到 MQTT Broker；需安装在设置中配置 Broker 地址并启用插件。需要可选依赖 paho-mqtt。",
   "entry": "plugin.py",
   "enabled_by_default": false,
-  "name_en": "MQTT Notification"
+  "name_en": "MQTT Notification",
+  "description_en": "Publishes contact, calendar and settings changes as JSON messages to an MQTT Broker. Configure the Broker address in settings and enable the plugin. Requires the optional paho-mqtt dependency."
 }

@@ -76,11 +76,16 @@ class TestEnglishRuntime(unittest.TestCase):
             from ui.dialogs.about_dialog import AboutDialog
             from ui.dialogs.mount_dialog import MountDialog
             from ui.dialogs.text_import_dialog import TextImportDialog
-            from ui.dialogs.user_manager_dialog import UserManagerDialog
+            from ui.dialogs.user_manager_dialog import UserManagerDialog, UserEditDialog
             from ui.tabs.remote_tab import RemoteTab
             from ui.dialogs.contact_dialog import ContactDialog
             from ui.dialogs.event_dialog import EventDialog
-            from ui.dialogs.import_preview_dialog import ImportPreviewDialog
+            from ui.dialogs.import_preview_dialog import ImportPreviewDialog, CompareDialog
+            from ui.dialogs.admin_setup_dialog import AdminSetupDialog
+            from ui.dialogs.setup_wizard import SetupWizard
+            from ui.dialogs.detailed_reminder_editor import DetailedReminderEditor
+            from ui.dialogs.webdav_import_dialog import WebDAVImportDialog
+            from services.user_service import UserService
 
             settings = SettingsService()
             dialogs.append(SettingsDialog(ROOT, settings, lambda s: None))
@@ -88,6 +93,11 @@ class TestEnglishRuntime(unittest.TestCase):
             dialogs.append(MountDialog(ROOT))
             dialogs.append(TextImportDialog(ROOT, "Import"))
             dialogs.append(UserManagerDialog(ROOT))
+            dialogs.append(UserEditDialog(ROOT, UserService(), None))
+            dialogs.append(AdminSetupDialog(ROOT))
+            dialogs.append(SetupWizard(ROOT))
+            dialogs.append(DetailedReminderEditor(ROOT))
+            dialogs.append(WebDAVImportDialog(ROOT, "WebDAV Import", lambda *a: None))
             dialogs.append(RemoteTab(ROOT, settings))
             dialogs.append(ContactDialog(ROOT, initial={"name": "Test"}))
             dialogs.append(EventDialog(ROOT, initial={"summary": "Test"}, db=settings))
@@ -97,6 +107,10 @@ class TestEnglishRuntime(unittest.TestCase):
                 "is_new": True, "has_dup": False,
             }]
             dialogs.append(ImportPreviewDialog(ROOT, "contacts", lambda sel: None, items=items))
+            dialogs.append(CompareDialog(ROOT, [
+                {"uid": "u1", "title": "a", "raw": "BEGIN:VCARD\nUID:u1\nFN:a\nEND:VCARD"},
+                {"uid": "u2", "title": "b", "raw": "BEGIN:VCARD\nUID:u2\nFN:b\nEND:VCARD"},
+            ]))
             ROOT.update()
 
             leftover = []

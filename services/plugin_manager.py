@@ -82,6 +82,7 @@ class PluginRecord:
             "name_en": str(self.manifest.get("name_en") or ""),
             "version": self.version,
             "description": self.description,
+            "description_en": str(self.manifest.get("description_en") or ""),
             "directory": str(self.directory),
             "enabled_by_default": self.enabled_by_default,
             "loaded": self.loaded,
