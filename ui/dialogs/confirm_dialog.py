@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk
 
@@ -5,8 +6,10 @@ from tkinter import ttk
 class ConfirmDialog:
     @staticmethod
     def ask(parent, title: str, message: str,
-            yes_text="确定", no_text="取消",
+            yes_text=None, no_text=None,
             default_no=True) -> bool:
+        yes_text = yes_text or tr('common.ok')
+        no_text = no_text or tr('common.cancel')
         dialog = tk.Toplevel(parent)
         dialog.title(title)
         dialog.resizable(False, False)

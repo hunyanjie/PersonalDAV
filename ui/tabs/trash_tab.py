@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox
 from ui.tabs.base_tab import BaseTreeTab
@@ -13,13 +14,14 @@ class TrashTab(BaseTreeTab):
         self.refresh()
 
     def create_widgets(self):
+        self.HEADINGS = {"uuid": "UUID", "name": tr("trash.colName"), "original": tr("trash.colOriginal"), "size": tr("trash.colSize"), "deleted_at": tr("trash.colDeleted")}
         toolbar = ttk.Frame(self)
         toolbar.pack(fill=tk.X, padx=5, pady=5)
 
-        ttk.Button(toolbar, text="还原选中", command=self.restore_selected).pack(side=tk.LEFT, padx=2)
-        ttk.Button(toolbar, text="永久删除", command=self.delete_permanent).pack(side=tk.LEFT, padx=2)
-        ttk.Button(toolbar, text="清空回收站", command=self.purge_all).pack(side=tk.LEFT, padx=2)
-        ttk.Button(toolbar, text="刷新", command=self.refresh).pack(side=tk.LEFT, padx=2)
+        ttk.Button(toolbar, text=tr("trash.restore"), command=self.restore_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(toolbar, text=tr("trash.deletePermanent"), command=self.delete_permanent).pack(side=tk.LEFT, padx=2)
+        ttk.Button(toolbar, text=tr("trash.purge"), command=self.purge_all).pack(side=tk.LEFT, padx=2)
+        ttk.Button(toolbar, text=tr("trash.refresh"), command=self.refresh).pack(side=tk.LEFT, padx=2)
 
         self.setup_treeview(self, self.restore_selected)
 
@@ -45,7 +47,7 @@ class TrashTab(BaseTreeTab):
     def restore_selected(self):
         sel = self.tree.selection()
         if not sel:
-            messagebox.showwarning("提示", "请先选择要还原的文件", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('trash.selectRestore'), parent=self)
             return
         for iid in sel:
             uid = self.tree.item(iid, "values")[1]
@@ -56,9 +58,9 @@ class TrashTab(BaseTreeTab):
         """Delete key handler —永久删除选中文件。"""
         sel = self.tree.selection()
         if not sel:
-            messagebox.showwarning("提示", "未选中文件", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('trash.noSelection'), parent=self)
             return
-        if not messagebox.askyesno("确认", "永久删除？", parent=self): return
+        if not messagebox.askyesno(tr('common.confirm'), tr('trash.confirmDelete'), parent=self): return
         for iid in sel:
             uid = self.tree.item(iid, "values")[1]
             TrashService.permanent_delete(uid)
@@ -67,15 +69,15 @@ class TrashTab(BaseTreeTab):
     def delete_permanent(self):
         sel = self.tree.selection()
         if not sel:
-            messagebox.showwarning("提示", "请先选择要永久删除的文件", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('trash.selectPermanent'), parent=self)
             return
-        if not messagebox.askyesno("确认", "永久删除？", parent=self): return
+        if not messagebox.askyesno(tr('common.confirm'), tr('trash.confirmDelete'), parent=self): return
         for iid in sel:
             uid = self.tree.item(iid, "values")[1]
             TrashService.permanent_delete(uid)
         self.refresh()
         
     def purge_all(self):
-        if not messagebox.askyesno("确认", "清空？"): return
+        if not messagebox.askyesno(tr('common.confirm'), tr('trash.confirmPurge')): return
         TrashService.clear_all()
         self.refresh()

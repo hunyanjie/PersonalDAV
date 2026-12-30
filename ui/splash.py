@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import font as tkfont
+from ui.i18n import tr
 
 
 class SplashScreen:
@@ -19,7 +20,9 @@ class SplashScreen:
     STATUS = "#334155"
 
     def __init__(self, root: tk.Tk, app_name: str = "PersonalDAV",
-                 version: str = "", message: str = "正在启动..."):
+                 version: str = "", message: str = ""):
+        if not message:
+            message = tr('splash.starting')
         self.root = root
         self._target = 0.04
         self._current = 0.04
@@ -73,7 +76,7 @@ class SplashScreen:
         # 标题与版本
         c.create_text(84, 44, text=app_name, anchor="w", fill=self.TITLE,
                       font=self._font(18, "bold"))
-        subtitle = "个人数据中枢" + (f" · v{version}" if version else "")
+        subtitle = tr('splash.subtitle') + (f' · v{version}' if version else '')
         c.create_text(85, 68, text=subtitle, anchor="w", fill=self.MUTED,
                       font=self._font(10))
         # 状态文字
@@ -90,7 +93,7 @@ class SplashScreen:
         self._percent_id = c.create_text(self._bar_x1, 158, text="0%", anchor="e",
                                          fill=self.MUTED, font=self._font(10))
         # 底部提示
-        c.create_text(32, 212, text="首次启动会检查数据索引，可能需要几秒钟，请稍候。",
+        c.create_text(32, 212, text=tr('splash.firstRun'),
                       anchor="w", fill="#94a3b8", font=self._font(9))
 
     def _draw_dynamic(self):

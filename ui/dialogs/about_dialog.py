@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk
 import webbrowser
@@ -7,7 +8,7 @@ from config import SOFTWARE_NAME, SOFTWARE_VERSION, SOFTWARE_AUTHOR, SOFTWARE_DE
 class AboutDialog(tk.Toplevel):
     def __init__(self, parent):
         super().__init__(parent)
-        self.title(f"关于 {SOFTWARE_NAME}")
+        self.title(tr('about.title', name=SOFTWARE_NAME))
         # self.geometry("480x360")
         self.transient(parent)
         self.grab_set()
@@ -23,12 +24,14 @@ class AboutDialog(tk.Toplevel):
         sep = ttk.Separator(frame, orient="horizontal")
         sep.pack(fill=tk.X, pady=5)
 
-        info = f"""作者: {SOFTWARE_AUTHOR}
-协议: Apache-2.0
-Python: 3.10+
-数据库: SQLite (WAL)
-DAV 协议: CardDAV + CalDAV + WebDAV
-AI 集成: MCP (Model Context Protocol)"""
+        info = "\n".join([
+            tr('about.author', author=SOFTWARE_AUTHOR),
+            tr('about.license'),
+            tr('about.python'),
+            tr('about.database'),
+            tr('about.dav'),
+            tr('about.ai'),
+        ])
 
         ttk.Label(frame, text=info, justify=tk.LEFT, font=("", 9)).pack(pady=10)
 
@@ -39,6 +42,6 @@ AI 集成: MCP (Model Context Protocol)"""
         link.pack()
         link.bind("<Button-1>", lambda e: webbrowser.open("https://github.com/hunyanjie/PersonalDAV"))
 
-        ttk.Button(frame, text="确定", command=self.destroy).pack(pady=(10, 0))
+        ttk.Button(frame, text=tr('common.ok'), command=self.destroy).pack(pady=(10, 0))
         from utils.window_utils import center_window
         center_window(self, parent)

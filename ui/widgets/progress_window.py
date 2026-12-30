@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
@@ -20,7 +21,7 @@ class ProgressWindow(tk.Toplevel):
     def create_widgets(self, title):
         ttk.Label(self, text=title, font=('Arial', 12)).pack(pady=5)
 
-        self.status_var = tk.StringVar(value='正在初始化...')
+        self.status_var = tk.StringVar(value=tr('progress.init'))
         status_label = ttk.Label(self, textvariable=self.status_var, font=('Arial', 10))
         status_label.pack(pady=5)
 
@@ -40,14 +41,14 @@ class ProgressWindow(tk.Toplevel):
         }
         
         colors = {'new': 'green', 'updated': 'blue', 'unchanged': 'gray', 'failed': 'red'}
-        labels = {'new': '新增', 'updated': '更新', 'unchanged': '相同', 'failed': '失败'}
+        labels = {'new': tr('progress.new'), 'updated': tr('progress.updated'), 'unchanged': tr('progress.unchanged'), 'failed': tr('progress.failed')}
         
         for key in ['new', 'updated', 'unchanged', 'failed']:
             f = ttk.Frame(stats_frame); f.pack(side=tk.LEFT, expand=True)
             ttk.Label(f, text=f"{labels[key]}:").pack(side=tk.LEFT)
             ttk.Label(f, textvariable=self.stat_vars[key], foreground=colors[key], font=('Arial', 10, 'bold')).pack(side=tk.LEFT, padx=2)
 
-        error_frame = ttk.LabelFrame(self, text='详细日志')
+        error_frame = ttk.LabelFrame(self, text=tr('progress.detailLog'))
         error_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
         self.log_text = tk.Text(error_frame, wrap=tk.WORD)
@@ -57,7 +58,7 @@ class ProgressWindow(tk.Toplevel):
         self.log_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
-        self.cancel_button = ttk.Button(self, text='取消', command=self.on_cancel)
+        self.cancel_button = ttk.Button(self, text=tr('progress.cancel'), command=self.on_cancel)
         self.cancel_button.pack(pady=10)
 
     def on_cancel(self):
@@ -78,5 +79,5 @@ class ProgressWindow(tk.Toplevel):
         self.log_text.see(tk.END)
     
     def set_finished(self):
-        self.cancel_button.config(text='关闭', command=self.destroy)
+        self.cancel_button.config(text=tr('progress.close'), command=self.destroy)
         self.protocol('WM_DELETE_WINDOW', self.destroy)

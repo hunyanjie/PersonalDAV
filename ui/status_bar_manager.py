@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import time
 import os
 import threading
@@ -35,14 +36,14 @@ class StatusBarManager:
         c_count = self.contact_service.count()
         e_count = self.event_service.count()
         mcp_server = self._get_mcp_server()
-        mcp = "MCP 运行中" if mcp_server is not None and mcp_server.is_running else "MCP 已关闭"
+        mcp = tr('status.mcpRunning') if mcp_server is not None and mcp_server.is_running else tr('status.mcpStopped')
         server = self.server_tab.server_instance
-        srv = f"运行中 ({self._format_uptime(server.start_time)})" if server else "已停止"
+        srv = tr('status.running', uptime=self._format_uptime(server.start_time)) if server else tr('status.stopped')
         db_size = self._get_db_size()
         update_text = ""
         if self._pending_update:
-            update_text = f" | 📥 新版本 v{self._pending_update} 可用"
-        self._bar.config(text=f"联系人: {c_count} | 事件: {e_count} | DB: {db_size} | MCP: {mcp} | 服务器: {srv}{update_text}")
+            update_text = tr('status.update', version=self._pending_update)
+        self._bar.config(text=tr('status.line', c=c_count, e=e_count, db=db_size, mcp=mcp, srv=srv, update=update_text))
 
     def tick(self, root):
         self.refresh()
