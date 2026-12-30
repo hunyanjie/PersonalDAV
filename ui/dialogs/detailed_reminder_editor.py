@@ -11,6 +11,20 @@ from utils.timezone_helper import TimezoneHelper
 from models.constants import ALARM_ACTION_MAPPING, ALARM_ACTION_REV_MAPPING
 
 
+_REM_TYPE_KEYS = {"显示": "option.display", "声音": "option.sound", "邮件": "option.email"}
+
+
+def _rem_display(raw):
+    return tr(_REM_TYPE_KEYS.get(raw, "option.display"))
+
+
+def _rem_raw(display):
+    for raw, key in _REM_TYPE_KEYS.items():
+        if tr(key) == display:
+            return raw
+    return "显示"
+
+
 class DetailedReminderEditor(tk.Toplevel):
     """精细化提醒编辑器 (独立窗口)"""
     def __init__(self, parent, initial_alarm=None, callback=None):
@@ -29,8 +43,8 @@ class DetailedReminderEditor(tk.Toplevel):
 
         basic_f = ttk.LabelFrame(main_f, text=tr('rem.basicFrame')); basic_f.pack(fill=tk.X, pady=5)
         ttk.Label(basic_f, text=tr('rem.type')).grid(row=0, column=0, sticky="w", padx=5, pady=5)
-        self.rem_type_var = tk.StringVar(value="显示")
-        ttk.Combobox(basic_f, textvariable=self.rem_type_var, values=["显示", "声音", "邮件"], state="readonly", width=10).grid(row=0, column=1, sticky="w", padx=5)
+        self.rem_type_var = tk.StringVar(value=_rem_display("显示"))
+        ttk.Combobox(basic_f, textvariable=self.rem_type_var, values=[_rem_display(v) for v in ("显示", "声音", "邮件")], state="readonly", width=10).grid(row=0, column=1, sticky="w", padx=5)
 
         ttk.Label(basic_f, text=tr('rem.trigger')).grid(row=1, column=0, sticky="w", padx=5, pady=5)
         self.trig_type_var = tk.StringVar(value="relative")
@@ -86,14 +100,14 @@ class DetailedReminderEditor(tk.Toplevel):
         def update_ext_ui(*args):
             t = self.rem_type_var.get()
             for f, target in [(self.audio_f, "声音"), (self.mail_f, "邮件")]:
-                if t == target: f.pack(fill=tk.X, padx=5, pady=2)
+                if t == _rem_display(target): f.pack(fill=tk.X, padx=5, pady=2)
                 else: f.pack_forget()
         self.rem_type_var.trace("w", update_ext_ui); update_ext_ui()
 
         ttk.Button(main_f, text=tr('rem.save'), command=self.save).pack(pady=10)
 
     def load_data(self, a):
-        self.rem_type_var.set(ALARM_ACTION_REV_MAPPING.get(a.get('action'), "显示"))
+        self.rem_type_var.set(_rem_display(ALARM_ACTION_REV_MAPPING.get(a.get('action'), "显示")))
         tr = a.get('trigger')
         if isinstance(tr, datetime):
             self.trig_type_var.set("absolute")
@@ -118,7 +132,7 @@ class DetailedReminderEditor(tk.Toplevel):
 
     def save(self):
         try:
-            act = ALARM_ACTION_MAPPING.get(self.rem_type_var.get(), "DISPLAY")
+            act = ALARM_ACTION_MAPPING.get(_rem_raw(self.rem_type_var.get()), "DISPLAY")
             if self.trig_type_var.get() == "relative":
                 d, h, m = int(self.days_v.get() or 0), int(self.hours_v.get() or 0), int(self.mins_v.get() or 0)
                 trig = -timedelta(days=d, hours=h, minutes=m)
