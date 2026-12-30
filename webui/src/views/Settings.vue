@@ -125,13 +125,13 @@
               <div class="reminder-card">
                 <h4>{{ $t('set.defaultsNormal') }}</h4>
                 <label v-for="opt in defaultReminderOptions" :key="opt" class="reminder-check-row">
-                  <input type="checkbox" :value="opt" v-model="defaultReminders" /> {{ $tr(opt) }}
+                  <input type="checkbox" :value="opt" v-model="defaultReminders" /> {{ $t(reminderOptionKeys[opt] || opt) }}
                 </label>
               </div>
               <div class="reminder-card">
                 <h4>{{ $t('set.defaultsAllDay') }}</h4>
                 <label v-for="opt in defaultAlldayOptions" :key="opt" class="reminder-check-row">
-                  <input type="checkbox" :value="opt" v-model="defaultAlldayReminders" /> {{ $tr(opt) }}
+                  <input type="checkbox" :value="opt" v-model="defaultAlldayReminders" /> {{ $t(reminderOptionKeys[opt] || opt) }}
                 </label>
               </div>
             </div>
@@ -223,7 +223,7 @@
               </div>
               <div class="form-item">
                 <label>{{ $t('set.mcpSafety') }}</label>
-                <input :value="$tr(mcpSafetyLabel)" disabled />
+                <input :value="$t(mcpSafetyLabel)" disabled />
               </div>
               <div class="form-item full">
                 <label class="checkbox-label">
@@ -277,7 +277,7 @@
                       <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; max-height:240px; overflow-y:auto; margin-bottom:12px;">
                         <label v-for="(label, scope) in scopeOptions" :key="scope" class="scope-checkbox">
                           <input type="checkbox" :value="scope" v-model="tokenFormScopes" />
-                          <span>{{ $tr(label) }}</span>
+                          <span>{{ $t(label) }}</span>
                         </label>
                       </div>
                       <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:12px;">
@@ -326,7 +326,7 @@
               <div v-for="def in editableDefs" :key="def.key">
                 <div v-if="!def.showIf || def.showIf(settings)" class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">{{ $tr(def.label) }}</div>
+                    <div class="setting-label">{{ $t(def.label) }}</div>
                     <div class="setting-key">{{ def.key }}</div>
                   </div>
                   <div class="setting-control">
@@ -335,7 +335,7 @@
                     </template>
                     <template v-else-if="def.type === 'combo'">
                       <select v-model="settings[def.key]" @change="doUpdate(def.key, settings[def.key])">
-                        <option v-for="opt in def.options" :key="opt.val" :value="opt.val">{{ $tr(opt.text) }}</option>
+                        <option v-for="opt in def.options" :key="opt.val" :value="opt.val">{{ $t(opt.text) }}</option>
                       </select>
                     </template>
                     <template v-else>
@@ -722,51 +722,52 @@ const PRESETS = [
   { name: '樱花粉', h: 340, s: 80, l: 60 },
 ]
 
+const REMINDER_OPTION_KEYS = {"15分钟前": "ui.15_minutes_before", "1天前": "ui.1_day_before", "1天前上午9点": "ui.9_am_1_day_before", "1小时前": "ui.1_hour_before", "2天前": "ui.2_days_before", "2天前上午9点": "ui.9_am_2_days_before", "2小时前": "ui.2_hours_before", "30分钟前": "ui.30_minutes_before", "3天前上午9点": "ui.9_am_3_days_before", "5分钟前": "ui.5_minutes_before", "5天前上午9点": "ui.9_am_5_days_before", "7天前": "ui.7_days_before", "7天前上午9点": "ui.9_am_7_days_before", "当天上午9点": "ui.9_am_on_the_day", "日程发生时": "ui.when_event_starts"}
 const SETTING_DEFS = [
-  { key: 'auto_start_server', label: '启动时自动运行服务器', type: 'check' },
-  { key: 'auto_check_update', label: '自动检查更新', type: 'check' },
-  { key: 'ocr_enabled', label: '启用名片识别（需安装 OCR 可选依赖）', type: 'check' },
-  { key: 'default_status', label: '默认事件状态', type: 'combo', options: [
-    { text: '已确认', val: 'CONFIRMED' }, { text: '暂定', val: 'TENTATIVE' }, { text: '已取消', val: 'CANCELLED' }
+  { key: 'auto_start_server', label: 'ui.start_server_automatically', type: 'check' },
+  { key: 'auto_check_update', label: 'ui.check_for_updates_automatically', type: 'check' },
+  { key: 'ocr_enabled', label: 'ui.enable_business_card_ocr_optional_ocr_dependency_required', type: 'check' },
+  { key: 'default_status', label: 'ui.default_event_status', type: 'combo', options: [
+    { text: 'ui.confirmed', val: 'CONFIRMED' }, { text: 'ui.tentative', val: 'TENTATIVE' }, { text: 'ui.cancelled', val: 'CANCELLED' }
   ]},
-  { key: 'default_priority', label: '默认优先级 (0-9)', type: 'text', inputType: 'number', min: 0, max: 9 },
-  { key: 'sync_interval', label: '同步间隔 (分钟)', type: 'text', inputType: 'number', min: 5 },
-  { key: 'ftp_encoding', label: 'FTP 文件编码', type: 'combo', options: [
-    { text: 'UTF-8', val: 'utf-8' }, { text: 'GBK (中文)', val: 'gbk' }, { text: 'Big5', val: 'big5' }
+  { key: 'default_priority', label: 'ui.default_priority_0_9', type: 'text', inputType: 'number', min: 0, max: 9 },
+  { key: 'sync_interval', label: 'ui.sync_interval_minutes', type: 'text', inputType: 'number', min: 5 },
+  { key: 'ftp_encoding', label: 'ui.ftp_file_encoding', type: 'combo', options: [
+    { text: 'UTF-8', val: 'utf-8' }, { text: 'ui.gbk_chinese', val: 'gbk' }, { text: 'Big5', val: 'big5' }
   ]},
-  { key: 'mqtt_broker', label: 'MQTT Broker 地址（MQTT 插件）', type: 'text' },
-  { key: 'mqtt_port', label: 'MQTT 端口', type: 'text', inputType: 'number', min: 1 },
-  { key: 'mqtt_topic', label: 'MQTT 主题', type: 'text' },
-  { key: 'mqtt_username', label: 'MQTT 用户名', type: 'text' },
-  { key: 'mqtt_password', label: 'MQTT 密码', type: 'text', inputType: 'password' },
-  { key: 'mqtt_tls', label: 'MQTT 使用 TLS', type: 'check' },
-  { key: 's3_endpoint', label: 'S3 Endpoint（留空为 AWS）', type: 'text' },
-  { key: 's3_region', label: 'S3 区域', type: 'text' },
+  { key: 'mqtt_broker', label: 'ui.mqtt_broker_address_mqtt_plugin', type: 'text' },
+  { key: 'mqtt_port', label: 'ui.mqtt_port', type: 'text', inputType: 'number', min: 1 },
+  { key: 'mqtt_topic', label: 'ui.mqtt_topic', type: 'text' },
+  { key: 'mqtt_username', label: 'ui.mqtt_username', type: 'text' },
+  { key: 'mqtt_password', label: 'ui.mqtt_password', type: 'text', inputType: 'password' },
+  { key: 'mqtt_tls', label: 'ui.mqtt_use_tls', type: 'check' },
+  { key: 's3_endpoint', label: 'ui.s3_endpoint_empty_aws', type: 'text' },
+  { key: 's3_region', label: 'ui.s3_region', type: 'text' },
   { key: 's3_access_key', label: 'S3 Access Key', type: 'text' },
   { key: 's3_secret_key', label: 'S3 Secret Key', type: 'text', inputType: 'password' },
-  { key: 's3_bucket', label: 'S3 存储桶', type: 'text' },
-  { key: 's3_prefix', label: 'S3 前缀目录', type: 'text' },
+  { key: 's3_bucket', label: 'ui.s3_bucket', type: 'text' },
+  { key: 's3_prefix', label: 'ui.s3_prefix', type: 'text' },
   { key: 'onedrive_client_id', label: 'OneDrive Client ID', type: 'text' },
   { key: 'onedrive_client_secret', label: 'OneDrive Client Secret', type: 'text', inputType: 'password' },
   { key: 'onedrive_refresh_token', label: 'OneDrive Refresh Token', type: 'text', inputType: 'password' },
-  { key: 'onedrive_tenant_id', label: 'OneDrive 租户 ID（默认 common）', type: 'text' },
+  { key: 'onedrive_tenant_id', label: 'ui.onedrive_tenant_id_default_common', type: 'text' },
   { key: 'gdrive_client_id', label: 'Google Drive Client ID', type: 'text' },
   { key: 'gdrive_client_secret', label: 'Google Drive Client Secret', type: 'text', inputType: 'password' },
   { key: 'gdrive_refresh_token', label: 'Google Drive Refresh Token', type: 'text', inputType: 'password' },
-  { key: 'file_version_limit', label: '文件历史版本保留数量', type: 'text', inputType: 'number', min: 1 },
-  { key: 'file_version_total_mb', label: '文件历史版本总容量上限 (MB)', type: 'text', inputType: 'number', min: 1 },
-  { key: 'office_preview_mode', label: 'Office 文档预览', type: 'combo', options: [
-    { text: '关闭', val: 'off' }, { text: 'LibreOffice（推荐）', val: 'libreoffice' },
-    { text: 'ONLYOFFICE（Docker）', val: 'onlyoffice' }, { text: '微软 Office Online（需公网 IP）', val: 'ms_online' },
-    { text: '每次询问', val: 'ask' }
+  { key: 'file_version_limit', label: 'ui.file_version_history_limit', type: 'text', inputType: 'number', min: 1 },
+  { key: 'file_version_total_mb', label: 'ui.file_version_total_size_limit_mb', type: 'text', inputType: 'number', min: 1 },
+  { key: 'office_preview_mode', label: 'ui.office_document_preview', type: 'combo', options: [
+    { text: 'ui.close', val: 'off' }, { text: 'ui.libreoffice_recommended', val: 'libreoffice' },
+    { text: 'ONLYOFFICE（Docker）', val: 'onlyoffice' }, { text: 'ui.microsoft_office_online_public_ip_required', val: 'ms_online' },
+    { text: 'ui.ask_every_time', val: 'ask' }
   ]},
-  { key: 'trash_retention_days', label: '回收站保留天数', type: 'combo', options: [
-    { text: '1 天', val: '1' }, { text: '3 天', val: '3' }, { text: '5 天', val: '5' },
-    { text: '7 天', val: '7' }, { text: '14 天', val: '14' }, { text: '30 天（推荐）', val: '30' },
-    { text: '自定义', val: 'custom' }
+  { key: 'trash_retention_days', label: 'ui.trash_retention_days', type: 'combo', options: [
+    { text: 'ui.1_day', val: '1' }, { text: 'ui.3_days', val: '3' }, { text: 'ui.5_days', val: '5' },
+    { text: 'ui.7_days', val: '7' }, { text: 'ui.14_days', val: '14' }, { text: 'ui.30_days_recommended', val: '30' },
+    { text: 'ui.custom', val: 'custom' }
   ]},
-  { key: 'trash_retention_custom', label: '自定义保留天数', type: 'text', inputType: 'number', min: 1, showIf: s => s.trash_retention_days === 'custom' },
-  { key: 'onlyoffice_host', label: 'ONLYOFFICE 服务器地址', type: 'text', placeholder: 'http://192.168.1.100:8081' },
+  { key: 'trash_retention_custom', label: 'ui.custom_retention_days', type: 'text', inputType: 'number', min: 1, showIf: s => s.trash_retention_days === 'custom' },
+  { key: 'onlyoffice_host', label: 'ui.onlyoffice_server_address', type: 'text', placeholder: 'http://192.168.1.100:8081' },
 ]
 
 export default {
@@ -805,19 +806,20 @@ export default {
     tokenFormCustomDate: '',
     newTokenResult: null,
     scopeOptions: {
-      'contacts:read':'联系人(只读)','contacts:create':'联系人(创建)','contacts:update':'联系人(编辑)','contacts:delete':'联系人(删除)',
-      'events:read':'日程(只读)','events:create':'日程(创建)','events:update':'日程(编辑)','events:delete':'日程(删除)',
-      'files:read':'文件(只读)','files:upload':'文件(上传)','files:rename':'文件(重命名)','files:delete':'文件(删除)',
-      'files:manage':'文件挂载点管理',
-      'dav:read':'DAV(只读)','dav:write':'DAV(读写)',
-      'settings:read':'设置(只读)','settings:write':'设置(编辑)',
-      'trash:read':'回收站(只读)','trash:write':'回收站(还原/清空)',
-      'logs:read':'日志(只读)','stats:read':'统计(只读)',
-      'tokens:manage':'API 令牌管理',
+      'contacts:read':'ui.contacts_read','contacts:create':'ui.contacts_create','contacts:update':'ui.contacts_update','contacts:delete':'ui.contacts_delete',
+      'events:read':'ui.events_read','events:create':'ui.events_create','events:update':'ui.events_update','events:delete':'ui.events_delete',
+      'files:read':'ui.files_read','files:upload':'ui.files_upload','files:rename':'ui.files_rename','files:delete':'ui.files_delete',
+      'files:manage':'ui.file_mounts',
+      'dav:read':'ui.dav_read','dav:write':'ui.dav_read_write',
+      'settings:read':'ui.settings_read','settings:write':'ui.settings_write',
+      'trash:read':'ui.trash_read','trash:write':'ui.trash_restore_empty',
+      'logs:read':'ui.logs_read','stats:read':'ui.stats_read',
+      'tokens:manage':'ui.api_tokens',
     },
     editingKey: null,
     editValue: '',
     editableDefs: SETTING_DEFS,
+    reminderOptionKeys: REMINDER_OPTION_KEYS,
     _logTimer: null,
     mounts: [],
     showMountForm: false,
@@ -867,7 +869,7 @@ export default {
   computed: {
     mcpSafetyLabel() {
       const mode = this.serverConfig.mcp_safety_mode
-      const map = { 'allow': '允许所有操作', 'confirm': '需要人工确认', 'safe': '完全禁止写操作' }
+      const map = { 'allow': 'ui.allow_all_operations', 'confirm': 'ui.require_confirmation', 'safe': 'ui.block_writes' }
       return map[mode] || mode
     },
     currentBrandColor() {

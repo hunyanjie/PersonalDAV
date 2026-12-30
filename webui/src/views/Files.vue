@@ -229,7 +229,7 @@
                   <button v-else class="editor-menu-entry" :class="{ disabled: menuItemDisabled(item) }"
                     @click.stop="runEditorMenu(item)">
                     <span class="editor-menu-check">{{ menuItemChecked(item) ? '✓' : '' }}</span>
-                    <span class="editor-menu-label">{{ $tr(item.label) }}</span>
+                    <span class="editor-menu-label">{{ $t(item.label) }}</span>
                     <span class="editor-menu-shortcut">{{ item.shortcut || '' }}</span>
                   </button>
                 </template>
@@ -343,7 +343,7 @@
               <select v-model="textEncoding" class="encoding-select" :title="$t('files.saveEncoding')">
                 <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ encodingLabel(enc) }}</option>
               </select>
-              · {{ $tr(textLanguageLabel) }} · {{ textContent.length }} {{ $t('files.charsUnit') }} · {{ textContent.split('\n').length }} {{ $t('files.linesUnit') }} · {{ textLineEnding }}
+              · {{ $t(textLanguageLabel) }} · {{ textContent.length }} {{ $t('files.charsUnit') }} · {{ textContent.split('\n').length }} {{ $t('files.linesUnit') }} · {{ textLineEnding }}
             </span>
             <span v-if="textItem.remote" class="editor-meta">{{ $t('files.remoteReadonly') }}</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
@@ -843,8 +843,8 @@ const LANG_MAP = {
   c: 'cpp', h: 'cpp', cpp: 'cpp', hpp: 'cpp', cs: 'csharp', go: 'go', rs: 'rust', php: 'php',
 }
 const EDITOR_LANGUAGES = [
-  { value: 'auto', label: '自动（按扩展名）' },
-  { value: 'plain', label: '普通文本' },
+  { value: 'auto', label: 'ui.auto_by_extension' },
+  { value: 'plain', label: 'ui.plain_text' },
   { value: 'javascript', label: 'JavaScript' },
   { value: 'typescript', label: 'TypeScript' },
   { value: 'python', label: 'Python' },
@@ -960,60 +960,60 @@ export default {
     editorMenuLabels: EDITOR_MENU_LABELS,
     editorMenuDefs: {
       edit: [
-        { label: '撤销', shortcut: 'Ctrl+Z', action: 'undoText', needEdit: true },
-        { label: '恢复', shortcut: 'Ctrl+Y', action: 'redoText', needEdit: true },
+        { label: 'ui.undo', shortcut: 'Ctrl+Z', action: 'undoText', needEdit: true },
+        { label: 'ui.redo', shortcut: 'Ctrl+Y', action: 'redoText', needEdit: true },
         { type: 'sep' },
-        { label: '剪切', shortcut: 'Ctrl+X', action: 'cutText', needEdit: true },
-        { label: '复制', shortcut: 'Ctrl+C', action: 'copyText', needEdit: true },
-        { label: '粘贴', shortcut: 'Ctrl+V', action: 'pasteText', needEdit: true },
-        { label: '删除选中内容', shortcut: 'Del', action: 'deleteSelection', needEdit: true },
-        { label: '全选', shortcut: 'Ctrl+A', action: 'selectAllText', needEdit: true },
+        { label: 'ui.cut', shortcut: 'Ctrl+X', action: 'cutText', needEdit: true },
+        { label: 'ui.copy', shortcut: 'Ctrl+C', action: 'copyText', needEdit: true },
+        { label: 'ui.paste', shortcut: 'Ctrl+V', action: 'pasteText', needEdit: true },
+        { label: 'ui.delete_selection', shortcut: 'Del', action: 'deleteSelection', needEdit: true },
+        { label: 'ui.select_all', shortcut: 'Ctrl+A', action: 'selectAllText', needEdit: true },
         { type: 'sep' },
-        { label: '增加缩进', shortcut: 'Tab', action: 'indentText', needEdit: true },
-        { label: '减少缩进', shortcut: 'Shift+Tab', action: 'outdentText', needEdit: true },
-        { label: '转为大写', action: 'upperText', needSelection: true },
-        { label: '转为小写', action: 'lowerText', needSelection: true },
+        { label: 'ui.indent', shortcut: 'Tab', action: 'indentText', needEdit: true },
+        { label: 'ui.outdent', shortcut: 'Shift+Tab', action: 'outdentText', needEdit: true },
+        { label: 'ui.to_uppercase', action: 'upperText', needSelection: true },
+        { label: 'ui.to_lowercase', action: 'lowerText', needSelection: true },
         { type: 'sep' },
-        { label: '复制当前行', action: 'duplicateLine', needEdit: true },
-        { label: '删除当前行', action: 'deleteLine', needEdit: true },
-        { label: '当前行上移', action: 'moveLineUp', needEdit: true },
-        { label: '当前行下移', action: 'moveLineDown', needEdit: true },
-        { label: '选中行升序排序', action: 'sortLinesAsc', needSelection: true },
-        { label: '选中行降序排序', action: 'sortLinesDesc', needSelection: true },
+        { label: 'ui.duplicate_line', action: 'duplicateLine', needEdit: true },
+        { label: 'ui.delete_line', action: 'deleteLine', needEdit: true },
+        { label: 'ui.move_line_up', action: 'moveLineUp', needEdit: true },
+        { label: 'ui.move_line_down', action: 'moveLineDown', needEdit: true },
+        { label: 'ui.sort_selected_lines_ascending', action: 'sortLinesAsc', needSelection: true },
+        { label: 'ui.sort_selected_lines_descending', action: 'sortLinesDesc', needSelection: true },
         { type: 'sep' },
-        { label: '注释 / 取消注释', shortcut: 'Ctrl+/', action: 'toggleComment', needEdit: true },
+        { label: 'ui.toggle_comment', shortcut: 'Ctrl+/', action: 'toggleComment', needEdit: true },
         { type: 'sep' },
-        { label: '重新读取文件', action: 'reloadText', needEdit: true },
+        { label: 'ui.reload_file', action: 'reloadText', needEdit: true },
       ],
       search: [
-        { label: '查找 / 替换', shortcut: 'Ctrl+F', action: 'openTextFind' },
-        { label: '查找下一个', shortcut: 'F3', action: 'findNext' },
-        { label: '查找上一个', shortcut: 'Shift+F3', action: 'findPrev' },
+        { label: 'ui.find_replace', shortcut: 'Ctrl+F', action: 'openTextFind' },
+        { label: 'ui.find_next', shortcut: 'F3', action: 'findNext' },
+        { label: 'ui.find_previous', shortcut: 'Shift+F3', action: 'findPrev' },
         { type: 'sep' },
-        { label: '区分大小写', action: 'toggleFindCase', checkedKey: 'textFindCase' },
-        { label: '全字匹配', action: 'toggleFindWhole', checkedKey: 'textFindWhole' },
-        { label: '正则表达式', action: 'toggleFindRegex', checkedKey: 'textFindRegex' },
-        { label: '清除查找', action: 'clearFind' },
+        { label: 'ui.match_case', action: 'toggleFindCase', checkedKey: 'textFindCase' },
+        { label: 'ui.whole_word', action: 'toggleFindWhole', checkedKey: 'textFindWhole' },
+        { label: 'ui.regex', action: 'toggleFindRegex', checkedKey: 'textFindRegex' },
+        { label: 'ui.clear_find', action: 'clearFind' },
         { type: 'sep' },
-        { label: '定位到行', shortcut: 'Ctrl+G', action: 'openGoto' },
+        { label: 'ui.go_to_line', shortcut: 'Ctrl+G', action: 'openGoto' },
       ],
       view: [
-        { label: '自动换行', action: 'toggleTextWrap', checkedKey: 'textWrap' },
-        { label: '显示行号', action: 'toggleLineNumbers', checkedKey: 'textLineNumbers' },
-        { label: '显示大纲 / 函数列表', action: 'toggleTextSidebar', checkedKey: 'textSidebarOpen' },
+        { label: 'ui.word_wrap', action: 'toggleTextWrap', checkedKey: 'textWrap' },
+        { label: 'ui.show_line_numbers', action: 'toggleLineNumbers', checkedKey: 'textLineNumbers' },
+        { label: 'ui.show_outline_functions', action: 'toggleTextSidebar', checkedKey: 'textSidebarOpen' },
         { type: 'sep' },
-        { label: '放大字号', shortcut: 'Ctrl++', action: 'zoomIn' },
-        { label: '缩小字号', shortcut: 'Ctrl+-', action: 'zoomOut' },
-        { label: '恢复默认字号', action: 'zoomReset' },
+        { label: 'ui.enlarge_font', shortcut: 'Ctrl++', action: 'zoomIn' },
+        { label: 'ui.shrink_font', shortcut: 'Ctrl+-', action: 'zoomOut' },
+        { label: 'ui.reset_font_size', action: 'zoomReset' },
       ],
       tools: [
-        { label: 'MD5 · 当前内容', action: 'hashContent', hashAlgo: 'MD5' },
-        { label: 'SHA-1 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-1' },
-        { label: 'SHA-256 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-256' },
-        { label: 'SHA-512 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-512' },
+        { label: 'ui.md5_current_content', action: 'hashContent', hashAlgo: 'MD5' },
+        { label: 'ui.sha_1_current_content', action: 'hashContent', hashAlgo: 'SHA-1' },
+        { label: 'ui.sha_256_current_content', action: 'hashContent', hashAlgo: 'SHA-256' },
+        { label: 'ui.sha_512_current_content', action: 'hashContent', hashAlgo: 'SHA-512' },
         { type: 'sep' },
-        { label: 'MD5 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'MD5', needAnySelection: true },
-        { label: 'SHA-256 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'SHA-256', needAnySelection: true },
+        { label: 'ui.md5_selection_copy', action: 'hashSelection', hashAlgo: 'MD5', needAnySelection: true },
+        { label: 'ui.sha_256_selection_copy', action: 'hashSelection', hashAlgo: 'SHA-256', needAnySelection: true },
       ],
     },
     // Archive browser
@@ -1093,7 +1093,7 @@ export default {
     },
     textLanguageLabel() {
       const selected = this.textLanguageOverride || 'auto'
-      return EDITOR_LANGUAGES.find(l => l.value === selected)?.label || '自动'
+      return EDITOR_LANGUAGES.find(l => l.value === selected)?.label || 'ui.auto_by_extension'
     },
     textHasSelection() {
       return this.textEditing && this.textSelectionEnd > this.textSelectionStart
@@ -1111,7 +1111,7 @@ export default {
     },
     languageMenuItems() {
       return EDITOR_LANGUAGES.map(item => ({
-        label: this.$tr(item.label),
+        label: this.$t(item.label),
         action: 'setTextLanguage',
         language: item.value,
         checked: (this.textLanguageOverride || 'auto') === item.value,
