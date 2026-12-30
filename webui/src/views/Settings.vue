@@ -708,7 +708,7 @@ import {
   RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
 } from 'lucide-vue-next'
 import api from '../api.js'
-import { getLocale, setLocale, setFallback, i18nState } from '../i18n.js'
+import { t as tr, getLocale, setLocale, setFallback, i18nState } from '../i18n.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [

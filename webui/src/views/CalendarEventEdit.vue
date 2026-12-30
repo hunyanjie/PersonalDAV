@@ -98,7 +98,7 @@
             <button v-if="!reminderForm" type="button" class="btn-sm" @click="addReminder">{{ $t('event.addReminder') }}</button>
             <select v-if="!reminderForm && availablePresets.length" v-model="presetChoice" @change="applyPreset" class="preset-select">
               <option value="">{{ $t('event.fromPreset') }}</option>
-              <option v-for="p in availablePresets" :key="p" :value="p">{{ p }}</option>
+              <option v-for="p in availablePresets" :key="p" :value="p">{{ presetLabel(p) }}</option>
             </select>
           </div>
         </div>
@@ -195,6 +195,7 @@
 
 <script>
 import { t as tr } from '../i18n.js'
+import { presetLabel } from '../utils/reminderPresets.js'
 import { Save, MapPin, Pencil, X, Sparkles } from 'lucide-vue-next'
 import api from '../api.js'
 
@@ -274,6 +275,7 @@ export default {
     document.removeEventListener('drop', this._onGlobalDrop)
   },
   methods: {
+    presetLabel(raw) { return presetLabel(raw) },
     async init() {
       const uid = this.eventId || this.$route.params.uid
       if (uid) {
@@ -493,7 +495,7 @@ export default {
         if (parsed) {
           this.form.reminders.push({
             action: 'DISPLAY', triggerType: parsed.after ? 'after' : 'before',
-            triggerValue: parsed.minutes, triggerUnit: 'M', triggerDesc: label,
+            triggerValue: parsed.minutes, triggerUnit: 'M', triggerDesc: presetLabel(label),
           })
         }
       })
@@ -505,7 +507,7 @@ export default {
       if (!parsed) return
       this.form.reminders.push({
         action: 'DISPLAY', triggerType: parsed.after ? 'after' : 'before',
-        triggerValue: parsed.minutes, triggerUnit: 'M', triggerDesc: label,
+        triggerValue: parsed.minutes, triggerUnit: 'M', triggerDesc: presetLabel(label),
       })
     },
     addExdate() {

@@ -59,6 +59,25 @@ def test_templates_have_no_raw_chinese_ui_text():
     assert not hits, "\n".join(hits)
 
 
+def test_tr_calls_have_import():
+    pattern = re.compile(r"(?<![\w$.])tr\s*\(")
+    missing = []
+    for path in SRC.rglob("*"):
+        if path.suffix not in (".vue", ".js"):
+            continue
+        if "locales" in path.parts or path.name == "i18n.js":
+            continue
+        text = path.read_text(encoding="utf-8")
+        if not pattern.search(text):
+            continue
+        if re.search(r"import\s*\{[^}]*\btr\b[^}]*\}\s*from\s*['\"][^'\"]*i18n", text):
+            continue
+        if re.search(r"(?:const|let|var|function)\s+tr\b", text):
+            continue
+        missing.append(str(path.relative_to(ROOT)))
+    assert not missing, "\n".join(missing)
+
+
 def test_i18n_fallback_chain_documented_in_module():
     source = (SRC / "i18n.js").read_text(encoding="utf-8")
     assert "localeFiles[i18nState.locale]" in source

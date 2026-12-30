@@ -96,7 +96,7 @@
 </template>
 
 <script>
-import { t as tr } from '../i18n.js'
+import { t as tr, getLocale } from '../i18n.js'
 import { 
   Plus, Clock, MapPin, FileText, Share2, Pencil, Trash2, 
   Users, Calendar, X, RotateCw, Tag
@@ -279,7 +279,8 @@ export default {
         const dt = new Date(g.date + 'T00:00:00')
         const wd = !isNaN(dt.getTime()) ? tr(WEEKDAY_KEYS[dt.getDay()]) : ''
         const label = tr('schedule.monthDay', { month: parseInt(g.date.split('-')[1]), day: parseInt(g.date.split('-')[2]) })
-        items.push({ type: 'header', key: 'h-' + g.date, top, height: HEADER_HEIGHT, dateStr: g.date, label, weekday: tr('schedule.weekPrefix') + wd, lunar: getLunar(g.date) })
+        const lunar = getLocale() === 'zh' ? getLunar(g.date) : ''
+        items.push({ type: 'header', key: 'h-' + g.date, top, height: HEADER_HEIGHT, dateStr: g.date, label, weekday: tr('schedule.weekPrefix') + wd, lunar })
         top += HEADER_HEIGHT
         if (g.date === todayStr && g.events.length > 0) {
           const nowY = top + (secondsPast / daySeconds) * (g.events.length * ITEM_HEIGHT + 4)
