@@ -1,6 +1,10 @@
+import os
+import sqlite3
+import tempfile
 import unittest
+from types import SimpleNamespace
 
-from main import _migrate_inline_attachments
+from main import _detect_ui_language, _migrate_inline_attachments
 from services.event_service import EventService
 from services.settings_service import SettingsService
 from tests._test_db import init_temp_db
@@ -19,6 +23,19 @@ class TestStartupHelpers(unittest.TestCase):
         SettingsService._cache.clear()
         # 第二次调用直接跳过（不会因为已迁移而重复扫描）
         _migrate_inline_attachments()
+
+    def test_detect_ui_language_reads_db_before_splash(self):
+        tmp = tempfile.mkdtemp(prefix="pdav-lang-")
+        db_path = os.path.join(tmp, "dav_data.db")
+        con = sqlite3.connect(db_path)
+        con.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
+        con.execute("INSERT INTO settings (key, value) VALUES ('ui_language', 'en')")
+        con.commit()
+        con.close()
+        args = SimpleNamespace(db_path=db_path, data_dir=None)
+        self.assertEqual(_detect_ui_language(args), "en")
+        args_missing = SimpleNamespace(db_path=os.path.join(tmp, "none.db"), data_dir=None)
+        self.assertEqual(_detect_ui_language(args_missing), "zh")
 
     def test_get_all_raw_items_returns_uid_and_raw(self):
         ical = (

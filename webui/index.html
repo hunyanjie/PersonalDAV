@@ -8,9 +8,41 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
   <title>PersonalDAV</title>
+  <style>
+    .app-boot {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; min-height: 100vh; gap: 14px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #475569; background: #f5f7fb;
+    }
+    .app-boot-spinner {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 3px solid #dbe4f3; border-top-color: #2563eb;
+      animation: app-boot-spin .8s linear infinite;
+    }
+    @keyframes app-boot-spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <div class="app-boot">
+      <div class="app-boot-spinner"></div>
+      <div id="app-boot-text">正在加载 PersonalDAV…</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      try {
+        var en = localStorage.getItem('pdav-locale') === 'en';
+        document.documentElement.lang = en ? 'en' : 'zh-CN';
+        var el = document.getElementById('app-boot-text');
+        if (el) {
+          el.textContent = en ? 'Loading PersonalDAV…' : '正在加载 PersonalDAV…';
+          if (!en) document.title = 'PersonalDAV';
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

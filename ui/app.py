@@ -17,7 +17,7 @@ from config import SOFTWARE_NAME, SOFTWARE_VERSION
 from ui.logging_manager import LoggingManager
 from ui.drag_drop_handler import DragDropHandler
 from ui.status_bar_manager import StatusBarManager
-from ui.i18n import tr, init_desktop_i18n, set_language, get_language
+from ui.i18n import tr, init_desktop_i18n
 
 if TYPE_CHECKING:
     from services.backend import Backend
@@ -128,14 +128,6 @@ class DAVServerApp:
         user_menu.add_command(label=tr("shell.userManager"), command=self.show_user_manager)
         user_menu.add_command(label=tr("shell.createAdmin"), command=self.show_admin_setup)
 
-        lang_menu = tk.Menu(self.menu_bar, tearoff=0)
-        self.menu_bar.add_cascade(label=tr("shell.language"), menu=lang_menu)
-        lang_var = tk.StringVar(value=get_language())
-        lang_menu.add_radiobutton(label="简体中文", value="zh", variable=lang_var,
-                                  command=lambda: self._change_language("zh"))
-        lang_menu.add_radiobutton(label="English", value="en", variable=lang_var,
-                                  command=lambda: self._change_language("en"))
-
         help_menu = tk.Menu(self.menu_bar, tearoff=0)
         self.menu_bar.add_cascade(label=tr("shell.help"), menu=help_menu)
         help_menu.add_command(label=tr("shell.projectUrl"), command=self.open_project_url)
@@ -181,11 +173,6 @@ class DAVServerApp:
         wiz = SetupWizard(self.root)
         self.root.wait_window(wiz)
         self.settings_service.set_setting("setup_wizard_completed", "True")
-
-    def _change_language(self, lang):
-        self.settings_service.set_setting("ui_language", lang)
-        set_language(lang)
-        messagebox.showinfo(tr("shell.languageRestartTitle"), tr("shell.languageRestartMessage"), parent=self.root)
 
     def show_user_manager(self):
         from ui.dialogs.user_manager_dialog import UserManagerDialog

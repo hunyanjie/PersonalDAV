@@ -28,6 +28,7 @@ OPTION_KEYS = {
     "HTTP 链接": "option.httpLink", "当前时间": "option.currentTime",
     "5整数倍": "option.snap5", "10整数倍": "option.snap10", "15整数倍": "option.snap15",
     "30整数倍": "option.snap30",
+    "简体中文": "option.langZh", "English": "option.langEn",
 }
 
 
@@ -57,6 +58,10 @@ SIMPLE_SETTINGS = [
     SettingDef("mcp_enabled", "启用 MCP 服务", "check", "MCP 服务", default=False, db_default="False"),
     SettingDef("mcp_port", "MCP 服务端口:", "entry", "MCP 服务", default="8100", width=10),
     SettingDef("auto_check_update", "启动时自动检查更新", "check", "基本设置", default=True, db_default="True"),
+    SettingDef("ui_language", "界面语言:", "combo", "基本设置",
+               default="简体中文", db_default="zh",
+               options=["简体中文", "English"],
+               display_map={"简体中文": "zh", "English": "en"}, width=12),
     SettingDef("file_version_limit", "文件历史版本保留数量:", "entry", "基本设置", default="20", width=8),
     SettingDef("file_version_total_mb", "文件历史版本总容量上限 (MB):", "entry", "基本设置", default="1024", width=8),
     SettingDef("mcp_readonly", "只读模式（禁止写操作）", "check", "MCP 服务", default=False, db_default="False"),
@@ -174,6 +179,30 @@ SIMPLE_SETTINGS = [
     SettingDef("ffmpeg_auto_download", "找不到 ffmpeg 时自动下载", "check", "媒体工具",
                default=False, db_default="False"),
 ]
+
+
+def _restart_application():
+    import subprocess
+    import sys
+    try:
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable] + sys.argv[1:]
+        else:
+            cmd = [sys.executable] + sys.argv
+        subprocess.Popen(cmd, close_fds=True)
+    except Exception:
+        return False
+    return True
+
+
+def _prompt_language_restart(parent):
+    if messagebox.askyesno(tr('shell.languageRestartTitle'),
+                           tr('shell.languageRestartMessage'), parent=parent):
+        if _restart_application():
+            try:
+                parent.destroy()
+            except Exception:
+                pass
 
 
 class SettingsDialog(tk.Toplevel):
@@ -1874,7 +1903,10 @@ class SettingsDialog(tk.Toplevel):
 
     def save_settings(self):
         s = self.db
+        old_lang = (s.get_setting('ui_language', 'zh') or 'zh').lower()
         self._save_simple()
+        new_lang = (s.get_setting('ui_language', 'zh') or 'zh').lower()
+        language_changed = old_lang != new_lang
         self._reminder_section.save()
         self._security_section.save()
 
@@ -1967,3 +1999,5 @@ class SettingsDialog(tk.Toplevel):
         self.destroy()
         if callback:
             parent.after(10, lambda: callback(ssl_toggled))
+        if language_changed:
+            parent.after(120, lambda: _prompt_language_restart(parent))

@@ -1070,5 +1070,6 @@
   "common.input": "输入",
   "msg.saved_new": "已保存",
   "common.fileExists": "文件已存在",
-  "msg.save_failed_short": "保存失败"
+  "msg.save_failed_short": "保存失败",
+  "nav.userLabel": "{name}（{role}）"
 }

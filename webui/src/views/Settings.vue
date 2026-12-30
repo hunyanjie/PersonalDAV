@@ -627,14 +627,6 @@
               <span>{{ $t('set.themeBanner') }}</span>
             </div>
 
-            <div class="theme-presets">
-              <div class="preset-label">{{ $t('settings.language') }}</div>
-              <select v-model="locale" class="lang-select" @change="changeLocale($event)">
-                <option value="zh">{{ $t('lang.zh') }}</option>
-                <option value="en">{{ $t('lang.en') }}</option>
-              </select>
-            </div>
-
             <div v-if="i18n.devMode" class="dev-i18n-panel glass">
               <div class="preset-label">{{ $t('dev.title') }} · {{ i18n.locale }}</div>
               <p class="dev-i18n-hint">{{ $t('dev.hint') }}</p>
@@ -708,7 +700,7 @@ import {
   RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
 } from 'lucide-vue-next'
 import api from '../api.js'
-import { t as tr, getLocale, setLocale, setFallback, i18nState } from '../i18n.js'
+import { t as tr, setFallback, i18nState } from '../i18n.js'
 import { presetLabel, presetRaw } from '../utils/reminderPresets.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
@@ -839,7 +831,6 @@ export default {
     plugins: [],
     pluginsLoading: false,
     rawSettings: {},
-    locale: getLocale(),
     i18n: i18nState,
     backupStatus: {},
     backupForm: {
@@ -973,11 +964,6 @@ export default {
       await this.loadLogs()
       await this.loadSystemLogs()
       this.loading = false
-    },
-    changeLocale(event) {
-      setLocale(event.target.value)
-      this.locale = getLocale()
-      window.showToast(this.locale === 'en' ? 'Language changed' : tr('msg.language_changed'), 'success')
     },
     changeFallback(mode) {
       setFallback(mode)

@@ -71,6 +71,15 @@
             <Menu :size="24" />
           </button>
           <h2>{{ $route.meta.titleKey ? $t($route.meta.titleKey) : ($route.meta.title || '') }}</h2>
+          <div class="header-actions">
+            <label class="lang-switch" :title="$t('settings.language')">
+              <Globe :size="16" />
+              <select :value="locale" @change="changeLocale" :aria-label="$t('settings.language')">
+                <option value="zh">{{ $t('lang.zh') }}</option>
+                <option value="en">{{ $t('lang.en') }}</option>
+              </select>
+            </label>
+          </div>
         </div>
       </header>
       <div class="content">
@@ -87,14 +96,15 @@
 <script>
 import { 
   LayoutDashboard, Users, User, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
-  Settings, LogOut, Menu, ChevronLeft
+  Settings, LogOut, Menu, ChevronLeft, Globe
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { t as tr, getLocale, setLocale } from '../i18n.js'
 
 export default {
   components: { 
     LayoutDashboard, Users, User, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
-    Settings, LogOut, Menu, ChevronLeft
+    Settings, LogOut, Menu, ChevronLeft, Globe
   },
   computed: {
     showUsersNav() {
@@ -111,7 +121,7 @@ export default {
       }[this.userRole] || this.$t('role.user')
     },
     currentUserLabel() {
-      return `${this.currentUsername}（${this.currentRoleLabel}）`
+      return this.$t('nav.userLabel', { name: this.currentUsername, role: this.currentRoleLabel })
     },
   },
   data: () => ({
@@ -119,12 +129,18 @@ export default {
     mobileMenuOpen: false,
     username: localStorage.getItem('username') || '',
     userRole: localStorage.getItem('role') || '',
+    locale: getLocale(),
   }),
   async mounted() {
     await this.syncCurrentUser()
     await this.syncServerTheme()
   },
   methods: {
+    changeLocale(event) {
+      setLocale(event.target.value)
+      this.locale = getLocale()
+      window.showToast(tr('msg.language_changed'), 'success')
+    },
     async syncCurrentUser() {
       try {
         const me = await api.me()
@@ -305,6 +321,18 @@ export default {
   gap: 16px;
 }
 .header h2 { margin: 0; font-size: 24px; font-weight: 600; color: var(--text-primary); }
+
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.lang-switch {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border: 1px solid var(--border-base);
+  border-radius: var(--radius-sm); color: var(--text-secondary);
+  background: var(--bg-card);
+}
+.lang-switch select {
+  border: none; background: transparent; color: var(--text-primary);
+  font-size: 13px; cursor: pointer; outline: none;
+}
 
 .mobile-menu-btn {
   display: none;

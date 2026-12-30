@@ -286,7 +286,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（186 项）
+1. pytest 单元测试（187 项）
 2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -2017,7 +2017,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 186 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 187 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2045,7 +2045,7 @@ pytest tests/ -v -q
 | `test_shares.py` | 下载分享、上传请求、次数限制、密码和用户隔离 (v4.0) |
 | `test_webauthn.py` | WebAuthn 注册/断言验证、挑战校验、来源校验、用户隔离和请求头 RP 推断 (v4.0) |
 | `test_mcp_security_tools.py` | MCP 双重验证、文件历史版本和公开分享工具 (v4.0) |
-| `test_startup_helpers.py` | 旧附件迁移完成标记与 (uid, raw) 批量读取 (v4.0) |
+| `test_startup_helpers.py` | ???????????????????? `ui_language` ??????????????????????? (v4.0) |
 | `test_preview_formats.py` | TIFF/TGA 预览转 PNG，AC3/DTS/MP2/M4R/WV/SWF 识别为媒体 (v3.5) |
 | `test_remote_browse_service.py` | `/@remote` 路径拆分与远程连接列表 |
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |

@@ -634,7 +634,7 @@
   "settings.syslogs": "System Log",
   "settings.theme": "Appearance",
   "settings.language": "Language",
-  "lang.zh": "简体中文",
+  "lang.zh": "Chinese (Simplified)",
   "lang.en": "English",
   "contact.new": "New contact",
   "contact.edit": "Edit contact",
@@ -1070,5 +1070,6 @@
   "common.input": "Input",
   "msg.saved_new": "Saved",
   "common.fileExists": "File already exists",
-  "msg.save_failed_short": "Save failed"
+  "msg.save_failed_short": "Save failed",
+  "nav.userLabel": "{name} ({role})"
 }

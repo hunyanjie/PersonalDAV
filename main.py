@@ -3,9 +3,34 @@ import logging
 import os
 import queue
 import shutil
+import sqlite3
 import sys
 import threading
 import base64
+
+
+def _detect_ui_language(args) -> str:
+    """在启动画面创建前读取界面语言，确保加载画面本身就是正确语言。"""
+    db_path = args.db_path
+    if not db_path and args.data_dir:
+        db_path = os.path.join(args.data_dir, "dav_data.db")
+    if not db_path:
+        try:
+            from config import DEFAULT_DB_PATH
+            db_path = DEFAULT_DB_PATH
+        except Exception:
+            db_path = ""
+    try:
+        if not db_path or not os.path.isfile(db_path):
+            return "zh"
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            row = con.execute("SELECT value FROM settings WHERE key='ui_language'").fetchone()
+        finally:
+            con.close()
+        return "en" if row and str(row[0]).lower().startswith("en") else "zh"
+    except Exception:
+        return "zh"
 
 # PyInstaller -w（无控制台）打包后 sys.stdout/stderr 为 None，
 # 直接交给 logging/uvicorn 会抛异常并让程序以退出码 1 结束。
@@ -135,19 +160,20 @@ def _prepare_gui_backend(args, report):
 
     report(value, text) 用于向启动画面汇报进度；不会触碰任何 Tk 对象。
     """
+    from ui.i18n import tr
     db_path = args.db_path
     if not db_path and args.data_dir:
         os.makedirs(args.data_dir, exist_ok=True)
         db_path = os.path.join(args.data_dir, "dav_data.db")
 
-    report(0.12, "正在打开数据库...")
+    report(0.12, tr('splash.openingDb'))
     from database.db_manager import Database
     if db_path:
         Database(db_path=db_path)
     else:
         Database()
 
-    report(0.42, "正在读取设置...")
+    report(0.42, tr('splash.readingSettings'))
     from services.settings_service import SettingsService
     settings = SettingsService()
     if args.data_dir:
@@ -155,16 +181,16 @@ def _prepare_gui_backend(args, report):
         settings.set_setting("data_dir", args.data_dir)
     target_data_dir = args.data_dir or settings.get_setting("data_dir", "data") or "data"
 
-    report(0.54, "正在检查数据目录...")
+    report(0.54, tr('splash.checkingDataDir'))
     from utils.path_helper import migrate_legacy_local_paths
     migrate_legacy_local_paths()
     _migrate_old_files(target_data_dir)
     _migrate_attachment_folder(target_data_dir)
 
-    report(0.68, "正在迁移数据...")
+    report(0.68, tr('splash.migratingData'))
     _migrate_inline_attachments()
 
-    report(0.78, "正在准备服务...")
+    report(0.78, tr('splash.preparingServices'))
     if args.remote:
         from services.backend import RemoteBackend
         backend = RemoteBackend(base_url=args.remote_url, token=args.remote_token)
@@ -180,7 +206,7 @@ def _prepare_gui_backend(args, report):
         except Exception:
             pass
 
-    report(0.88, "正在加载界面组件...")
+    report(0.88, tr('splash.loadingUi'))
     from ui.app import DAVServerApp  # noqa: F401  在后台预加载模块
     return backend
 
@@ -239,13 +265,15 @@ def main():
 
     # GUI 模式：先显示启动画面，再在后台线程完成数据库/迁移/服务初始化，
     # 避免用户长时间盯着空白等待窗口出现。
+    from ui.i18n import set_language, tr
+    set_language(_detect_ui_language(args))
     from tkinterdnd2 import TkinterDnD
     from ui.splash import SplashScreen
     from config import SOFTWARE_NAME, SOFTWARE_VERSION
 
     root = TkinterDnD.Tk()
     root.withdraw()
-    splash = SplashScreen(root, SOFTWARE_NAME, SOFTWARE_VERSION, "正在启动...")
+    splash = SplashScreen(root, SOFTWARE_NAME, SOFTWARE_VERSION, tr('splash.starting'))
 
     progress_queue: queue.Queue = queue.Queue()
 
@@ -270,7 +298,7 @@ def main():
                 if kind == "progress":
                     splash.set_progress(item[1], item[2])
                 elif kind == "ready":
-                    splash.set_progress(0.94, "正在构建主界面...")
+                    splash.set_progress(0.94, tr('splash.buildingUi'))
                     splash.update_now()
                     from ui.app import DAVServerApp
                     app = DAVServerApp(root, backend=item[1], cli_port=args.port,
@@ -295,7 +323,7 @@ def main():
                     splash.close()
                     root.destroy()
                     from tkinter import messagebox
-                    messagebox.showerror("启动失败", f"{SOFTWARE_NAME} 启动失败：{item[1]}")
+                    messagebox.showerror(tr('splash.startFailedTitle'), tr('splash.startFailedMsg', name=SOFTWARE_NAME, error=item[1]))
                     return
         except queue.Empty:
             pass
