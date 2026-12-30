@@ -1,4 +1,4 @@
-import { t as _t } from './i18n.js'
+import { t as _t, getLocale } from './i18n.js'
 
 const BASE = '/api'
 
@@ -7,7 +7,10 @@ function token() {
 }
 
 async function request(method, path, options = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept-Language': getLocale() === 'en' ? 'en' : 'zh-CN',
+  }
   const t = token()
   if (t) headers['Authorization'] = `Bearer ${t}`
 
@@ -194,6 +197,7 @@ export default {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', `${BASE}/files/upload`)
       if (t) xhr.setRequestHeader('Authorization', `Bearer ${t}`)
+      xhr.setRequestHeader('Accept-Language', getLocale() === 'en' ? 'en' : 'zh-CN')
       xhr.upload.onprogress = e => {
         if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
       }

@@ -176,6 +176,19 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     # 放在鉴权外层，401/403 也会计入请求统计。
     app.add_middleware(RequestMetricsMiddleware)
 
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from services.api_error_i18n import translate_api_detail
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_i18n_handler(request, exc):
+        from fastapi.responses import JSONResponse
+        detail = translate_api_detail(exc.detail, request.headers.get("accept-language", ""))
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": detail},
+            headers=getattr(exc, "headers", None),
+        )
+
     @app.exception_handler(Exception)
     async def global_exception_handler(request, exc):
         import traceback
