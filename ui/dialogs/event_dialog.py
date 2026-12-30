@@ -30,6 +30,27 @@ import json
 from ui.dialogs.detailed_reminder_editor import DetailedReminderEditor
 from services.ical_builder import parse_ical_event, build_ical
 
+_OPTION_KEY_MAP = {
+    "不重复": "option.neverRepeat", "每天": "option.daily", "每周": "option.weekly",
+    "每两周": "option.biweekly", "每月": "option.monthly", "每年": "option.yearly",
+    "自定义": "option.custom", "永不结束": "option.neverEnds", "按日期结束": "option.endByDate",
+    "按次数结束": "option.endByCount", "待定": "option.tentative", "已确认": "option.confirmed",
+    "已取消": "option.cancelled", "忙碌": "option.busy", "空闲": "option.free",
+}
+
+
+def _opt_display(value):
+    key = _OPTION_KEY_MAP.get(value)
+    return tr(key) if key else value
+
+
+def _opt_raw(display, options):
+    for raw in options or []:
+        if _opt_display(raw) == display:
+            return raw
+    return display
+
+
 class EventDialog:
     """日历事件编辑对话框 - 1:1 深度还原，Flawless 架构演进版"""
     STATUS_MAPPING = STATUS_MAPPING
@@ -248,7 +269,7 @@ class EventDialog:
 
         ttk.Label(frame, text=tr('event.status')).grid(row=4, column=0, sticky="w", padx=5, pady=5)
         self.status_var = tk.StringVar()
-        status_combo = ttk.Combobox(frame, textvariable=self.status_var, values=list(self.STATUS_MAPPING.keys()), state="readonly")
+        status_combo = ttk.Combobox(frame, textvariable=self.status_var, values=[_opt_display(v) for v in self.STATUS_MAPPING.keys()], state="readonly")
         status_combo.grid(row=4, column=1, sticky="w", padx=5)
         EnhancedTooltip(status_combo, tr('event.statusTip'))
         self.status_var.trace("w", self.on_status_changed)
@@ -359,13 +380,13 @@ class EventDialog:
                    command=self.apply_default_duration).pack(side='left', padx=2)
 
         ttk.Label(frame, text=tr('event.repeat')).grid(row=7, column=0, sticky="w", padx=5, pady=5)
-        self.repeat_var = tk.StringVar(value="不重复")
-        ttk.Combobox(frame, textvariable=self.repeat_var, values=self.REPEAT_OPTIONS, state="readonly").grid(row=7, column=1, sticky="w", padx=5)
+        self.repeat_var = tk.StringVar(value=_opt_display('不重复'))
+        ttk.Combobox(frame, textvariable=self.repeat_var, values=[_opt_display(v) for v in self.REPEAT_OPTIONS], state="readonly").grid(row=7, column=1, sticky="w", padx=5)
         self.repeat_var.trace("w", self.on_repeat_changed)
 
         ttk.Label(frame, text=tr('event.endCond')).grid(row=8, column=0, sticky="w", padx=5, pady=5)
-        self.end_cond_var = tk.StringVar(value="永不结束")
-        ttk.Combobox(frame, textvariable=self.end_cond_var, values=self.END_CONDITIONS, state="readonly").grid(row=8, column=1, sticky="w", padx=5)
+        self.end_cond_var = tk.StringVar(value=_opt_display('永不结束'))
+        ttk.Combobox(frame, textvariable=self.end_cond_var, values=[_opt_display(v) for v in self.END_CONDITIONS], state="readonly").grid(row=8, column=1, sticky="w", padx=5)
 
         self.end_count_spin = ttk.Spinbox(frame, from_=1, to=999, textvariable=self.end_count_var, width=5)
         self.end_count_spin.grid(row=8, column=2, sticky="w")
@@ -373,7 +394,7 @@ class EventDialog:
         self.end_date_entry.grid(row=8, column=3, sticky="w", padx=5)
 
         def update_end_ui(*args):
-            c = self.end_cond_var.get()
+            c = _opt_raw(self.end_cond_var.get(), self.END_CONDITIONS)
             self.end_count_spin.config(state=tk.NORMAL if c == "按次数结束" else tk.DISABLED)
             self.end_date_entry.config(state=tk.NORMAL if c == "按日期结束" else tk.DISABLED)
         self.end_cond_var.trace("w", update_end_ui)
@@ -644,7 +665,7 @@ class EventDialog:
         self.priority_scale.grid(row=0, column=0, sticky="w")
         self.priority_label = ttk.Label(priority_frame, text=" 5 ", width=3, relief=tk.RIDGE, anchor="center"); self.priority_label.grid(row=0, column=1, padx=5)
         ttk.Label(frame, text=tr('event.transparency')).grid(row=2, column=0, sticky="w", padx=5, pady=5)
-        self.transparency_var = tk.StringVar(value="忙碌"); ttk.Combobox(frame, textvariable=self.transparency_var, values=["忙碌", "空闲"], state="readonly").grid(row=2, column=1, sticky="w", padx=5)
+        self.transparency_var = tk.StringVar(value=_opt_display('忙碌')); ttk.Combobox(frame, textvariable=self.transparency_var, values=[_opt_display('忙碌'), _opt_display('空闲')], state='readonly').grid(row=2, column=1, sticky="w", padx=5)
         ttk.Label(frame, text=tr('event.organizer')).grid(row=3, column=0, sticky="w", padx=5, pady=5)
         self.organizer_var = tk.StringVar(); organizer_entry = ttk.Entry(frame, textvariable=self.organizer_var, width=40); organizer_entry.grid(row=3, column=1, sticky="we", padx=5)
         RightClickMenu(organizer_entry)
@@ -767,17 +788,17 @@ class EventDialog:
         local_tz_id = self.get_local_tz_str(); local_display = TimezoneHelper.get_timezone_display_name(local_tz_id)
         self.start_tz_var.set(local_display); self.end_tz_var.set(local_display)
         v = self.initial; is_edit_mode = 'ical' in v and v['ical']
-        self.end_cond_var.set(v.get('end_cond', '永不结束')); self.end_count_var.set(v.get('end_count', '5'))
+        self.end_cond_var.set(_opt_display(v.get('end_cond', '永不结束'))); self.end_count_var.set(v.get('end_count', '5'))
         if 'end_date' in v: self.end_date_entry.set_date(v['end_date'])
         if not is_edit_mode:
-            if v.get('status'): self.status_var.set(self.STATUS_REV_MAPPING.get(v.get('status'), "已确认"))
+            if v.get('status'): self.status_var.set(_opt_display(self.STATUS_REV_MAPPING.get(v.get('status'), '已确认')))
             if v.get('priority') is not None:
                 p = int(v.get('priority')); self.priority_var.set(p); self.priority_label.config(text=f" {p} ")
             if v.get('transparency'):
-                self.transparency_var.set(TRANSPARENCY_REV_MAPPING.get(v.get('transparency'), "忙碌"))
+                self.transparency_var.set(_opt_display(TRANSPARENCY_REV_MAPPING.get(v.get('transparency'), '忙碌')))
             if v.get('allday'): self.allday_var.set(True)
             if v.get('force_reminder'): self.force_reminder_var.set(True)
-            if v.get('repeat'): self.repeat_var.set(v.get('repeat'))
+            if v.get('repeat'): self.repeat_var.set(_opt_display(v.get('repeat')))
             if v.get('version'): self.version_var.set(v.get('version'))
             if v.get('sync_timezone') is not None: self.sync_tz_var.set(v.get('sync_timezone'))
         if is_edit_mode:
@@ -790,7 +811,7 @@ class EventDialog:
                 if 'priority' in parsed:
                     p = parsed['priority']; self.priority_var.set(p); self.priority_label.config(text=f" {p} ")
                 if 'organizer' in parsed: self.organizer_var.set(parsed['organizer'])
-                if 'status' in parsed: self.status_var.set(STATUS_REV_MAPPING.get(parsed['status'], "已确认"))
+                if 'status' in parsed: self.status_var.set(_opt_display(STATUS_REV_MAPPING.get(parsed['status'], '已确认')))
                 if 'url' in parsed: self.url_var.set(parsed['url'])
                 if 'sequence' in parsed: self.sequence_var.set(str(parsed['sequence']))
                 if parsed.get('force_reminder'): self.force_reminder_var.set(True)
@@ -825,11 +846,11 @@ class EventDialog:
                     else:
                         self.end_date.set_date(dtend)
                 if 'repeat' in parsed:
-                    self.repeat_var.set(parsed['repeat'])
+                    self.repeat_var.set(_opt_display(parsed['repeat']))
                     if parsed.get('custom_repeat'):
                         self.custom_repeat_data = parsed['custom_repeat']
                 if 'end_cond' in parsed:
-                    self.end_cond_var.set(parsed['end_cond'])
+                    self.end_cond_var.set(_opt_display(parsed['end_cond']))
                 if 'end_count' in parsed:
                     self.end_count_var.set(parsed['end_count'])
                 if 'end_date' in parsed:
@@ -867,7 +888,7 @@ class EventDialog:
 
     def on_status_changed(self, *args):
         if getattr(self, '_loading', False): return
-        status = self.status_var.get()
+        status = _opt_raw(self.status_var.get(), list(self.STATUS_MAPPING.keys()))
         if not hasattr(self, 'original_settings'):
             self.original_settings = {'start_date': self.start_date.get_date(), 'start_hour': self.start_hour.get(), 'start_minute': self.start_minute.get(), 'end_date': self.end_date.get_date(), 'end_hour': self.end_hour.get(), 'end_minute': self.end_minute.get(), 'alarms': self.alarms.copy()}
         if status == "已取消": self.notebook.tab(self.time_tab, state="disabled"); self.notebook.tab(self.reminder_tab, state="disabled")
@@ -879,22 +900,22 @@ class EventDialog:
 
     def on_repeat_changed(self, *args):
         if getattr(self, '_loading', False): return
-        if self.repeat_var.get() == "自定义": self.custom_repeat_settings()
-        elif self.repeat_var.get() == "不重复": self.custom_repeat_data = {}
+        if _opt_raw(self.repeat_var.get(), self.REPEAT_OPTIONS) == '自定义': self.custom_repeat_settings()
+        elif _opt_raw(self.repeat_var.get(), self.REPEAT_OPTIONS) == '不重复': self.custom_repeat_data = {}
 
     def custom_repeat_settings(self):
         dialog = tk.Toplevel(self.root); dialog.title(tr('event.customRepeat')); dialog.grab_set()
         from utils.window_utils import center_window; center_window(dialog, self.root)
         main_f = ttk.Frame(dialog); main_f.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         ttk.Label(main_f, text=tr('event.freq')).grid(row=0, column=0, sticky="w")
-        self.freq_var = tk.StringVar(value="每周")
-        ttk.Combobox(main_f, textvariable=self.freq_var, values=["每天", "每周", "每月", "每年"], state="readonly").grid(row=0, column=1, pady=5)
+        self.freq_var = tk.StringVar(value=_opt_display('每周'))
+        ttk.Combobox(main_f, textvariable=self.freq_var, values=[_opt_display(v) for v in ('每天', '每周', '每月', '每年')], state='readonly').grid(row=0, column=1, pady=5)
         ttk.Label(main_f, text=tr('event.interval')).grid(row=1, column=0, sticky="w")
         self.interval_var = tk.StringVar(value="1")
         interval_spin = ttk.Spinbox(main_f, from_=1, to=99, textvariable=self.interval_var, width=5)
         interval_spin.grid(row=1, column=1, pady=5, sticky="w")
         def save_custom(*_):
-            self.custom_repeat_data = {'freq': FREQ_MAPPING.get(self.freq_var.get(), "WEEKLY"), 'interval': self.interval_var.get()}
+            self.custom_repeat_data = {'freq': FREQ_MAPPING.get(_opt_raw(self.freq_var.get(), ('每天', '每周', '每月', '每年')), 'WEEKLY'), 'interval': self.interval_var.get()}
             dialog.destroy()
         interval_spin.bind("<Return>", save_custom); dialog.bind("<Return>", save_custom)
         ttk.Button(main_f, text=tr('common.ok'), command=save_custom).grid(row=2, column=1, pady=20)
@@ -972,15 +993,15 @@ class EventDialog:
             'uid': self.uid_var.get(),
             'summary': self.summary_var.get(),
             'version': self.version_var.get(),
-            'status': self.STATUS_MAPPING.get(self.status_var.get(), "CONFIRMED"),
+            'status': self.STATUS_MAPPING.get(_opt_raw(self.status_var.get(), list(self.STATUS_MAPPING.keys())), 'CONFIRMED'),
             'is_edit': bool(self.initial.get('ical')),
             'allday': self.allday_var.get(),
             'priority': self.priority_var.get(),
-            'transparency': self.TRANSPARENCY_MAPPING.get(self.transparency_var.get(), "OPAQUE"),
+            'transparency': self.TRANSPARENCY_MAPPING.get(_opt_raw(self.transparency_var.get(), list(self.TRANSPARENCY_MAPPING.keys())), 'OPAQUE'),
             'sequence': self.sequence_var.get() or "0",
-            'repeat': self.repeat_var.get(),
+            'repeat': _opt_raw(self.repeat_var.get(), self.REPEAT_OPTIONS),
             'custom_repeat': self.custom_repeat_data,
-            'end_cond': self.end_cond_var.get(),
+            'end_cond': _opt_raw(self.end_cond_var.get(), self.END_CONDITIONS),
             'end_count': self.end_count_var.get(),
             'force_reminder': self.force_reminder_var.get(),
             'sync_tz': self.sync_tz_var.get(),
@@ -1015,7 +1036,7 @@ class EventDialog:
             data['start_tzid'] = TimezoneHelper.extract_tz_id(self.start_tz_var.get())
             data['end_tzid'] = TimezoneHelper.extract_tz_id(self.end_tz_var.get())
 
-        if self.repeat_var.get() != "不重复" and self.end_cond_var.get() == "按日期结束":
+        if _opt_raw(self.repeat_var.get(), self.REPEAT_OPTIONS) != '不重复' and _opt_raw(self.end_cond_var.get(), self.END_CONDITIONS) == '按日期结束':
             data['end_date_entry'] = self.end_date_entry.get_date()
 
         exdates = self.exdate_listbox.get(0, tk.END)
