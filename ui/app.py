@@ -17,6 +17,7 @@ from config import SOFTWARE_NAME, SOFTWARE_VERSION
 from ui.logging_manager import LoggingManager
 from ui.drag_drop_handler import DragDropHandler
 from ui.status_bar_manager import StatusBarManager
+from ui.i18n import tr, init_desktop_i18n, set_language, get_language
 
 if TYPE_CHECKING:
     from services.backend import Backend
@@ -34,6 +35,7 @@ class DAVServerApp:
             backend = LocalBackend()
         self.backend = backend
         self.settings_service = backend.settings_service
+        init_desktop_i18n(self.settings_service)
         self.contact_service = backend.contact_service
         self.event_service = backend.event_service
 
@@ -99,13 +101,12 @@ class DAVServerApp:
         for tab in (self.contacts_tab, self.calendar_tab):
             if hasattr(tab, 'cancel_pending'):
                 tab.cancel_pending()
-        current_tab = self.notebook.select()
-        tab_text = self.notebook.tab(current_tab, "text")
-        if tab_text == "联系人":
+        current_tab = self.notebook.nametowidget(self.notebook.select())
+        if current_tab is self.contacts_tab:
             self.contacts_tab.refresh_contacts()
-        elif tab_text == "日历":
+        elif current_tab is self.calendar_tab:
             self.calendar_tab.refresh_events()
-        elif tab_text == "文件管理":
+        elif current_tab is self.files_tab:
             self.files_tab.refresh()
 
     def on_settings_changed(self, *args):
@@ -117,22 +118,30 @@ class DAVServerApp:
         self.root.config(menu=self.menu_bar)
 
         file_menu = tk.Menu(self.menu_bar, tearoff=0)
-        self.menu_bar.add_cascade(label="文件", menu=file_menu)
-        file_menu.add_command(label="设置", command=self.show_settings)
+        self.menu_bar.add_cascade(label=tr("shell.file"), menu=file_menu)
+        file_menu.add_command(label=tr("shell.settings"), command=self.show_settings)
         file_menu.add_separator()
-        file_menu.add_command(label="退出", command=self.on_closing)
+        file_menu.add_command(label=tr("shell.exit"), command=self.on_closing)
 
         user_menu = tk.Menu(self.menu_bar, tearoff=0)
-        self.menu_bar.add_cascade(label="用户", menu=user_menu)
-        user_menu.add_command(label="用户管理...", command=self.show_user_manager)
-        user_menu.add_command(label="创建管理员账户...", command=self.show_admin_setup)
+        self.menu_bar.add_cascade(label=tr("shell.user"), menu=user_menu)
+        user_menu.add_command(label=tr("shell.userManager"), command=self.show_user_manager)
+        user_menu.add_command(label=tr("shell.createAdmin"), command=self.show_admin_setup)
+
+        lang_menu = tk.Menu(self.menu_bar, tearoff=0)
+        self.menu_bar.add_cascade(label=tr("shell.language"), menu=lang_menu)
+        lang_var = tk.StringVar(value=get_language())
+        lang_menu.add_radiobutton(label="简体中文", value="zh", variable=lang_var,
+                                  command=lambda: self._change_language("zh"))
+        lang_menu.add_radiobutton(label="English", value="en", variable=lang_var,
+                                  command=lambda: self._change_language("en"))
 
         help_menu = tk.Menu(self.menu_bar, tearoff=0)
-        self.menu_bar.add_cascade(label="帮助", menu=help_menu)
-        help_menu.add_command(label="项目地址", command=self.open_project_url)
-        help_menu.add_command(label="检查更新", command=self.check_update_now)
+        self.menu_bar.add_cascade(label=tr("shell.help"), menu=help_menu)
+        help_menu.add_command(label=tr("shell.projectUrl"), command=self.open_project_url)
+        help_menu.add_command(label=tr("shell.checkUpdate"), command=self.check_update_now)
         from ui.dialogs.about_dialog import AboutDialog
-        help_menu.add_command(label="关于", command=lambda: AboutDialog(self.root))
+        help_menu.add_command(label=tr("shell.about"), command=lambda: AboutDialog(self.root))
 
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill=tk.BOTH, expand=True)
@@ -143,13 +152,13 @@ class DAVServerApp:
         self.smb_tab = RemoteTab(self.notebook, self.settings_service)
         self.files_tab = FilesTab(self.notebook, self.settings_service)
 
-        self.notebook.add(self.server_tab, text="服务器")
-        self.notebook.add(self.contacts_tab, text="联系人")
-        self.notebook.add(self.calendar_tab, text="日历")
-        self.notebook.add(self.files_tab, text="文件管理")
-        self.notebook.add(self.smb_tab, text="远程文件")
+        self.notebook.add(self.server_tab, text=tr("shell.tab.server"))
+        self.notebook.add(self.contacts_tab, text=tr("shell.tab.contacts"))
+        self.notebook.add(self.calendar_tab, text=tr("shell.tab.calendar"))
+        self.notebook.add(self.files_tab, text=tr("shell.tab.files"))
+        self.notebook.add(self.smb_tab, text=tr("shell.tab.remote"))
 
-        self.status_bar = ttk.Label(self.root, text="就绪", relief=tk.SUNKEN, anchor=tk.W)
+        self.status_bar = ttk.Label(self.root, text=tr("shell.ready"), relief=tk.SUNKEN, anchor=tk.W)
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
 
         self.status_bar_mgr = StatusBarManager(
@@ -172,6 +181,11 @@ class DAVServerApp:
         wiz = SetupWizard(self.root)
         self.root.wait_window(wiz)
         self.settings_service.set_setting("setup_wizard_completed", "True")
+
+    def _change_language(self, lang):
+        self.settings_service.set_setting("ui_language", lang)
+        set_language(lang)
+        messagebox.showinfo(tr("shell.languageRestartTitle"), tr("shell.languageRestartMessage"), parent=self.root)
 
     def show_user_manager(self):
         from ui.dialogs.user_manager_dialog import UserManagerDialog

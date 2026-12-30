@@ -286,7 +286,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（175 项）
+1. pytest 单元测试（179 项）
 2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -2017,7 +2017,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 175 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 179 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2050,6 +2050,7 @@ pytest tests/ -v -q
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |
 | `test_webui_i18n.py` | 中英文语言文件 key 一致、界面引用的 literal key 存在、i18n 回退链与开发者模式实现检查 (v4.0) |
 | `test_api_error_i18n.py` | API 中文错误 detail 按 Accept-Language: en 翻译为英文，动态模式消息和未知消息原样保留 (v4.0) |
+| `test_desktop_i18n.py` | 桌面端 `ui/i18n.py` 语言切换、设置读取、未知 key 回退和双语文案一致性 (v4.0) |
 | `test_mcp_file_tools.py` | MCP 文本读写、压缩包、回收站、挂载配额和媒体信息工具 (v3.5) |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
 | `test_mcp_auth_http.py` | MCP 鉴权中间件 HTTP 测试：401/403/200 状态码、黑白名单、免密 IP、日志落盘 (v2.3)                   |
