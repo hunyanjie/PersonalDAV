@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import os
@@ -153,7 +154,7 @@ class SettingsDialog(tk.Toplevel):
     """系统设置对话框 - 声明式设置管理"""
     def __init__(self, parent, db_service, on_save_callback):
         super().__init__(parent)
-        self.title("设置")
+        self.title(tr('settings.title'))
         # self.geometry("800x750")
         self.transient(parent)
         self.grab_set()
@@ -166,17 +167,17 @@ class SettingsDialog(tk.Toplevel):
         main_frame = ttk.Frame(self); main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         notebook = ttk.Notebook(main_frame); notebook.pack(fill=tk.BOTH, expand=True)
 
-        server_frame = ttk.Frame(notebook); notebook.add(server_frame, text="服务器设置")
-        calendar_frame = ttk.Frame(notebook); notebook.add(calendar_frame, text="日历设置")
-        log_frame = ttk.Frame(notebook); notebook.add(log_frame, text="日志设置")
-        security_frame = ttk.Frame(notebook); notebook.add(security_frame, text="安全设置")
-        sync_frame = ttk.Frame(notebook); notebook.add(sync_frame, text="同步设置")
-        audit_frame = ttk.Frame(notebook); notebook.add(audit_frame, text="审计日志")
-        mcp_frame = ttk.Frame(notebook); notebook.add(mcp_frame, text="MCP 服务")
-        search_frame = ttk.Frame(notebook); notebook.add(search_frame, text="搜索")
-        mount_frame = ttk.Frame(notebook); notebook.add(mount_frame, text="文件挂载")
-        media_frame = ttk.Frame(notebook); notebook.add(media_frame, text="媒体工具")
-        plugin_frame = ttk.Frame(notebook); notebook.add(plugin_frame, text="插件")
+        server_frame = ttk.Frame(notebook); notebook.add(server_frame, text=tr('settings.tab.server'))
+        calendar_frame = ttk.Frame(notebook); notebook.add(calendar_frame, text=tr('settings.tab.calendar'))
+        log_frame = ttk.Frame(notebook); notebook.add(log_frame, text=tr('settings.tab.log'))
+        security_frame = ttk.Frame(notebook); notebook.add(security_frame, text=tr('settings.tab.security'))
+        sync_frame = ttk.Frame(notebook); notebook.add(sync_frame, text=tr('settings.tab.sync'))
+        audit_frame = ttk.Frame(notebook); notebook.add(audit_frame, text=tr('settings.tab.audit'))
+        mcp_frame = ttk.Frame(notebook); notebook.add(mcp_frame, text=tr('settings.tab.mcp'))
+        search_frame = ttk.Frame(notebook); notebook.add(search_frame, text=tr('settings.tab.search'))
+        mount_frame = ttk.Frame(notebook); notebook.add(mount_frame, text=tr('settings.tab.mount'))
+        media_frame = ttk.Frame(notebook); notebook.add(media_frame, text=tr('settings.tab.media'))
+        plugin_frame = ttk.Frame(notebook); notebook.add(plugin_frame, text=tr('settings.tab.plugins'))
 
         self.create_server_settings(server_frame)
         self.create_calendar_settings(calendar_frame)
@@ -192,9 +193,9 @@ class SettingsDialog(tk.Toplevel):
 
         btn_frame = ttk.Frame(main_frame)
         btn_frame.pack(fill=tk.X, pady=10)
-        ttk.Button(btn_frame, text="重置设置", command=self.reset_settings).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_frame, text="保存", command=self.save_settings).pack(side=tk.RIGHT, padx=5)
-        ttk.Button(btn_frame, text="取消", command=self.destroy).pack(side=tk.RIGHT, padx=5)
+        ttk.Button(btn_frame, text=tr('settings.reset'), command=self.reset_settings).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_frame, text=tr('rm.save'), command=self.save_settings).pack(side=tk.RIGHT, padx=5)
+        ttk.Button(btn_frame, text=tr('common.cancel'), command=self.destroy).pack(side=tk.RIGHT, padx=5)
 
         self.load_settings()
         from utils.window_utils import center_window
@@ -209,28 +210,28 @@ class SettingsDialog(tk.Toplevel):
                 continue
             if d.widget_type == "check":
                 var = tk.BooleanVar()
-                ttk.Checkbutton(parent, text=d.label, variable=var).grid(
+                ttk.Checkbutton(parent, text=tr('setting.' + d.key, default=d.label), variable=var).grid(
                     row=row, column=0, columnspan=max(1, d.columnspan), sticky="w", padx=5, pady=5)
                 setattr(self, f"{d.key}_var", var)
             elif d.widget_type == "entry":
-                ttk.Label(parent, text=d.label).grid(row=row, column=0, sticky="w", padx=5, pady=5)
+                ttk.Label(parent, text=tr('setting.' + d.key, default=d.label)).grid(row=row, column=0, sticky="w", padx=5, pady=5)
                 var = tk.StringVar()
                 ttk.Entry(parent, textvariable=var, width=d.width or 20).grid(row=row, column=1, sticky="w")
                 setattr(self, f"{d.key}_var", var)
             elif d.widget_type == "combo":
-                ttk.Label(parent, text=d.label).grid(row=row, column=0, sticky="w", padx=5, pady=5)
+                ttk.Label(parent, text=tr('setting.' + d.key, default=d.label)).grid(row=row, column=0, sticky="w", padx=5, pady=5)
                 var = tk.StringVar()
                 ttk.Combobox(parent, textvariable=var, values=d.options, state="readonly",
                              width=d.width or 12).grid(row=row, column=1, sticky="w")
                 setattr(self, f"{d.key}_var", var)
             elif d.widget_type == "spin":
-                ttk.Label(parent, text=d.label).grid(row=row, column=0, sticky="w", padx=5, pady=5)
+                ttk.Label(parent, text=tr('setting.' + d.key, default=d.label)).grid(row=row, column=0, sticky="w", padx=5, pady=5)
                 var = tk.StringVar()
                 ttk.Spinbox(parent, textvariable=var, from_=d.spin_from or 1, to=d.spin_to or 99,
                             width=d.width or 5).grid(row=row, column=1, sticky="w")
                 setattr(self, f"{d.key}_var", var)
             elif d.widget_type == "scale":
-                ttk.Label(parent, text=d.label).grid(row=row, column=0, sticky="w", padx=5, pady=5)
+                ttk.Label(parent, text=tr('setting.' + d.key, default=d.label)).grid(row=row, column=0, sticky="w", padx=5, pady=5)
                 var = tk.IntVar()
                 frame = ttk.Frame(parent)
                 frame.grid(row=row, column=1, sticky="w")
@@ -317,60 +318,60 @@ class SettingsDialog(tk.Toplevel):
             fn()
 
     def create_server_settings(self, parent):
-        f = ttk.LabelFrame(parent, text="服务器控制")
+        f = ttk.LabelFrame(parent, text=tr('srv.control'))
         f.pack(fill=tk.X, padx=5, pady=5)
         self._build_simple(f, "服务器控制")
         self._setup_port_validation(f, "default_port")
 
-        close_f = ttk.LabelFrame(parent, text="关闭行为")
+        close_f = ttk.LabelFrame(parent, text=tr('srv.closeBehavior'))
         close_f.pack(fill=tk.X, padx=5, pady=5)
         self.close_action_var = tk.StringVar(value="ask")
-        ttk.Radiobutton(close_f, text="每次都询问", variable=self.close_action_var, value="ask").pack(anchor="w", padx=10, pady=2)
-        ttk.Radiobutton(close_f, text="退出程序", variable=self.close_action_var, value="exit").pack(anchor="w", padx=10, pady=2)
-        ttk.Radiobutton(close_f, text="隐藏到系统托盘", variable=self.close_action_var, value="tray").pack(anchor="w", padx=10, pady=2)
+        ttk.Radiobutton(close_f, text=tr('srv.ask'), variable=self.close_action_var, value="ask").pack(anchor="w", padx=10, pady=2)
+        ttk.Radiobutton(close_f, text=tr('srv.exit'), variable=self.close_action_var, value="exit").pack(anchor="w", padx=10, pady=2)
+        ttk.Radiobutton(close_f, text=tr('srv.tray'), variable=self.close_action_var, value="tray").pack(anchor="w", padx=10, pady=2)
 
-        ssl_f = CollapsibleFrame(parent, text="SSL/TLS 设置", expanded=False)
+        ssl_f = CollapsibleFrame(parent, text=tr('srv.sslFrame'), expanded=False)
         ssl_f.pack(fill=tk.X, padx=5, pady=2)
         body = ssl_f.body
 
         self.ssl_enabled_var = tk.BooleanVar()
-        ttk.Checkbutton(body, text="启用 HTTPS (SSL/TLS)", variable=self.ssl_enabled_var).grid(
+        ttk.Checkbutton(body, text=tr('srv.sslEnable'), variable=self.ssl_enabled_var).grid(
             row=0, column=0, columnspan=3, sticky="w", padx=5, pady=5)
 
-        ttk.Label(body, text="连接方式:").grid(row=1, column=0, sticky="w", padx=5, pady=2)
+        ttk.Label(body, text=tr('srv.connMode')).grid(row=1, column=0, sticky="w", padx=5, pady=2)
         self._protocol_var = tk.StringVar()
         protocol_cb = ttk.Combobox(body, textvariable=self._protocol_var, state="readonly",
-                                   values=["HTTP + HTTPS（默认）", "仅 HTTPS", "仅 HTTP"], width=22)
+                                   values=[tr('srv.httpBoth'), tr('srv.httpsOnly'), tr('srv.httpOnly')], width=22)
         protocol_cb.grid(row=1, column=1, columnspan=2, sticky="w", padx=5, pady=2)
 
-        ttk.Label(body, text="证书文件 (.pem):").grid(row=2, column=0, sticky="w", padx=5, pady=2)
+        ttk.Label(body, text=tr('srv.certFile')).grid(row=2, column=0, sticky="w", padx=5, pady=2)
         self.ssl_cert_var = tk.StringVar()
         ttk.Entry(body, textvariable=self.ssl_cert_var).grid(row=2, column=1, sticky="we", padx=2)
-        ttk.Button(body, text="浏览...", command=lambda: self._browse_ssl("cert")).grid(row=2, column=2, padx=2)
+        ttk.Button(body, text=tr('mount.browse'), command=lambda: self._browse_ssl("cert")).grid(row=2, column=2, padx=2)
 
-        ttk.Label(body, text="密钥文件 (.key):").grid(row=3, column=0, sticky="w", padx=5, pady=2)
+        ttk.Label(body, text=tr('srv.keyFile')).grid(row=3, column=0, sticky="w", padx=5, pady=2)
         self.ssl_key_var = tk.StringVar()
         ttk.Entry(body, textvariable=self.ssl_key_var).grid(row=3, column=1, sticky="we", padx=2)
-        ttk.Button(body, text="浏览...", command=lambda: self._browse_ssl("key")).grid(row=3, column=2, padx=2)
+        ttk.Button(body, text=tr('mount.browse'), command=lambda: self._browse_ssl("key")).grid(row=3, column=2, padx=2)
 
         btn_f = ttk.Frame(body)
         btn_f.grid(row=4, column=0, columnspan=3, pady=5)
-        ttk.Button(btn_f, text="一键生成自签名证书", command=self._generate_cert).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_f, text="手动创建证书指引", command=self._show_cert_guide).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('srv.genCert'), command=self._generate_cert).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('srv.certGuide'), command=self._show_cert_guide).pack(side=tk.LEFT, padx=5)
 
         self._cert_info_label = ttk.Label(body, text="", foreground="gray")
         self._cert_info_label.grid(row=5, column=0, columnspan=3, sticky="w", padx=5, pady=2)
         self._auto_renew_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(body, text="自动续期（证书到期前自动生成新证书）",
+        ttk.Checkbutton(body, text=tr('srv.autoRenew'),
                         variable=self._auto_renew_var).grid(row=6, column=0, columnspan=3, sticky="w", padx=5, pady=2)
         body.grid_columnconfigure(1, weight=1)
 
         # FTP / WebDAV / TFTP 设置
-        extra_f = CollapsibleFrame(parent, text="FTP / SFTP / TFTP / WebDAV 设置", expanded=False)
+        extra_f = CollapsibleFrame(parent, text=tr('srv.extraFrame'), expanded=False)
         extra_f.pack(fill=tk.X, padx=5, pady=2)
         body = extra_f.body
         row = 0
-        ttk.Label(body, text="WebDAV 根目录:（已迁移至「文件挂载」标签页管理）",
+        ttk.Label(body, text=tr('srv.webdavRoot'),
                   foreground="gray").grid(row=row, column=0, columnspan=5, sticky="w", padx=5, pady=2)
         row += 1
 
@@ -382,10 +383,10 @@ class SettingsDialog(tk.Toplevel):
         ttk.Entry(body, textvariable=self.ftp_port_var, width=6).grid(row=row, column=2, sticky="w")
         self.ftps_check_var = tk.BooleanVar()
         ttk.Checkbutton(body, text="FTPS(SSL)", variable=self.ftps_check_var).grid(row=row, column=3, padx=5)
-        ttk.Label(body, text="根目录:").grid(row=row, column=4, sticky="w", padx=5)
+        ttk.Label(body, text=tr('srv.rootDir')).grid(row=row, column=4, sticky="w", padx=5)
         self.ftp_root_var = tk.StringVar(value="./ftp_root")
         ttk.Entry(body, textvariable=self.ftp_root_var, width=30).grid(row=row, column=5, sticky="we")
-        ttk.Button(body, text="浏览...", command=lambda: self._browse_ftp_dir(self.ftp_root_var)).grid(row=row, column=6)
+        ttk.Button(body, text=tr('mount.browse'), command=lambda: self._browse_ftp_dir(self.ftp_root_var)).grid(row=row, column=6)
         body.grid_columnconfigure(5, weight=1)
         row += 1
 
@@ -395,10 +396,10 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(body, text="端口:").grid(row=row, column=1, sticky="w")
         self.sftp_port_var = tk.StringVar(value="22")
         ttk.Entry(body, textvariable=self.sftp_port_var, width=6).grid(row=row, column=2, sticky="w")
-        ttk.Label(body, text="根目录:").grid(row=row, column=4, sticky="w", padx=5)
+        ttk.Label(body, text=tr('srv.rootDir')).grid(row=row, column=4, sticky="w", padx=5)
         self.sftp_root_var = tk.StringVar(value="./sftp_root")
         ttk.Entry(body, textvariable=self.sftp_root_var, width=30).grid(row=row, column=5, sticky="we")
-        ttk.Button(body, text="浏览...", command=lambda: self._browse_ftp_dir(self.sftp_root_var)).grid(row=row, column=6)
+        ttk.Button(body, text=tr('mount.browse'), command=lambda: self._browse_ftp_dir(self.sftp_root_var)).grid(row=row, column=6)
         row += 1
 
         # TFTP row
@@ -407,17 +408,17 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(body, text="端口:").grid(row=row, column=1, sticky="w")
         self.tftp_port_var = tk.StringVar(value="69")
         ttk.Entry(body, textvariable=self.tftp_port_var, width=6).grid(row=row, column=2, sticky="w")
-        ttk.Label(body, text="根目录:").grid(row=row, column=4, sticky="w", padx=5)
+        ttk.Label(body, text=tr('srv.rootDir')).grid(row=row, column=4, sticky="w", padx=5)
         self.tftp_root_var = tk.StringVar(value="./tftp_root")
         ttk.Entry(body, textvariable=self.tftp_root_var, width=30).grid(row=row, column=5, sticky="we")
-        ttk.Button(body, text="浏览...", command=lambda: self._browse_ftp_dir(self.tftp_root_var)).grid(row=row, column=6)
+        ttk.Button(body, text=tr('mount.browse'), command=lambda: self._browse_ftp_dir(self.tftp_root_var)).grid(row=row, column=6)
         row += 1
 
         # FTP 独立密码
-        ttk.Label(body, text="FTP 独立密码:").grid(row=row, column=0, sticky="w", padx=5, pady=3)
+        ttk.Label(body, text=tr('srv.ftpPassword')).grid(row=row, column=0, sticky="w", padx=5, pady=3)
         self.ftp_password_var = tk.StringVar()
         ttk.Entry(body, textvariable=self.ftp_password_var, show="*", width=16).grid(row=row, column=1, columnspan=2, sticky="w", padx=2)
-        ttk.Label(body, text="（留空=统一账号）").grid(row=row, column=3, sticky="w", padx=2)
+        ttk.Label(body, text=tr('srv.ftpPasswordHint')).grid(row=row, column=3, sticky="w", padx=2)
         row += 1
 
         # Simple FTP settings from SettingDef
@@ -428,51 +429,51 @@ class SettingsDialog(tk.Toplevel):
             self._setup_port_validation(body, port_key)
 
         # 备份与恢复
-        bk_f = CollapsibleFrame(parent, text="备份与恢复")
+        bk_f = CollapsibleFrame(parent, text=tr('srv.backupFrame'))
         bk_f.pack(fill=tk.X, padx=5, pady=2)
-        ttk.Label(bk_f.body, text="备份包含数据库、设置及日志文件。恢复将关闭当前数据库并替换。",
+        ttk.Label(bk_f.body, text=tr('srv.backupDesc'),
                   foreground="gray", wraplength=500).pack(anchor="w", padx=10, pady=2)
         btn_f = ttk.Frame(bk_f.body)
         btn_f.pack(pady=5)
-        ttk.Button(btn_f, text="导出备份 (.zip)", command=self._export_backup).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_f, text="从备份恢复", command=self._import_backup).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('srv.exportBackup'), command=self._export_backup).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('srv.importBackup'), command=self._import_backup).pack(side=tk.LEFT, padx=5)
         ttk.Separator(bk_f.body, orient="horizontal").pack(fill="x", padx=10, pady=5)
-        ttk.Label(bk_f.body, text="数据删除后数据库文件不会自动缩小。压缩将重写数据库以释放空闲空间。",
+        ttk.Label(bk_f.body, text=tr('srv.compactDesc'),
                   foreground="gray", wraplength=500).pack(anchor="w", padx=10, pady=2)
-        ttk.Button(bk_f.body, text="压缩数据库", command=self._compact_db).pack(anchor="w", padx=10, pady=3)
+        ttk.Button(bk_f.body, text=tr('srv.compactDb'), command=self._compact_db).pack(anchor="w", padx=10, pady=3)
 
     # ── 同步设置 ────────────────────────────────────────────────
 
     def create_sync_settings(self, parent):
-        f = ttk.LabelFrame(parent, text="Nextcloud 同步")
+        f = ttk.LabelFrame(parent, text=tr('srv.syncFrame'))
         f.pack(fill=tk.X, padx=5, pady=5)
 
-        ttk.Label(f, text="服务器 URL:").grid(row=0, column=0, sticky="w", padx=5, pady=3)
+        ttk.Label(f, text=tr('srv.syncUrl')).grid(row=0, column=0, sticky="w", padx=5, pady=3)
         self.sync_url_var = tk.StringVar()
         enf = ttk.Frame(f)
         enf.grid(row=0, column=1, columnspan=2, sticky="we", padx=2)
         ttk.Entry(enf, textvariable=self.sync_url_var).pack(side=tk.LEFT, fill=tk.X, expand=True)
         ttk.Label(enf, text="https://example.com/remote.php/dav/", foreground="gray").pack(side=tk.LEFT, padx=5)
 
-        ttk.Label(f, text="用户名:").grid(row=1, column=0, sticky="w", padx=5, pady=3)
+        ttk.Label(f, text=tr('srv.syncUser')).grid(row=1, column=0, sticky="w", padx=5, pady=3)
         self.sync_user_var = tk.StringVar()
         ttk.Entry(f, textvariable=self.sync_user_var).grid(row=1, column=1, columnspan=2, sticky="we", padx=2, pady=3)
 
-        ttk.Label(f, text="应用密码:").grid(row=2, column=0, sticky="w", padx=5, pady=3)
+        ttk.Label(f, text=tr('srv.syncAppPassword')).grid(row=2, column=0, sticky="w", padx=5, pady=3)
         self.sync_password_var = tk.StringVar()
         ttk.Entry(f, textvariable=self.sync_password_var, show="*").grid(row=2, column=1, columnspan=2, sticky="we", padx=2, pady=3)
 
-        ttk.Label(f, text="同步间隔:").grid(row=3, column=0, sticky="w", padx=5, pady=3)
+        ttk.Label(f, text=tr('srv.syncInterval')).grid(row=3, column=0, sticky="w", padx=5, pady=3)
         sf = ttk.Frame(f)
         sf.grid(row=3, column=1, columnspan=2, sticky="w", padx=2)
         self.sync_interval_var = tk.StringVar(value="30")
         ttk.Spinbox(sf, from_=5, to=1440, textvariable=self.sync_interval_var, width=6).pack(side=tk.LEFT)
-        ttk.Label(sf, text="分钟").pack(side=tk.LEFT, padx=2)
+        ttk.Label(sf, text=tr('srv.minutes')).pack(side=tk.LEFT, padx=2)
 
         self.sync_enabled_var = tk.BooleanVar()
-        ttk.Checkbutton(f, text="启用定时同步", variable=self.sync_enabled_var).grid(row=4, column=0, columnspan=3, sticky="w", padx=5, pady=5)
+        ttk.Checkbutton(f, text=tr('srv.syncEnable'), variable=self.sync_enabled_var).grid(row=4, column=0, columnspan=3, sticky="w", padx=5, pady=5)
 
-        ttk.Label(f, text="提示：在 Nextcloud 安全设置中生成「应用密码」，建议不要使用主密码。",
+        ttk.Label(f, text=tr('srv.syncTip'),
                   foreground="gray", wraplength=500).grid(row=5, column=0, columnspan=3, sticky="w", padx=5, pady=2)
         f.grid_columnconfigure(1, weight=1)
 
@@ -774,7 +775,7 @@ class SettingsDialog(tk.Toplevel):
         dir_f.grid(row=row, column=1, sticky="w", padx=5)
         self.data_dir_var = tk.StringVar()
         ttk.Entry(dir_f, textvariable=self.data_dir_var, width=40).pack(side=tk.LEFT)
-        ttk.Button(dir_f, text="浏览...", command=self._browse_data_dir).pack(side=tk.LEFT, padx=5)
+        ttk.Button(dir_f, text=tr('mount.browse'), command=self._browse_data_dir).pack(side=tk.LEFT, padx=5)
         row += 1
 
         self._create_timezone_format_ui(b_t)
@@ -911,7 +912,7 @@ class SettingsDialog(tk.Toplevel):
         self.log_path_var = tk.StringVar()
         self.log_path_entry = ttk.Entry(f, textvariable=self.log_path_var, width=35)
         self.log_path_entry.grid(row=1, column=1)
-        self.log_browse_btn = ttk.Button(f, text="浏览...", command=self.browse_log_file)
+        self.log_browse_btn = ttk.Button(f, text=tr('mount.browse'), command=self.browse_log_file)
         self.log_browse_btn.grid(row=1, column=2, padx=5)
         ttk.Label(f, text="日志级别:").grid(row=2, column=0, padx=5, pady=10)
         self.log_level_var = tk.StringVar()
@@ -1590,8 +1591,8 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         self.ssl_cert_var.set(normalize_cert_path(s.get_setting("ssl_certfile", "")))
         self.ssl_key_var.set(normalize_cert_path(s.get_setting("ssl_keyfile", "")))
         self._auto_renew_var.set(s.get_setting("ssl_auto_renew", "True") == "True")
-        proto_map = {"http_https": "HTTP + HTTPS（默认）", "https_only": "仅 HTTPS", "http_only": "仅 HTTP"}
-        self._protocol_var.set(proto_map.get(s.get_setting("server_protocol", "http_https"), "HTTP + HTTPS（默认）"))
+        proto_map = {"http_https": tr('srv.httpBoth'), "https_only": tr('srv.httpsOnly'), "http_only": tr('srv.httpOnly')}
+        self._protocol_var.set(proto_map.get(s.get_setting("server_protocol", "http_https"), tr('srv.httpBoth')))
         self._update_cert_info()
 
         self.data_dir_var.set(s.get_setting("data_dir", "data"))
@@ -1712,7 +1713,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         self.ssl_cert_var.set("")
         self.ssl_key_var.set("")
         self._auto_renew_var.set(True)
-        self._protocol_var.set("HTTP + HTTPS（默认）")
+        self._protocol_var.set(tr('srv.httpBoth'))
 
         self.close_action_var.set("ask")
 
@@ -1934,7 +1935,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         s.set_setting("ssl_certfile", cert_path)
         s.set_setting("ssl_keyfile", key_path)
         s.set_setting("ssl_auto_renew", str(self._auto_renew_var.get()))
-        proto_rev = {"HTTP + HTTPS（默认）": "http_https", "仅 HTTPS": "https_only", "仅 HTTP": "http_only"}
+        proto_rev = {tr('srv.httpBoth'): "http_https", tr('srv.httpsOnly'): "https_only", tr('srv.httpOnly'): "http_only"}
         s.set_setting("server_protocol", proto_rev.get(self._protocol_var.get(), "http_https"))
 
         s.set_setting("data_dir", self.data_dir_var.get())
