@@ -286,7 +286,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（179 项）
+1. pytest 单元测试（180 项）
 2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -2017,7 +2017,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 179 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 180 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2050,7 +2050,7 @@ pytest tests/ -v -q
 | `test_remote_mount_rows.py` | 远程连接表格补齐用户名列，SMB/连接记录列值顺序正确 (v3.5) |
 | `test_webui_i18n.py` | 中英文语言文件 key 一致、界面引用的 literal key 存在、i18n 回退链与开发者模式实现检查 (v4.0) |
 | `test_api_error_i18n.py` | API 中文错误 detail 按 Accept-Language: en 翻译为英文，动态模式消息和未知消息原样保留 (v4.0) |
-| `test_desktop_i18n.py` | 桌面端 `ui/i18n.py` 语言切换、设置读取、未知 key 回退和双语文案一致性 (v4.0) |
+| `test_desktop_i18n.py` | 桌面端 `ui/i18n.py` 语言切换、设置读取、未知 key 回退、中英文词典 key 一致性及 `ui/` 内字面量 `tr()` key 完整性扫描 (v4.0) |
 | `desktop i18n` | `ui/i18n.py` 使用 `ui_language` 设置（zh/en）；主窗口菜单/标签/状态栏、`contacts_tab.py`（含列表列标题、分组筛选与按钮/提示）及 `contact_dialog.py`、`event_dialog.py` 静态界面标签、`calendar_tab.py`（含列标题、筛选、议程/月视图切换与月份名）、`files_tab.py`（含列标题、挂载点操作、文件操作提示与右键菜单）、`server_tab.py`（含服务控制、状态与客户端配置信息）、`settings_security.py`（密码/IP/频率/URL/Referer/远程鉴权与用户账户）、回收站/挂载/关于/文本导入/确认对话框、进度窗口、右键菜单、状态栏、启动画面、`base_tab.py`（搜索/排序/导入流程）以及管理员创建和首次启动向导、`settings_reminders.py` 与 `detailed_reminder_editor.py`、`remote_mount_manager.py`、`remote_file_ops.py`、`remote_tab.py`、`webdav_import_dialog.py`、`import_preview_dialog.py`、`user_manager_dialog.py` 界面标签已接入 `tr()`（角色显示名随语言切换，存储值仍为 admin/editor/viewer）；`settings_dialog.py` 已完成标签页/底部按钮、服务器/日历/日志/MCP/搜索/媒体/文件挂载/审计日志/插件页、令牌弹窗、保存/重置/备份/压缩/SSL 提示及全部 `SettingDef` 标签与 MCP 工具列表；证书生成/失败提示、证书状态和 OpenSSL 手动创建指引长文本也已完成；设置项下拉选项通过 `OPTION_KEYS` / `_opt_display()` / `_opt_raw()` 做显示值与存储值映射（显示英文、保存原始中文/数据库值）；WebUI 已移除 `src/locales/legacy-en.json`，`translateText()` 只查 `en.json` 作为兜底，不再维护中文原文到英文的兼容映射；拖拽导入按 Notebook 控件身份判断联系人/日历标签页，不依赖被翻译的标签文字；`detailed_reminder_editor.py` 的提醒类型通过 `_rem_display()` / `_rem_raw()` 映射，保存时仍使用 DISPLAY/AUDIO/EMAIL 动作值；`event_dialog.py` 的状态/重复/结束条件/透明度/自定义频率通过 `_opt_display()` / `_opt_raw()` 映射，读写保持原始值，`_build_simple` 用 `tr('setting.' + key, default=d.label)` 支持逐项迁移，未迁移项仍回退中文（预设提醒时间为存储值，保持原样）（重复规则/状态/持续时间的内部存储值仍保持中文以兼容数据格式），语言菜单切换后重启生效；其余页面逐步迁移 |
 | `test_mcp_file_tools.py` | MCP 文本读写、压缩包、回收站、挂载配额和媒体信息工具 (v3.5) |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |

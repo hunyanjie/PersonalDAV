@@ -811,3 +811,5 @@ _EN.update({'drop.unregistered': 'Failed to register global drag-and-drop: {erro
 
 _ZH.update({'option.display': '显示', 'option.sound': '声音', 'option.email': '邮件'})
 _EN.update({'option.display': 'Display', 'option.sound': 'Sound', 'option.email': 'Email'})
+_ZH.update({'se.refresh': '刷新'})
+_EN.update({'se.refresh': 'Refresh'})

@@ -1,5 +1,7 @@
 """桌面端多语言基础模块检查。"""
 
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 from ui import i18n
@@ -29,3 +31,21 @@ def test_init_reads_setting_and_defaults_to_zh():
 def test_desktop_dictionaries_have_same_keys():
     assert i18n._ZH.keys() == i18n._EN.keys()
     assert not [k for k, v in i18n._ZH.items() if not v]
+
+
+def test_all_literal_tr_keys_exist_in_both_dictionaries():
+    ui_root = Path(__file__).resolve().parents[1] / "ui"
+    pattern = re.compile(r"tr\(\s*(['\"])([A-Za-z0-9_.]+)\1\s*(?:,|\))")
+    missing = []
+    for path in sorted(ui_root.rglob("*.py")):
+        if path.name == "i18n.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for line_no, line in enumerate(text.splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            for match in pattern.finditer(line):
+                key = match.group(2)
+                if key not in i18n._ZH or key not in i18n._EN:
+                    missing.append(f"{path.relative_to(ui_root.parent)}:{line_no}:{key}")
+    assert not missing, missing
