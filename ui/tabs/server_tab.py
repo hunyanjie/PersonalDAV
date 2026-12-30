@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox
 import threading
@@ -64,10 +65,10 @@ class ServerTab(ttk.Frame):
         top_row = ttk.Frame(inner)
         top_row.pack(fill=tk.X, padx=10, pady=(10, 5))
 
-        port_frame = ttk.LabelFrame(top_row, text="服务器控制")
+        port_frame = ttk.LabelFrame(top_row, text=tr('server.frame'))
         port_frame.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
 
-        ttk.Label(port_frame, text="端口号:").pack(side=tk.LEFT, padx=5, pady=10)
+        ttk.Label(port_frame, text=tr('server.port')).pack(side=tk.LEFT, padx=5, pady=10)
         self.port_var = tk.StringVar(value=self.settings_service.get_setting("default_port", "8000"))
         self.port_entry = ttk.Entry(port_frame, textvariable=self.port_var, width=10)
         self.port_entry.pack(side=tk.LEFT, padx=5)
@@ -75,29 +76,29 @@ class ServerTab(ttk.Frame):
         self._setup_port_validation(self.port_entry, self.port_var, self.port_hint)
         self.port_var.trace("w", lambda *a: self._update_info())
 
-        self.start_btn = ttk.Button(port_frame, text="启动服务器", command=self.start_server)
+        self.start_btn = ttk.Button(port_frame, text=tr('server.start'), command=self.start_server)
         self.start_btn.pack(side=tk.LEFT, padx=5)
 
-        self.stop_btn = ttk.Button(port_frame, text="停止服务器", command=self.stop_server, state=tk.DISABLED)
+        self.stop_btn = ttk.Button(port_frame, text=tr('server.stop'), command=self.stop_server, state=tk.DISABLED)
         self.stop_btn.pack(side=tk.LEFT, padx=5)
 
-        self._webui_cb = ttk.Checkbutton(port_frame, text="Web面板", variable=self.webui_enabled)
+        self._webui_cb = ttk.Checkbutton(port_frame, text=tr('server.webui'), variable=self.webui_enabled)
         self._webui_cb.pack(side=tk.LEFT, padx=2)
 
         # FTP 快速控制（配置已移至 设置）
-        ftp_frame = ttk.LabelFrame(top_row, text="FTP / SFTP / TFTP 文件服务")
+        ftp_frame = ttk.LabelFrame(top_row, text=tr('server.ftpFrame'))
         ftp_frame.pack(side=tk.LEFT, padx=(5, 0))
         ftp_ctrl = ttk.Frame(ftp_frame)
         ftp_ctrl.pack(padx=5, pady=5)
-        self.ftp_start_btn = ttk.Button(ftp_ctrl, text="启动选中服务", command=self.start_ftp_services)
+        self.ftp_start_btn = ttk.Button(ftp_ctrl, text=tr('server.startSelected'), command=self.start_ftp_services)
         self.ftp_start_btn.pack(side=tk.LEFT, padx=3)
-        self.ftp_stop_btn = ttk.Button(ftp_ctrl, text="停止选中服务", command=self.stop_ftp_services, state=tk.DISABLED)
+        self.ftp_stop_btn = ttk.Button(ftp_ctrl, text=tr('server.stopSelected'), command=self.stop_ftp_services, state=tk.DISABLED)
         self.ftp_stop_btn.pack(side=tk.LEFT, padx=3)
-        self.ftp_status_label = ttk.Label(ftp_ctrl, text="状态: 已停止")
+        self.ftp_status_label = ttk.Label(ftp_ctrl, text=tr('server.statusStopped'))
         self.ftp_status_label.pack(side=tk.LEFT, padx=5)
 
         # 日志显示
-        log_frame = ttk.LabelFrame(inner, text="运行日志")
+        log_frame = ttk.LabelFrame(inner, text=tr('server.log'))
         log_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=(5, 10))
 
         self.log_text = tk.Text(log_frame, state=tk.DISABLED, wrap=tk.WORD)
@@ -114,7 +115,7 @@ class ServerTab(ttk.Frame):
         self.log_text.config(yscrollcommand=scrollbar.set)
 
         # 客户端配置信息
-        info_frame = ttk.LabelFrame(inner, text="客户端配置信息")
+        info_frame = ttk.LabelFrame(inner, text=tr('server.clientInfo'))
         info_frame.pack(fill=tk.X, padx=10, pady=(5, 10))
 
         self.info_label = ttk.Label(info_frame, text="", justify=tk.LEFT, font=('Consolas', 9))
@@ -149,27 +150,27 @@ class ServerTab(ttk.Frame):
         checks = self._read_ftp_checklist()
         for name, root in checks:
             if not root.strip():
-                messagebox.showwarning("提示", f"{name} 根目录为空", parent=self)
+                messagebox.showwarning(tr('common.prompt'), tr('server.rootEmpty', name=name), parent=self)
                 return
             expanded = os.path.expanduser(os.path.expandvars(root.strip()))
             if not os.path.exists(expanded):
-                messagebox.showerror("错误", f"{name} 根目录不存在: {expanded}", parent=self)
+                messagebox.showerror(tr('common.error'), tr('server.rootMissing', name=name, path=expanded), parent=self)
                 return
 
         try:
             if self.ftp_service.start():
                 self.ftp_start_btn.config(state=tk.DISABLED)
                 self.ftp_stop_btn.config(state=tk.NORMAL)
-                self.ftp_status_label.config(text="状态: 运行中")
-                msg = "FTP/SFTP/TFTP 服务已启动"
+                self.ftp_status_label.config(text=tr('server.statusRunning'))
+                msg = tr('server.ftpStarted')
                 logger.info(msg)
                 self.log_message(msg, logging.INFO)
             else:
-                msg = "文件服务启动失败（请检查设置与端口占用）"
+                msg = tr('server.ftpStartFailed')
                 logger.error(msg)
                 self.log_message(msg, logging.ERROR)
         except Exception as e:
-            msg = f"启动异常: {e}"
+            msg = tr('server.startException', error=e)
             logger.error(msg)
             self.log_message(msg, logging.ERROR)
 
@@ -181,23 +182,23 @@ class ServerTab(ttk.Frame):
         for name, root in checks:
             path = os.path.expanduser(os.path.expandvars(root.strip()))
             if not path or not os.path.exists(path):
-                logger.warning(f"{name} 自动启动跳过: 根目录无效 ({root})")
+                logger.warning(tr('server.autoStartSkipped', name=name, root=root))
                 return
         try:
             if self.ftp_service.start():
                 self.ftp_start_btn.config(state=tk.DISABLED)
                 self.ftp_stop_btn.config(state=tk.NORMAL)
-                self.ftp_status_label.config(text="状态: 运行中")
-                logger.info("文件服务 (FTP/SFTP/TFTP) 已自动启动")
+                self.ftp_status_label.config(text=tr('server.statusRunning'))
+                logger.info(tr('server.autoStarted'))
         except Exception as e:
-            logger.warning(f"文件服务自动启动失败: {e}")
+            logger.warning(tr('server.autoStartFailed', error=e))
 
     def stop_ftp_services(self):
         self.ftp_service.stop()
         self.ftp_start_btn.config(state=tk.NORMAL)
         self.ftp_stop_btn.config(state=tk.DISABLED)
-        self.ftp_status_label.config(text="状态: 已停止")
-        msg = "文件服务已停止"
+        self.ftp_status_label.config(text=tr('server.statusStopped'))
+        msg = tr('server.ftpStopped')
         logger.info(msg)
         self.log_message(msg, logging.INFO)
 
@@ -237,9 +238,9 @@ class ServerTab(ttk.Frame):
         ftp_lines = ""
         if ftp_enabled:
             proto = "FTPS" if ftps_enabled else "FTP"
-            ftp_lines += f"\n  {proto}:      {proto.lower()}://[账户@]{ip_lines}:{ftp_port}  (编码: {ftp_encoding})"
+            ftp_lines += f"\n  {proto}:      {proto.lower()}://{tr('server.accountPlaceholder')}{ip_lines}:{ftp_port}{tr('server.encodingNote', encoding=ftp_encoding)}"
         if sftp_enabled:
-            ftp_lines += f"\n  SFTP:     sftp://[账户@]{ip_lines}:{sftp_port}"
+            ftp_lines += f"\n  SFTP:     sftp://{tr('server.accountPlaceholder')}{ip_lines}:{sftp_port}"
         if tftp_enabled:
             ftp_lines += f"\n  TFTP:     tftp://{ip_lines}:{tftp_port}"
 
@@ -249,27 +250,27 @@ class ServerTab(ttk.Frame):
                 f"\n  HTTPS (SSL): https://localhost:{ssl_port}/" if ssl_enabled else ""
             )
             webui_lines = f"""
-Web 管理面板:
+tr('server.webuiHeader')
   HTTP: http://localhost:{port}/{http_label}
 
-REST API 文档:
-  http://localhost:{port}/api/docs - Swagger 接口文档{(" (HTTPS: https://localhost:" + ssl_port + "/api/docs)") if ssl_enabled else ""}
+tr('server.apiDocsHeader')
+  http://localhost:{port}/api/docs - tr('server.swaggerNote'){(" (HTTPS: https://localhost:" + ssl_port + "/api/docs)") if ssl_enabled else ""}
 
-在浏览器中测试:
-  http://localhost:{port}/ - 管理面板{(" (HTTPS: https://localhost:" + ssl_port + "/)") if ssl_enabled else ""}"""
+tr('server.browserTest')
+  http://localhost:{port}/ - tr('server.adminPanel'){(" (HTTPS: https://localhost:" + ssl_port + "/)") if ssl_enabled else ""}"""
 
-        self.info_label.config(text=f"""DAV 服务:
+        self.info_label.config(text=f"""tr('server.davService')
   CardDAV/CalDAV/WebDAV(DAV): {scheme}://localhost:{port}/{ssl_suffix}
-  原始数据: {scheme}://localhost:{port}/contacts/  {scheme}://localhost:{port}/events/{webui_lines}
+  tr('server.rawData') {scheme}://localhost:{port}/contacts/  {scheme}://localhost:{port}/events/{webui_lines}
 
-文件服务:{ftp_lines}""")
+tr('server.fileServices'){ftp_lines}""")
 
     LEVEL_TAGS = {50: "CRITICAL", 40: "ERROR", 30: "WARNING", 20: "INFO", 10: "DEBUG"}
 
     def start_server(self):
         ok, msg = validate_port(self.port_entry.get())
         if not ok:
-            messagebox.showerror("端口错误", msg, parent=self)
+            messagebox.showerror(tr('server.portError'), msg, parent=self)
             return
         if msg:
             from ui.widgets.toast import Toast
@@ -305,8 +306,8 @@ REST API 文档:
             self.server_thread = threading.Thread(target=self.server_instance.start, daemon=True)
             self.server_thread.start()
         except Exception as e:
-            logger.error(f"服务器启动失败: {e}")
-            self.log_message(f"服务器启动失败: {e}", logging.ERROR)
+            logger.error(tr('server.startFailed', error=e))
+            self.log_message(tr('server.startFailed', error=e), logging.ERROR)
             self.server_instance = None
             return
 
@@ -315,11 +316,11 @@ REST API 文档:
         self.port_entry.config(state=tk.DISABLED)
         self._webui_cb.config(state=tk.DISABLED)
         if protocol == 'https_only':
-            msg = f"服务器已启动 (仅 HTTPS:{int(port)+1})"
+            msg = tr('server.startedHttpsOnly', port=int(port)+1)
         elif protocol == 'http_https' and ssl_enabled:
-            msg = f"服务器已启动 (HTTP:{port} + HTTPS:{int(port)+1})"
+            msg = tr('server.startedBoth', http=port, https=int(port)+1)
         else:
-            msg = f"服务器已启动 (HTTP:{port})"
+            msg = tr('server.startedHttp', port=port)
         logger.info(msg)
         self.log_message(msg, logging.INFO)
         event_bus.publish(EVENT_SERVER_STATE_CHANGED)
@@ -335,7 +336,7 @@ REST API 文档:
             self.stop_btn.config(state=tk.DISABLED)
             self.port_entry.config(state=tk.NORMAL)
             self._webui_cb.config(state=tk.NORMAL)
-            msg = "服务器已停止"
+            msg = tr('server.stopped')
             logger.info(msg)
             self.log_message(msg, logging.INFO)
             event_bus.publish(EVENT_SERVER_STATE_CHANGED)
