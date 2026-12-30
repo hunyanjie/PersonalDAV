@@ -787,6 +787,7 @@
 </template>
 
 <script>
+import { t as tr } from '../i18n.js'
 import { 
   Home, ChevronRight, ChevronUp, ChevronDown, FolderPlus, Upload, 
   RotateCw, AlertCircle, X, Eye, Download, Pencil, Trash2, 
@@ -866,7 +867,7 @@ const EDITOR_LANGUAGES = [
 const ENCODING_LABELS = {
   'utf-8': 'UTF-8',
   'utf-8-sig': 'UTF-8 BOM',
-  'utf-16': 'UTF-16（自动字节序）',
+  'utf-16': tr('msg.utf_16_auto_byte_order'),
   'utf-16-le': 'UTF-16 LE',
   'utf-16-be': 'UTF-16 BE',
   'gb18030': 'ANSI（GB18030）',
@@ -1059,25 +1060,25 @@ export default {
       return path.startsWith('/@')
     },
     videoStatusText() {
-      if (this.videoStatus === 'loading') return '正在读取媒体信息...'
+      if (this.videoStatus === 'loading') return tr('msg.reading_media_info')
       if (this.videoStatus === 'transcode-available') {
         if (this.videoInfo?.ext === '.swf') {
-          return '这是 Flash 文件：安装 Flash 插件或 Ruffle 后可用“Flash 互动模式”运行游戏；转码只输出画面，不能操作。'
+          return tr('msg.this_is_a_flash_file_install_a_flash_plugin_or_r')
         }
-        return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'
+        return tr('msg.this_format_cannot_play_directly_in_the_browser_')
       }
-      if (this.videoTranscoding) return '正在转码，完成后会自动开始播放。首次播放需要一些时间。'
-      if (this.videoStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该格式。'
-      return this.videoStatus || '准备播放...'
+      if (this.videoTranscoding) return tr('msg.transcoding_playback_will_start_automatically_fi')
+      if (this.videoStatus === 'unavailable') return tr('msg.ffmpeg_is_not_installed_on_the_server_this_forma')
+      return this.videoStatus || tr('msg.preparing_playback')
     },
     audioProgress() {
       if (!this.audioDuration || !Number.isFinite(this.audioDuration)) return 0
       return Math.min(100, Math.max(0, (this.audioCurrentTime / this.audioDuration) * 100))
     },
     audioStatusText() {
-      if (this.audioStatus === 'processing' || this.audioTranscoding) return '正在准备音频，完成后会自动开始播放...'
-      if (this.audioStatus === 'transcode-available') return '这个音频格式浏览器无法直接播放，可以转码后播放。'
-      if (this.audioStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该音频。'
+      if (this.audioStatus === 'processing' || this.audioTranscoding) return tr('msg.preparing_audio_playback_will_start_automaticall')
+      if (this.audioStatus === 'transcode-available') return tr('msg.this_audio_format_cannot_play_directly_transcode')
+      if (this.audioStatus === 'unavailable') return tr('msg.ffmpeg_is_not_installed_on_the_server_this_audio')
       return ''
     },
     imgStyle() {
@@ -1292,7 +1293,7 @@ export default {
       try {
         const res = await api.listTrash()
         this.trashItems = res.items || []
-      } catch(e) { window.showToast('加载回收站失败', 'error'); this.trashItems = [] }
+      } catch(e) { window.showToast(tr('msg.failed_to_load_trash'), 'error'); this.trashItems = [] }
     },
     async restoreFromTrash(item) {
       this.doTrashOp(item.uuid, 'restore', item.absolute_path || item.original_path.replace(/^\/+/, ''))
@@ -1304,10 +1305,10 @@ export default {
       try {
         if (op === 'restore') {
           await api.restoreTrash(uuid, targetPath, conflictStrategy)
-          window.showToast('还原成功', 'success')
+          window.showToast(tr('msg.restored'), 'success')
         } else {
           await api.deleteTrashItem(uuid)
-          window.showToast('删除成功', 'success')
+          window.showToast(tr('msg.deleted'), 'success')
         }
         this.loadTrash()
       } catch(e) { 
@@ -1315,7 +1316,7 @@ export default {
           const action = await window.showConfirm({ 
             message: `文件冲突：${e.message || '文件已存在'}，请选择：覆盖(确定) / 重命名(取消)`, 
             type: 'warning',
-            confirmText: '覆盖',
+            confirmText: tr('msg.overwrite'),
             cancelText: '重命名'
           })
           if (action === true) {
@@ -1324,25 +1325,25 @@ export default {
           } else if (action === false) {
             const newPath = await window.showPrompt({ 
               title: "重命名", 
-              message: "请输入新的保存路径", 
+              message: tr('msg.enter_a_new_save_path'), 
               initialValue: targetPath 
             })
             if (newPath) this.doTrashOp(uuid, 'restore', newPath, 'error')
             return
           }
         }
-        window.showToast(op === 'restore' ? '还原失败' : '删除失败', 'error') 
+        window.showToast(op === 'restore' ? tr('msg.restore_failed') : '删除失败', 'error') 
       }
     },
     async purgeTrash() {
       if (!window.showConfirm) { this.doPurge(); return }
-      const ok = await window.showConfirm({ message: '永久清空回收站所有条目？无法恢复！', type: 'danger' })
+      const ok = await window.showConfirm({ message: tr('msg.empty_all_trash_permanently_this_cannot_be_undon'), type: 'danger' })
       if (!ok) return
       try {
         await api.purgeTrash(0)
         this.loadTrash()
-        window.showToast('回收站已清空', 'success')
-      } catch(e) { window.showToast('清空失败', 'error') }
+        window.showToast(tr('msg.trash_emptied'), 'success')
+      } catch(e) { window.showToast(tr('msg.empty_failed'), 'error') }
     },
     toggleSort(field) {
       if (this.sortField === field) this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc'
@@ -1388,14 +1389,14 @@ export default {
           try {
             this._previewSrc = await api.previewFile(item.path)
           } catch(e) {
-            this._previewError = '预览失败：请检查是否已安装 LibreOffice'
+            this._previewError = tr('msg.preview_failed_check_whether_libreoffice_is_inst')
           }
         } else if (mode === 'ask') {
           this.previewSelectorItem = item
           this.showPreviewSelector = true
           return
         } else {
-          this._previewError = '不支持预览该文件类型（可在设置中开启 Office 预览）'
+          this._previewError = tr('msg.preview_not_supported_enable_office_preview_in_s')
         }
         this.previewItem = item
         return
@@ -1408,13 +1409,13 @@ export default {
       try {
         this._previewSrc = await api.previewFile(item.path)
       } catch (e) {
-        this._previewError = '预览失败: ' + (e.message || e)
+        this._previewError = tr('msg.preview_failed') + (e.message || e)
       }
       this.previewItem = item
     },
     onPreviewImageError() {
       this._previewSrc = null
-      this._previewError = '预览失败：浏览器无法显示该图片格式，请下载后查看'
+      this._previewError = tr('msg.preview_failed_browser_cannot_display_this_image')
     },
     async selectPreviewMode(mode) {
       const item = this.previewSelectorItem
@@ -1436,7 +1437,7 @@ export default {
         try {
           this._previewSrc = await api.previewFile(item.path)
         } catch(e) {
-          this._previewError = '预览失败：请检查服务器是否已安装 LibreOffice/ONLYOFFICE'
+          this._previewError = tr('msg.preview_failed_check_whether_libreoffice_onlyoff')
         }
       }
     },
@@ -1464,7 +1465,7 @@ export default {
           this.videoStatus = 'transcode-available'
         }
       } catch (e) {
-        this.videoError = '无法读取媒体信息：' + (e.message || e)
+        this.videoError = tr('msg.cannot_read_media_info') + (e.message || e)
         this.videoStatus = 'error'
       }
     },
@@ -1497,11 +1498,11 @@ export default {
         } else {
           this.videoTranscoding = false
           this.videoStatus = result.status || 'error'
-          this.videoError = result.error || '转码失败'
+          this.videoError = result.error || tr('msg.transcoding_failed')
         }
       } catch (e) {
         this.videoTranscoding = false
-        this.videoError = '转码失败：' + (e.message || e)
+        this.videoError = tr('msg.transcoding_failed#1') + (e.message || e)
         this.videoStatus = 'error'
       }
     },
@@ -1522,7 +1523,7 @@ export default {
             this._videoPoll = null
             this.videoTranscoding = false
             this.videoStatus = result.status
-            this.videoError = result.error || '转码失败'
+            this.videoError = result.error || tr('msg.transcoding_failed')
           }
         } catch (e) { /* 网络抖动时继续轮询 */ }
       }, 1000)
@@ -1551,13 +1552,13 @@ export default {
         hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) {
-            this.videoError = 'HLS 播放失败：' + (data.details || '未知错误')
+            this.videoError = tr('msg.hls_playback_failed') + (data.details || tr('msg.unknown_error'))
             this.videoStatus = 'error'
           }
         })
         this._hls = hls
       } catch (e) {
-        this.videoError = '当前浏览器不支持 HLS 播放，请使用 Chrome/Edge/Safari 或下载文件。'
+        this.videoError = tr('msg.this_browser_does_not_support_hls_use_chrome_edg')
         this.videoStatus = 'error'
       }
     },
@@ -1582,11 +1583,11 @@ export default {
         this.videoMode = ''
         this.videoStatus = 'transcode-available'
         this.videoError = this.videoInfo?.ffmpeg
-          ? '浏览器无法直接播放该编码，自动切换到转码播放。'
-          : '浏览器无法直接播放该编码，服务器未安装 ffmpeg。'
+          ? tr('msg.this_browser_cannot_play_this_codec_switching_to')
+          : tr('msg.this_browser_cannot_play_this_codec_and_ffmpeg_i')
         if (this.videoInfo?.ffmpeg) this.startVideoTranscode()
       } else if (!this.videoError) {
-        this.videoError = '播放失败，请尝试下载文件后播放。'
+        this.videoError = tr('msg.playback_failed_download_and_play_the_file_inste')
       }
     },
     closeVideo() {
@@ -1667,7 +1668,7 @@ export default {
         }
       } catch (e) {
         if (this.audioItem?.path === path) {
-          this.audioError = '无法读取音频信息：' + (e.message || e)
+          this.audioError = tr('msg.cannot_read_audio_info') + (e.message || e)
           this.audioStatus = 'error'
         }
       } finally {
@@ -1714,13 +1715,13 @@ export default {
         })
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) {
-            this.audioError = '音频播放失败：' + (data.details || '未知错误')
+            this.audioError = tr('msg.audio_playback_failed') + (data.details || tr('msg.unknown_error'))
             this.audioStatus = 'error'
           }
         })
         this._audioHls = hls
       } catch (e) {
-        this.audioError = '当前浏览器不支持 HLS 音频播放，请下载后播放。'
+        this.audioError = tr('msg.this_browser_does_not_support_hls_audio_download')
         this.audioStatus = 'error'
       }
     },
@@ -1739,11 +1740,11 @@ export default {
         } else {
           this.audioTranscoding = false
           this.audioStatus = result.status || 'error'
-          this.audioError = result.error || '音频转码失败'
+          this.audioError = result.error || tr('msg.audio_transcoding_failed')
         }
       } catch (e) {
         this.audioTranscoding = false
-        this.audioError = '音频转码失败：' + (e.message || e)
+        this.audioError = tr('msg.audio_transcoding_failed#1') + (e.message || e)
         this.audioStatus = 'error'
       }
     },
@@ -1768,7 +1769,7 @@ export default {
             this._audioPoll = null
             this.audioTranscoding = false
             this.audioStatus = result.status
-            this.audioError = result.error || '音频转码失败'
+            this.audioError = result.error || tr('msg.audio_transcoding_failed')
           }
         } catch (e) { /* 网络抖动时继续轮询 */ }
       }, 1000)
@@ -1803,10 +1804,10 @@ export default {
       if (this.audioMode === 'native' && this.audioInfo?.ffmpeg && !this.audioTranscoding) {
         this.audioMode = ''
         this.audioStatus = 'transcode-available'
-        this.audioError = '浏览器无法直接播放该音频，正在切换到转码播放。'
+        this.audioError = tr('msg.this_browser_cannot_play_this_audio_switching_to')
         this.startAudioTranscode()
       } else if (!this.audioError) {
-        this.audioError = '音频播放失败，请尝试下载后播放。'
+        this.audioError = tr('msg.audio_playback_failed_download_and_play_it_inste')
       }
     },
     setAudioVolume(event) {
@@ -2169,7 +2170,7 @@ export default {
         new RegExp(this.textFind)
         return true
       } catch (e) {
-        window.showToast('正则表达式无效：' + (e.message || e), 'error')
+        window.showToast(tr('msg.invalid_regular_expression#1') + (e.message || e), 'error')
         return false
       }
     },
@@ -2202,7 +2203,7 @@ export default {
         this._syncTextValue()
         this._markTextDirty()
         this._captureSelection()
-      } catch (e) { window.showToast('浏览器不支持撤销操作', 'error') }
+      } catch (e) { window.showToast(tr('msg.browser_does_not_support_undo'), 'error') }
     },
     redoText() {
       if (this.textRedoStack.length) {
@@ -2222,35 +2223,35 @@ export default {
         this._syncTextValue()
         this._markTextDirty()
         this._captureSelection()
-      } catch (e) { window.showToast('浏览器不支持恢复操作', 'error') }
+      } catch (e) { window.showToast(tr('msg.browser_does_not_support_redo'), 'error') }
     },
     async copyText() {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要复制的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_copy_first'), 'info')
       try {
         await navigator.clipboard.writeText(text)
         window.showToast('已复制', 'success')
-      } catch (e) { window.showToast('复制失败，请使用 Ctrl+C', 'error') }
+      } catch (e) { window.showToast(tr('msg.copy_failed_use_ctrl_c'), 'error') }
     },
     async cutText() {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要剪切的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_cut_first'), 'info')
       try {
         await navigator.clipboard.writeText(text)
         this._replaceSelection('')
-        window.showToast('已剪切', 'success')
-      } catch (e) { window.showToast('剪切失败，请使用 Ctrl+X', 'error') }
+        window.showToast(tr('msg.cut'), 'success')
+      } catch (e) { window.showToast(tr('msg.cut_failed_use_ctrl_x'), 'error') }
     },
     async pasteText() {
       try {
         const text = await navigator.clipboard.readText()
         this._replaceSelection(text)
-      } catch (e) { window.showToast('无法读取剪贴板，请使用 Ctrl+V', 'error') }
+      } catch (e) { window.showToast(tr('msg.cannot_read_clipboard_use_ctrl_v'), 'error') }
     },
     deleteSelection() {
       const el = this._textarea()
       if (!el || el.selectionEnd === el.selectionStart) {
-        return window.showToast('请先选中要删除的内容', 'info')
+        return window.showToast(tr('msg.select_content_to_delete_first'), 'info')
       }
       this._replaceSelection('')
     },
@@ -2286,7 +2287,7 @@ export default {
     lowerText() { this._changeCase(false) },
     _changeCase(upper) {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要转换的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_convert_first'), 'info')
       this._replaceSelection(upper ? text.toUpperCase() : text.toLowerCase())
     },
     duplicateLine() {
@@ -2302,7 +2303,7 @@ export default {
       if (block.content[end] === '\n') end += 1
       const length = end - block.lineStart
       this._applyContent(block.content.slice(0, block.lineStart) + block.content.slice(end), block.lineStart, block.lineStart)
-      if (length <= 0) window.showToast('当前行为空', 'info')
+      if (length <= 0) window.showToast(tr('msg.current_line_is_empty'), 'info')
     },
     _moveLine(direction) {
       const block = this._lineBlock()
@@ -2347,7 +2348,7 @@ export default {
       const lines = segment.split('\n')
       const { prefix, suffix } = this._commentStyle()
       const filled = lines.filter(line => line.trim())
-      if (!filled.length) return window.showToast('当前行没有可注释的内容', 'info')
+      if (!filled.length) return window.showToast(tr('msg.nothing_to_comment_on_this_line'), 'info')
       const allCommented = filled.every(line => {
         const text = line.trim()
         return text.startsWith(prefix) && (!suffix || text.endsWith(suffix))
@@ -2373,7 +2374,7 @@ export default {
     async reloadText() {
       if (!this.textItem) return
       if (this.textDirty) {
-        const ok = await window.showConfirm({ message: '当前文件有未保存的修改，重新读取会丢弃这些修改，确定继续？', type: 'danger' })
+        const ok = await window.showConfirm({ message: tr('msg.the_file_has_unsaved_changes_reloading_discards_'), type: 'danger' })
         if (!ok) return
       }
       try {
@@ -2386,8 +2387,8 @@ export default {
         this.textUndoStack = []
         this.textRedoStack = []
         this._syncTextTab()
-        window.showToast('已重新读取文件', 'success')
-      } catch (e) { window.showToast('读取失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.file_reloaded'), 'success')
+      } catch (e) { window.showToast(tr('msg.read_failed') + (e.message || e), 'error') }
     },
 
     // ── Text editor search / view ──
@@ -2417,7 +2418,7 @@ export default {
       const el = this._textarea()
       if (!el) return
       const matches = this._findIndices(this.textContent || '', this.textFind)
-      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      if (!matches.length) return window.showToast(tr('msg.no_matches_found'), 'info')
       const from = el.selectionEnd || 0
       const hit = matches.find(m => m.index >= from) || matches[0]
       el.focus()
@@ -2432,7 +2433,7 @@ export default {
       const el = this._textarea()
       if (!el) return
       const matches = this._findIndices(this.textContent || '', this.textFind)
-      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      if (!matches.length) return window.showToast(tr('msg.no_matches_found'), 'info')
       const from = el.selectionStart || 0
       const before = matches.filter(m => m.end <= from)
       const hit = before.length ? before[before.length - 1] : matches[matches.length - 1]
@@ -2450,7 +2451,7 @@ export default {
     },
     gotoLine() {
       const line = parseInt(this.textGotoLine, 10)
-      if (!Number.isFinite(line) || line < 1) return window.showToast('请输入正确的行号', 'info')
+      if (!Number.isFinite(line) || line < 1) return window.showToast(tr('msg.enter_a_valid_line_number'), 'info')
       this._focusTextarea()
       this.$nextTick(() => {
         const el = this._textarea()
@@ -2488,26 +2489,26 @@ export default {
       try {
         const value = await digestText(this.textContent || '', algorithm)
         this.hashResult = { label: `${algorithm} · 当前内容`, value }
-      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+      } catch (e) { window.showToast(tr('msg.digest_failed') + (e.message || e), 'error') }
     },
     async hashSelection(algorithm) {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要计算的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_hash_first'), 'info')
       try {
         const value = await digestText(text, algorithm)
         this.hashResult = { label: `${algorithm} · 选中内容`, value }
         try {
           await navigator.clipboard.writeText(value)
-          window.showToast('摘要已复制到剪贴板', 'success')
+          window.showToast(tr('msg.digest_copied_to_clipboard'), 'success')
         } catch (e) { /* 浏览器不允许自动复制时保留结果栏 */ }
-      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+      } catch (e) { window.showToast(tr('msg.digest_failed') + (e.message || e), 'error') }
     },
     async copyHashResult() {
       if (!this.hashResult) return
       try {
         await navigator.clipboard.writeText(this.hashResult.value)
         window.showToast('已复制', 'success')
-      } catch (e) { window.showToast('复制失败', 'error') }
+      } catch (e) { window.showToast(tr('msg.copy_failed'), 'error') }
     },
 
     // ── Text editor ──
@@ -2631,7 +2632,7 @@ export default {
         window.showToast('已保存', 'success')
         this.load()
       } catch (e) {
-        window.showToast('保存失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error')
       } finally {
         this.textSaving = false
       }
@@ -2685,12 +2686,12 @@ export default {
       if (!this._validateRegex()) return
       const content = this.textContent || ''
       const matches = this._findIndices(content, this.textFind)
-      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      if (!matches.length) return window.showToast(tr('msg.no_matches_found'), 'info')
       let result
       if (this.textFindRegex) {
         try {
           result = content.replace(new RegExp(this.textFind, this._regexFlags('g')), this.textReplace)
-        } catch (e) { return window.showToast('正则表达式无效', 'error') }
+        } catch (e) { return window.showToast(tr('msg.invalid_regular_expression'), 'error') }
       } else {
         let cursor = 0
         result = ''
@@ -2749,7 +2750,7 @@ export default {
         if (r.names_encrypted && !this.archiveEntries.length) {
           if (pwd) {
             this.archivePasswordTried = true
-            this.archiveError = '密码错误，或压缩包无法读取'
+            this.archiveError = tr('msg.wrong_password_or_archive_cannot_be_read')
           } else {
             this.askArchivePassword('list', null)
           }
@@ -2759,7 +2760,7 @@ export default {
         if (e.status === 401 || e.status === 403 || e.status === 423) {
           if (pwd) {
             this.archivePasswordTried = true
-            this.archiveError = '密码错误，或压缩包无法读取'
+            this.archiveError = tr('msg.wrong_password_or_archive_cannot_be_read')
           } else {
             this.askArchivePassword('list', null)
           }
@@ -2798,7 +2799,7 @@ export default {
         if (pwd) this.rememberArchivePassword(this.archiveItem.path, pwd)
       } catch (e) {
         if (e.status === 401 || e.status === 403 || e.status === 423) {
-          this.askArchivePassword('preview', entry, pwd ? '密码错误，请重试' : '')
+          this.askArchivePassword('preview', entry, pwd ? tr('msg.wrong_password_try_again') : '')
         } else {
           this.archivePreview = { error: e.message || String(e) }
         }
@@ -2819,9 +2820,9 @@ export default {
         this.load()
       } catch (e) {
         if (e.status === 401 || e.status === 403 || e.status === 423) {
-          this.askArchivePassword('extract', entry, pwd ? '密码错误，请重试' : '')
+          this.askArchivePassword('extract', entry, pwd ? tr('msg.wrong_password_try_again') : '')
         } else {
-          window.showToast('提取失败：' + (e.message || e), 'error')
+          window.showToast(tr('msg.extraction_failed') + (e.message || e), 'error')
         }
       }
     },
@@ -2856,12 +2857,12 @@ export default {
       this.cardSaving = true
       try {
         const r = await api.saveCard(this.cardItem.path, this.cardKind, this.cardData, this.cardData.uid || '')
-        window.showToast('卡片已保存', 'success')
+        window.showToast(tr('msg.card_saved'), 'success')
         this.cardData = { ...this.cardData }
         this.load()
         if (r.raw) this.closeCard()
       } catch (e) {
-        window.showToast('保存失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error')
       } finally {
         this.cardSaving = false
       }
@@ -2917,11 +2918,11 @@ export default {
           this.items = res
         } else {
           this.items = []
-          this.errorMsg = '获取文件列表失败：服务器返回格式错误'
+          this.errorMsg = tr('msg.failed_to_list_files_invalid_server_response')
         }
       } catch(e) { 
         this.items = [] 
-        this.errorMsg = '加载文件失败：' + (e.message || '未知错误')
+        this.errorMsg = tr('msg.failed_to_load_files') + (e.message || tr('msg.unknown_error'))
       } finally {
         this.loading = false
       }
@@ -2959,7 +2960,7 @@ export default {
           const action = await window.showConfirm({ 
             message: `"${file.name}" 已存在`, 
             type: 'warning',
-            confirmText: '覆盖',
+            confirmText: tr('msg.overwrite'),
             cancelText: '取消',
             extraText: '重命名',
             showCancel: true
@@ -3009,7 +3010,7 @@ export default {
         this.newFolderName = ''
         this.showNewFolder = false
         this.load()
-      } catch(e) { window.showToast('创建失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.create_failed#1') + (e.message || e), 'error') }
     },
     async openVersions(item) {
       this.versionsItem = item
@@ -3020,7 +3021,7 @@ export default {
         const res = await api.listFileVersions(item.path)
         this.versions = res.versions || []
       } catch (e) {
-        window.showToast?.((e && e.message) || '读取历史版本失败', 'error')
+        window.showToast?.((e && e.message) || tr('msg.failed_to_load_versions'), 'error')
       } finally { this.versionsLoading = false }
     },
     fileVersionUrl(id) {
@@ -3030,17 +3031,17 @@ export default {
       if (!await window.showConfirm({ message: `确定把 ${this.versionsItem?.name} 还原到这个历史版本吗？当前内容会先自动备份。`, type: 'warning' })) return
       try {
         await api.restoreFileVersion(v.id, this.versionsItem.path)
-        window.showToast?.('已还原历史版本', 'success')
+        window.showToast?.(tr('msg.version_restored'), 'success')
         await this.openVersions(this.versionsItem)
         await this.load()
-      } catch (e) { window.showToast?.((e && e.message) || '还原失败', 'error') }
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.restore_failed'), 'error') }
     },
     async deleteVersion(v) {
-      if (!await window.showConfirm({ message: '确定删除这个历史版本吗？此操作不可恢复。', type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.delete_this_version_this_cannot_be_undone'), type: 'danger' })) return
       try {
         await api.deleteFileVersion(v.id)
         this.versions = this.versions.filter(x => x.id !== v.id)
-        window.showToast?.('历史版本已删除', 'success')
+        window.showToast?.(tr('msg.version_deleted'), 'success')
       } catch (e) { window.showToast?.((e && e.message) || '删除失败', 'error') }
     },
     openShareCreate(item) {
@@ -3061,7 +3062,7 @@ export default {
           max_uses: this.shareForm.max_uses ? Number(this.shareForm.max_uses) : null,
         }
         this.shareCreated = await api.createShare(data)
-      } catch (e) { window.showToast?.((e && e.message) || '创建分享失败', 'error') }
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.failed_to_create_share'), 'error') }
       finally { this.shareCreating = false }
     },
     shareFullUrl(link) {
@@ -3072,24 +3073,24 @@ export default {
     async copyText(text) {
       try {
         await navigator.clipboard.writeText(text)
-        window.showToast?.('已复制链接', 'success')
-      } catch { window.showToast?.('复制失败，请手动复制', 'error') }
+        window.showToast?.(tr('msg.link_copied'), 'success')
+      } catch { window.showToast?.(tr('msg.copy_failed_copy_manually'), 'error') }
     },
     async openShareManager() {
       this.shareManagerOpen = true
       this.shareManagerLoading = true
       try {
         this.shares = await api.listShares()
-      } catch (e) { window.showToast?.((e && e.message) || '读取分享失败', 'error') }
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.failed_to_load_shares'), 'error') }
       finally { this.shareManagerLoading = false }
     },
     async revokeShare(s) {
-      if (!await window.showConfirm({ message: '确定撤销这个分享链接吗？撤销后链接立即失效。', type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.revoke_this_share_link_it_will_stop_working_imme'), type: 'danger' })) return
       try {
         await api.revokeShare(s.id)
         this.shares = this.shares.filter(x => x.id !== s.id)
-        window.showToast?.('分享已撤销', 'success')
-      } catch (e) { window.showToast?.((e && e.message) || '撤销失败', 'error') }
+        window.showToast?.(tr('msg.share_revoked'), 'success')
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.undo_failed'), 'error') }
     },
     startRename(item) {
       this.renaming = item; this.renameName = item.name
@@ -3144,14 +3145,14 @@ export default {
         await api.renameFile(this.renaming.path, newName)
         this.renaming = null; this.renameName = ''
         this.load()
-      } catch(e) { window.showToast('重命名失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.rename_failed') + (e.message || e), 'error') }
     },
     async doDelete(item) {
       if (!await window.showConfirm({ message: `确认删除 ${item.name}？此操作无法撤销。`, type: 'danger' })) return
       try { 
         await api.deleteFile(item.path)
         this.load() 
-      } catch(e) { window.showToast('删除失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.delete_failed#1') + (e.message || e), 'error') }
     },
     formatSize(s) {
       if (!s) return '0 B'
@@ -3212,7 +3213,7 @@ export default {
           const action = await window.showConfirm({ 
             message: `"${file.name}" 已存在`, 
             type: 'warning',
-            confirmText: '覆盖',
+            confirmText: tr('msg.overwrite'),
             cancelText: '取消',
             extraText: '重命名',
             showCancel: true

@@ -194,6 +194,7 @@
 </template>
 
 <script>
+import { t as tr } from '../i18n.js'
 import { Save, MapPin, Pencil, X, Sparkles } from 'lucide-vue-next'
 import api from '../api.js'
 
@@ -319,7 +320,7 @@ export default {
                 if (m) triggerValue = parseInt(m[1]||'0')*60 + parseInt(m[2]||'0')
               }
               return { action: r.ACTION || 'DISPLAY', triggerType, triggerValue, triggerUnit,
-                triggerDesc: (triggerType === 'before' ? '提前' : '延后') + triggerValue + '分钟' }
+                triggerDesc: (triggerType === 'before' ? tr('msg.before') : tr('msg.after')) + triggerValue + '分钟' }
             }),
             repeatType: '不重复', repeatInterval: 1, repeatByDay: 'MO', repeatByMonthDay: 1,
             repeatEnd: '永不结束', repeatCount: 5, repeatUntil: '', exdates: e.exdates || [],
@@ -362,7 +363,7 @@ export default {
 
     async suggestTimes() {
       const base = this.form.dtstart ? new Date(this.form.dtstart) : new Date()
-      if (isNaN(base.getTime())) return window.showToast('请先填写开始时间', 'warning')
+      if (isNaN(base.getTime())) return window.showToast(tr('msg.enter_start_time_first'), 'warning')
       const from = `${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,'0')}-${String(base.getDate()).padStart(2,'0')}`
       const endDate = new Date(base)
       endDate.setDate(endDate.getDate() + 6)
@@ -378,9 +379,9 @@ export default {
       try {
         const res = await api.suggestEventTimes({ date_from: from, date_to: to, duration, limit: 6 })
         this.suggestions = res.items || []
-        if (!this.suggestions.length) window.showToast('未来一周没有找到足够的空闲时间', 'info')
+        if (!this.suggestions.length) window.showToast(tr('msg.no_sufficient_free_time_found_in_the_next_week'), 'info')
       } catch (e) {
-        window.showToast(e.message || '获取推荐时间失败', 'error')
+        window.showToast(e.message || tr('msg.failed_to_get_suggested_times'), 'error')
       } finally {
         this.suggesting = false
       }
@@ -389,14 +390,14 @@ export default {
       this.form.dtstart = slot.start.replace(' ', 'T')
       this.form.dtend = slot.end.replace(' ', 'T')
       this.suggestions = []
-      window.showToast('已填入推荐时间', 'success')
+      window.showToast(tr('msg.suggested_time_filled_in'), 'success')
     },
 
     async save() {
-      if (!this.form.summary || !this.form.dtstart || !this.form.dtend) return window.showToast('请填写完整必填信息', 'warning')
+      if (!this.form.summary || !this.form.dtstart || !this.form.dtend) return window.showToast(tr('msg.fill_in_all_required_fields'), 'warning')
       const start = new Date(this.form.dtstart)
       const end = new Date(this.form.dtend)
-      if (start > end) return window.showToast('结束时间不能早于开始时间', 'warning')
+      if (start > end) return window.showToast(tr('msg.end_time_cannot_be_earlier_than_start_time'), 'warning')
       this.saving = true
       try {
         const freqMap = { '每日':'DAILY','每周':'WEEKLY','每月':'MONTHLY','每年':'YEARLY' }
@@ -432,14 +433,14 @@ export default {
         }
         if (this.isNew) {
           await api.createEvent(data)
-          window.showToast('日程创建成功', 'success')
+          window.showToast(tr('msg.event_created'), 'success')
         } else {
           await api.updateEvent(this.loadedUid, data)
-          window.showToast('日程已更新', 'success')
+          window.showToast(tr('msg.event_updated'), 'success')
         }
         if (this.isModal) this.$emit('save')
         else this.$router.push('/calendar')
-      } catch(e) { window.showToast('保存失败: ' + (e.message || e), 'error') } finally { this.saving = false }
+      } catch(e) { window.showToast(tr('msg.saveFailedPrefix') + (e.message || e), 'error') } finally { this.saving = false }
     },
 
     addReminder() {
@@ -508,7 +509,7 @@ export default {
       })
     },
     addExdate() {
-      if (!this.exdateInput) return window.showToast('请选择例外日期', 'warning')
+      if (!this.exdateInput) return window.showToast(tr('msg.select_an_exception_date'), 'warning')
       if (!this.form.exdates.includes(this.exdateInput)) this.form.exdates.push(this.exdateInput)
       this.exdateInput = ''
     },

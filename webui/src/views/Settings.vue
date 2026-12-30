@@ -712,14 +712,14 @@ import { getLocale, setLocale, setFallback, i18nState } from '../i18n.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [
-  { name: '经典蓝', h: 210, s: 88, l: 52 },
-  { name: '深海蓝', h: 220, s: 85, l: 42 },
-  { name: '翡翠绿', h: 150, s: 80, l: 45 },
-  { name: '森林绿', h: 130, s: 75, l: 38 },
-  { name: '日落橙', h: 25, s: 90, l: 55 },
-  { name: '烈焰红', h: 0, s: 85, l: 55 },
-  { name: '薰衣紫', h: 265, s: 82, l: 58 },
-  { name: '樱花粉', h: 340, s: 80, l: 60 },
+  { name: tr('msg.classic_blue'), h: 210, s: 88, l: 52 },
+  { name: tr('msg.deep_sea_blue'), h: 220, s: 85, l: 42 },
+  { name: tr('msg.emerald_green'), h: 150, s: 80, l: 45 },
+  { name: tr('msg.forest_green'), h: 130, s: 75, l: 38 },
+  { name: tr('msg.sunset_orange'), h: 25, s: 90, l: 55 },
+  { name: tr('msg.flame_red'), h: 0, s: 85, l: 55 },
+  { name: tr('msg.lavender'), h: 265, s: 82, l: 58 },
+  { name: tr('msg.cherry_pink'), h: 340, s: 80, l: 60 },
 ]
 
 const REMINDER_OPTION_KEYS = {"15分钟前": "ui.15_minutes_before", "1天前": "ui.1_day_before", "1天前上午9点": "ui.9_am_1_day_before", "1小时前": "ui.1_hour_before", "2天前": "ui.2_days_before", "2天前上午9点": "ui.9_am_2_days_before", "2小时前": "ui.2_hours_before", "30分钟前": "ui.30_minutes_before", "3天前上午9点": "ui.9_am_3_days_before", "5分钟前": "ui.5_minutes_before", "5天前上午9点": "ui.9_am_5_days_before", "7天前": "ui.7_days_before", "7天前上午9点": "ui.9_am_7_days_before", "当天上午9点": "ui.9_am_on_the_day", "日程发生时": "ui.when_event_starts"}
@@ -779,18 +779,18 @@ export default {
   data: () => ({
     activeSection: 'server',
     sections: [
-      { id: 'server', label: '核心配置', iconComp: 'Server' },
-      { id: 'app', label: '通用选项', iconComp: 'Sliders' },
-      { id: 'mounts', label: '文件挂载', iconComp: 'FolderTree' },
-      { id: 'media', label: '媒体工具', iconComp: 'Film' },
-      { id: 'plugins', label: '插件', iconComp: 'Puzzle' },
-      { id: 'backup', label: '备份', iconComp: 'Download' },
-      { id: 'reminders', label: '提醒设置', iconComp: 'Bell' },
-      { id: 'apple-config', label: 'Apple 配置', iconComp: 'Smartphone' },
-      { id: 'mcp', label: 'AI 服务', iconComp: 'Bot' },
-      { id: 'logs', label: '安全审计', iconComp: 'ShieldCheck' },
-      { id: 'syslogs', label: '系统日志', iconComp: 'Terminal' },
-      { id: 'theme', label: '视觉主题', iconComp: 'Palette' },
+      { id: 'server', label: tr('msg.core_config'), iconComp: 'Server' },
+      { id: 'app', label: tr('msg.general'), iconComp: 'Sliders' },
+      { id: 'mounts', label: tr('msg.file_mounts'), iconComp: 'FolderTree' },
+      { id: 'media', label: tr('msg.media_tools'), iconComp: 'Film' },
+      { id: 'plugins', label: tr('msg.plugins'), iconComp: 'Puzzle' },
+      { id: 'backup', label: tr('msg.backup'), iconComp: 'Download' },
+      { id: 'reminders', label: tr('msg.reminders'), iconComp: 'Bell' },
+      { id: 'apple-config', label: tr('msg.apple_config'), iconComp: 'Smartphone' },
+      { id: 'mcp', label: tr('msg.ai_service'), iconComp: 'Bot' },
+      { id: 'logs', label: tr('msg.audit_log'), iconComp: 'ShieldCheck' },
+      { id: 'syslogs', label: tr('msg.system_log'), iconComp: 'Terminal' },
+      { id: 'theme', label: tr('msg.appearance'), iconComp: 'Palette' },
     ],
     serverConfig: {},
     settings: {},
@@ -974,7 +974,7 @@ export default {
     changeLocale(event) {
       setLocale(event.target.value)
       this.locale = getLocale()
-      window.showToast(this.locale === 'en' ? 'Language changed' : '语言已切换', 'success')
+      window.showToast(this.locale === 'en' ? 'Language changed' : tr('msg.language_changed'), 'success')
     },
     changeFallback(mode) {
       setFallback(mode)
@@ -989,8 +989,8 @@ export default {
     async saveBackupField(key, value) {
       try {
         await api.updateSetting(key, String(value ?? ''))
-        window.showToast('备份设置已保存', 'success')
-      } catch (e) { window.showToast('保存失败：' + ((e && e.message) || e), 'error') }
+        window.showToast(tr('msg.backup_settings_saved'), 'success')
+      } catch (e) { window.showToast(tr('msg.save_failed#1') + ((e && e.message) || e), 'error') }
     },
     async saveBackupPassword(key, value) {
       if (!value) return
@@ -1000,30 +1000,30 @@ export default {
         else if (key === 'backup_webdav_password') { this.backupWebdavPasswordSet = true; this.backupForm.webdav_password = '' }
         else if (key === 'backup_ftp_password') { this.backupFtpPasswordSet = true; this.backupForm.ftp_password = '' }
         else if (key === 'backup_sftp_password') { this.backupSftpPasswordSet = true; this.backupForm.sftp_password = '' }
-        window.showToast('备份密码已保存', 'success')
-      } catch (e) { window.showToast('保存失败：' + ((e && e.message) || e), 'error') }
+        window.showToast(tr('msg.backup_password_saved'), 'success')
+      } catch (e) { window.showToast(tr('msg.save_failed#1') + ((e && e.message) || e), 'error') }
     },
     async restoreBackupFile(f) {
       const ok = await window.showConfirm({
-        title: '从备份还原',
+        title: tr('msg.restore_from_backup'),
         message: `确定从「${f.name}」恢复数据库和附件吗？当前数据会被覆盖，建议先立即备份一次。`,
         type: 'danger', confirmText: '还原',
       })
       if (!ok) return
       try {
         await api.restoreBackup(f.name, '')
-        window.showToast('数据已从备份恢复，正在刷新...', 'success')
+        window.showToast(tr('msg.data_restored_from_backup_refreshing'), 'success')
         setTimeout(() => location.reload(), 800)
-      } catch (e) { window.showToast('还原失败：' + ((e && e.message) || e), 'error') }
+      } catch (e) { window.showToast(tr('msg.restore_failed#1') + ((e && e.message) || e), 'error') }
     },
     async runBackupNow() {
       this.backupRunning = true
       try {
         const res = await api.runBackup()
-        if (res.error) window.showToast('备份失败：' + res.error, 'error')
-        else window.showToast(res.skipped ? '数据没有变化，已跳过' : '备份完成', 'success')
+        if (res.error) window.showToast(tr('msg.backup_failed') + res.error, 'error')
+        else window.showToast(res.skipped ? tr('msg.no_changes_skipped') : tr('msg.backup_complete'), 'success')
         await this.loadBackupStatus()
-      } catch (e) { window.showToast('备份失败：' + ((e && e.message) || e), 'error') }
+      } catch (e) { window.showToast(tr('msg.backup_failed') + ((e && e.message) || e), 'error') }
       finally { this.backupRunning = false }
     },
     async loadPlugins() {
@@ -1032,23 +1032,23 @@ export default {
         const res = await api.listPlugins()
         this.plugins = res.plugins || []
       } catch (e) {
-        window.showToast('读取插件列表失败：' + ((e && e.message) || e), 'error')
+        window.showToast(tr('msg.failed_to_load_plugins') + ((e && e.message) || e), 'error')
       } finally { this.pluginsLoading = false }
     },
     async togglePlugin(p) {
       try {
         if (p.enabled) await api.disablePlugin(p.id)
         else await api.enablePlugin(p.id)
-        window.showToast(p.enabled ? '插件已停用' : '插件已启用', 'success')
+        window.showToast(p.enabled ? tr('msg.plugin_disabled') : tr('msg.plugin_enabled'), 'success')
         await this.loadPlugins()
       } catch (e) { window.showToast((e && e.message) || '操作失败', 'error') }
     },
     async reloadPlugin(p) {
       try {
         await api.reloadPlugin(p.id)
-        window.showToast('插件已重载', 'success')
+        window.showToast(tr('msg.plugin_reloaded'), 'success')
         await this.loadPlugins()
-      } catch (e) { window.showToast((e && e.message) || '重载失败', 'error') }
+      } catch (e) { window.showToast((e && e.message) || tr('msg.reload_failed'), 'error') }
     },
     async loadFFmpeg() {
       this.ffmpegChecking = true
@@ -1074,8 +1074,8 @@ export default {
           this.ffmpegInstalling = state === 'downloading'
           if (state === 'ready' || state === 'error' || state === 'unsupported') {
             clearInterval(this._ffmpegTimer)
-            if (state === 'ready') window.showToast('ffmpeg 已就绪，可以转码播放视频了', 'success')
-            if (state === 'error') window.showToast('ffmpeg 下载失败：' + (st.install.error || ''), 'error')
+            if (state === 'ready') window.showToast(tr('msg.ffmpeg_is_ready_video_transcoding_is_available'), 'success')
+            if (state === 'error') window.showToast(tr('msg.ffmpeg_download_failed') + (st.install.error || ''), 'error')
           }
         } catch(e) {
           clearInterval(this._ffmpegTimer)
@@ -1093,22 +1093,22 @@ export default {
         else await this.loadFFmpeg()
       } catch(e) {
         this.ffmpegInstalling = false
-        window.showToast('启动下载失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.failed_to_start_download') + (e.message || e), 'error')
       }
     },
     async saveFFmpegPath() {
       try {
         await api.updateSetting('ffmpeg_path', this.ffmpegPath.trim())
         await this.loadFFmpeg()
-        window.showToast('ffmpeg 路径已保存并检测', 'success')
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.ffmpeg_path_saved_and_checked'), 'success')
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     async saveFFmpegAutoDownload() {
       try {
         await api.updateSetting('ffmpeg_auto_download', this.ffmpegAutoDownload ? 'True' : 'False')
         await this.loadFFmpeg()
-        window.showToast(this.ffmpegAutoDownload ? '已开启自动下载' : '已关闭自动下载', 'success')
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+        window.showToast(this.ffmpegAutoDownload ? tr('msg.auto_download_enabled') : tr('msg.auto_download_disabled'), 'success')
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     loadReminderSettings(raw) {
       const parse = v => String(v || '').split(';').map(s => s.trim()).filter(Boolean)
@@ -1122,25 +1122,25 @@ export default {
       if (!wanted) {
         await setBrowserNotificationsEnabled(false)
         this.browserNotificationsEnabled = false
-        window.showToast('已关闭浏览器通知', 'info')
+        window.showToast(tr('msg.browser_notifications_disabled'), 'info')
         return
       }
       if (!('Notification' in window)) {
         event.target.checked = false
-        window.showToast('当前浏览器不支持系统通知', 'warning')
+        window.showToast(tr('msg.this_browser_does_not_support_system_notificatio'), 'warning')
         return
       }
       const result = await setBrowserNotificationsEnabled(true)
       if (result === 'granted') {
         this.browserNotificationsEnabled = true
-        window.showToast('浏览器日程提醒已开启', 'success')
+        window.showToast(tr('msg.browser_reminders_enabled'), 'success')
       } else {
         await setBrowserNotificationsEnabled(false)
         this.browserNotificationsEnabled = false
         event.target.checked = false
         const message = result === 'denied'
-          ? '浏览器已拒绝通知权限，请在浏览器设置中允许此网站通知'
-          : '没有获得浏览器通知权限'
+          ? tr('msg.browser_denied_notification_permission_allow_it_')
+          : tr('msg.browser_notification_permission_not_granted')
         window.showToast(message, 'warning')
       }
     },
@@ -1151,8 +1151,8 @@ export default {
         await api.updateSetting('preset_allday_reminders', join(this.reminderAlldayPresets))
         await api.updateSetting('default_reminders', join(this.defaultReminders))
         await api.updateSetting('default_allday_reminders', join(this.defaultAlldayReminders))
-        window.showToast('提醒设置已保存', 'success')
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.reminder_settings_saved'), 'success')
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     async loadLogs() {
       try { this.authLogs = await api.authLogs(30) } catch(e) {}
@@ -1164,10 +1164,10 @@ export default {
     },
     async createApiToken() {
       const scopes = this.tokenFormScopes
-      if (!scopes.length) return window.showToast('请至少选择一个权限', 'warning')
+      if (!scopes.length) return window.showToast(tr('msg.select_at_least_one_scope'), 'warning')
       let expires_at = ''
       if (this.tokenFormExpires === 'custom') {
-        if (!this.tokenFormCustomDate) return window.showToast('请选择自定义过期日期', 'warning')
+        if (!this.tokenFormCustomDate) return window.showToast(tr('msg.choose_custom_expiry_date'), 'warning')
         expires_at = this.tokenFormCustomDate + 'T23:59:59'
       } else if (this.tokenFormExpires) {
         const d = new Date()
@@ -1178,15 +1178,15 @@ export default {
         const res = await api.createApiToken(this.tokenFormScopes, this.tokenFormNote, expires_at)
         this.newTokenResult = res
         this.loadApiTokens()
-      } catch(e) { window.showToast('创建失败: ' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.create_failed') + (e.message || e), 'error') }
     },
     async deleteApiToken(id) {
-      if (!await window.showConfirm({ message: '确定删除此令牌?', type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.delete_this_token'), type: 'danger' })) return
       try {
         await api.deleteApiToken(id)
         this.loadApiTokens()
-        window.showToast('令牌已删除', 'success')
-      } catch(e) { window.showToast('删除失败: ' + (e.message || e), 'error') }
+        window.showToast(tr('msg.token_deleted'), 'success')
+      } catch(e) { window.showToast(tr('msg.delete_failed') + (e.message || e), 'error') }
     },
     startEditTokenNote(t) {
       this.editingTokenId = t.id
@@ -1200,14 +1200,14 @@ export default {
         await api.updateTokenNote(id, this.editingTokenNote)
         this.editingTokenId = null
         this.loadApiTokens()
-        window.showToast('备注已更新', 'success')
-      } catch(e) { window.showToast('更新失败: ' + (e.message || e), 'error') }
+        window.showToast(tr('msg.note_updated'), 'success')
+      } catch(e) { window.showToast(tr('msg.update_failed') + (e.message || e), 'error') }
     },
     copyToken(raw) {
       navigator.clipboard.writeText(raw).then(() => {
         window.showToast('已复制', 'success')
       }).catch(() => {
-        window.showToast('复制失败', 'error')
+        window.showToast(tr('msg.copy_failed'), 'error')
       })
     },
     closeTokenDialog() {
@@ -1234,7 +1234,7 @@ export default {
       let val = this.editValue
       if (def.inputType === 'number') {
         const n = parseInt(val)
-        if (isNaN(n)) return window.showToast('请输入数字', 'warning')
+        if (isNaN(n)) return window.showToast(tr('msg.enter_a_number'), 'warning')
         if (def.min !== undefined && n < def.min) return window.showToast(`最小值: ${def.min}`, 'warning')
         if (def.max !== undefined && n > def.max) return window.showToast(`最大值: ${def.max}`, 'warning')
         val = String(n)
@@ -1277,14 +1277,14 @@ export default {
         this.showMountForm = false
         this.editingMount = null
         await this.loadMounts()
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     async doDeleteMount(name) {
       if (!await window.showConfirm({ message: `确认删除挂载点「${name}」？`, type: 'danger' })) return
       try {
         await api.deleteMount(name)
         await this.loadMounts()
-      } catch(e) { window.showToast('删除失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.delete_failed#1') + (e.message || e), 'error') }
     },
 
     // Theme
@@ -1349,8 +1349,8 @@ export default {
       try {
         const host = this.appleConfigHost || window.location.hostname || 'localhost'
         await api.downloadAppleConfig(host)
-        window.showToast('配置已下载，在 iPhone/iPad 上用 Safari 打开', 'success')
-      } catch(e) { window.showToast('下载失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.config_downloaded_open_it_in_safari_on_iphone_ip'), 'success')
+      } catch(e) { window.showToast(tr('msg.download_failed') + (e.message || e), 'error') }
     },
     async loadAppleConfigQr() {
       this.appleQrLoading = true
@@ -1359,7 +1359,7 @@ export default {
         if (this.appleConfigQr) URL.revokeObjectURL(this.appleConfigQr)
         this.appleConfigQr = await api.appleConfigQr(host)
       } catch(e) {
-        window.showToast('二维码生成失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.qr_code_generation_failed') + (e.message || e), 'error')
       } finally {
         this.appleQrLoading = false
       }
