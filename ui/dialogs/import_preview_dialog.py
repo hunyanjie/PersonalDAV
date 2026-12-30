@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox
 from ui.tabs.base_tab import BaseTreeTab
@@ -40,7 +41,7 @@ class CompareDialog(tk.Toplevel):
     """重复条目对比对话框 - 左列表 + 左右双栏对比 + 颜色标记差异"""
     def __init__(self, parent, items):
         super().__init__(parent)
-        self.title("对比重复条目")
+        self.title(tr('ip.compareTitle'))
         # self.geometry("1100x650")
         self.transient(parent)
         self.grab_set()
@@ -131,17 +132,17 @@ class CompareDialog(tk.Toplevel):
         uid = self.items[0]['uid']
         header = ttk.Frame(self)
         header.pack(fill=tk.X, padx=10, pady=(10, 0))
-        ttk.Label(header, text=f"⚠ 发现 {len(self.items)} 个条目使用了相同的 UID:",
+        ttk.Label(header, text=tr('ip.dupeWarning', n=len(self.items)),
                  font=('', 10, 'bold')).pack(anchor='w')
         ttk.Label(header, text=f"  {uid}", foreground='blue').pack(anchor='w')
-        ttk.Label(header, text="左右对比各版本差异，切换下拉菜单或点击左侧列表选择版本。",
+        ttk.Label(header, text=tr('ip.compareHint'),
                  foreground='gray').pack(anchor='w', pady=(2, 0))
 
         main_pane = ttk.PanedWindow(self, orient=tk.HORIZONTAL)
         main_pane.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
         # === 左侧: 条目列表 ===
-        left_panel = ttk.LabelFrame(main_pane, text="重复条目列表 (点击切换左侧)")
+        left_panel = ttk.LabelFrame(main_pane, text=tr('ip.dupList'))
         left_inner = ttk.Frame(left_panel)
         left_inner.pack(fill=tk.BOTH, expand=True)
         left_inner.grid_columnconfigure(0, weight=1, minsize=30)
@@ -182,30 +183,30 @@ class CompareDialog(tk.Toplevel):
         self.right_combo.pack(side=tk.LEFT)
         self.right_combo.bind('<<ComboboxSelected>>', lambda e: self._on_combo('right'))
 
-        ttk.Button(sel_bar, text="⇄ 交换", command=self._swap).pack(side=tk.LEFT, padx=8)
+        ttk.Button(sel_bar, text=tr('ip.swap'), command=self._swap).pack(side=tk.LEFT, padx=8)
 
         # 双栏文本
         compare_pane = ttk.PanedWindow(right_area, orient=tk.HORIZONTAL)
         compare_pane.pack(fill=tk.BOTH, expand=True)
 
-        left_label = f"左侧 — {self.items[0]['title']}"
+        left_label = tr('ip.left', title=self.items[0]['title'])
         self.left_panel, self.left_text = self._make_text_panel(compare_pane, left_label)
         compare_pane.add(self.left_panel, weight=1)
 
-        right_label = f"右侧 — {self.items[self._sel_right]['title']}"
+        right_label = tr('ip.right', title=self.items[self._sel_right]['title'])
         self.right_panel, self.right_text = self._make_text_panel(compare_pane, right_label)
         compare_pane.add(self.right_panel, weight=1)
 
         # 图例 + 关闭
         bottom = ttk.Frame(self)
         bottom.pack(fill=tk.X, padx=10, pady=5)
-        ttk.Label(bottom, text="图例:  ", font=('', 9, 'bold')).pack(side=tk.LEFT)
-        for bg, label in [('#BBE8FF', '仅此条目有'), ('#FFEE88', '内容有差异'),
-                          ('#666666', '完全相同'), ('#999999', '结构行')]:
+        ttk.Label(bottom, text=tr('ip.legend'), font=('', 9, 'bold')).pack(side=tk.LEFT)
+        for bg, label in [('#BBE8FF', tr('ip.legendOnly')), ('#FFEE88', tr('ip.legendDiff')),
+                          ('#666666', tr('ip.legendSame')), ('#999999', tr('ip.legendStruct'))]:
             lbl = tk.Label(bottom, text="  ", bg=bg, width=2, borderwidth=1, relief=tk.SOLID)
             lbl.pack(side=tk.LEFT, padx=(0, 3))
             ttk.Label(bottom, text=label).pack(side=tk.LEFT, padx=(0, 12))
-        ttk.Button(bottom, text="关闭", command=self.destroy).pack(side=tk.RIGHT)
+        ttk.Button(bottom, text=tr('ip.close'), command=self.destroy).pack(side=tk.RIGHT)
 
     # === 事件处理 ===
     def _on_list_select(self, event):
@@ -238,7 +239,7 @@ class CompareDialog(tk.Toplevel):
             txt, idx, panel = self.left_text, self._sel_left, self.left_panel
         else:
             txt, idx, panel = self.right_text, self._sel_right, self.right_panel
-        panel.configure(text=f"{'左侧' if side == 'left' else '右侧'} — {self.items[idx]['title']}")
+        panel.configure(text=(tr('ip.left', title=self.items[idx]['title']) if side == 'left' else tr('ip.right', title=self.items[idx]['title'])))
         txt.config(state=tk.NORMAL)
         txt.delete('1.0', tk.END)
         for line, status in self.analysis[idx]:
@@ -248,7 +249,7 @@ class CompareDialog(tk.Toplevel):
 
 class ImportPreviewFrame(BaseTreeTab):
     COLUMNS = ("selected", "uid", "title", "status")
-    HEADINGS = {"selected": "✓", "uid": "ID", "title": "标题/姓名", "status": "状态"}
+    HEADINGS = {'selected': '✓', 'uid': 'ID', 'title': tr('ip.headTitle'), 'status': tr('ip.headStatus')}
 
     def __init__(self, parent, items, on_change=None):
         super().__init__(parent)
@@ -261,7 +262,7 @@ class ImportPreviewFrame(BaseTreeTab):
         return widths.get(col, 100)
 
     def _build_tree(self):
-        f = ttk.LabelFrame(self, text="操作提示: 点击✓勾选/取消 | 表头✓全选 | 双击行查看详情 | 右键切换覆盖/重置UID")
+        f = ttk.LabelFrame(self, text=tr('ip.tips'))
         f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         self.setup_treeview(f, on_edit_callback=lambda: None)
         self.tree.bind('<Double-1>', self._on_double_click)
@@ -293,11 +294,11 @@ class ImportPreviewFrame(BaseTreeTab):
     def _status_text(self, it):
         action = it.get('_action', 'new')
         if action == 'new':
-            return "新条目"
-        label = "重复" if it.get('has_dup') else "已存在"
+            return tr('ip.newItem')
+        label = tr('ip.duplicate') if it.get('has_dup') else tr('ip.existing')
         if action == 'overwrite':
-            return f"{label}(覆盖)"
-        return f"{label}(重置)"
+            return tr('ip.overwriteSuffix', label=label)
+        return tr('ip.resetSuffix', label=label)
 
     def _set_item_checkbox(self, iid, value):
         vals = list(self.tree.item(iid, 'values'))
@@ -349,8 +350,8 @@ class ImportPreviewFrame(BaseTreeTab):
             existing_raw = EventService().get_by_uid(uid)
             if existing_raw is not None:
                 cmp_items = [
-                    {"uid": uid, "title": f"{it['title']} (导入)", "raw": it['raw']},
-                    {"uid": uid, "title": f"{it['title']} (数据库)", "raw": existing_raw},
+                    {"uid": uid, "title": tr('ip.importTag', title=it['title']), "raw": it['raw']},
+                    {"uid": uid, "title": tr('ip.dbTag', title=it['title']), "raw": existing_raw},
                 ]
                 CompareDialog(self.winfo_toplevel(), cmp_items)
                 return
@@ -358,8 +359,8 @@ class ImportPreviewFrame(BaseTreeTab):
             existing_raw = ContactService().get_by_uid(uid)
             if existing_raw is not None:
                 cmp_items = [
-                    {"uid": uid, "title": f"{it['title']} (导入)", "raw": it['raw']},
-                    {"uid": uid, "title": f"{it['title']} (数据库)", "raw": existing_raw},
+                    {"uid": uid, "title": tr('ip.importTag', title=it['title']), "raw": it['raw']},
+                    {"uid": uid, "title": tr('ip.dbTag', title=it['title']), "raw": existing_raw},
                 ]
                 CompareDialog(self.winfo_toplevel(), cmp_items)
                 return
@@ -377,8 +378,8 @@ class ImportPreviewFrame(BaseTreeTab):
         if it.get('_action') == 'new':
             return
         menu = tk.Menu(self, tearoff=0)
-        menu.add_command(label="覆盖更新 (保留原UID)", command=lambda: self._set_action(it, iid, 'overwrite'))
-        menu.add_command(label="重置UID (作为新条目)", command=lambda: self._set_action(it, iid, 'new_uid'))
+        menu.add_command(label=tr('ip.menuOverwrite'), command=lambda: self._set_action(it, iid, 'overwrite'))
+        menu.add_command(label=tr('ip.menuReset'), command=lambda: self._set_action(it, iid, 'new_uid'))
         menu.tk_popup(event.x_root, event.y_root)
         menu.grab_release()
 
@@ -436,7 +437,7 @@ class ImportPreviewFrame(BaseTreeTab):
 class ImportPreviewDialog(tk.Toplevel):
     def __init__(self, parent, import_type, on_import_callback=None, items=None):
         super().__init__(parent)
-        self.title(f"导入预览 - {import_type}")
+        self.title(tr('ip.previewTitle', type=import_type))
         # self.geometry("900x650")
         self.transient(parent)
         self.grab_set()
@@ -476,25 +477,25 @@ class ImportPreviewDialog(tk.Toplevel):
         bottom = ttk.Frame(self)
         bottom.pack(fill=tk.X, padx=10, pady=10)
 
-        self.sel_count = tk.StringVar(value="共 0 条，已选 0 条")
+        self.sel_count = tk.StringVar(value=tr('ip.selectedCount', total=0, selected=0))
         ttk.Label(bottom, textvariable=self.sel_count).pack(side=tk.LEFT)
 
         self.overwrite_var = tk.BooleanVar(value=False)
         self.overwrite_var.trace("w", lambda *a: self._on_overwrite_toggle())
-        ttk.Checkbutton(bottom, text="覆盖已存在条目", variable=self.overwrite_var).pack(side=tk.LEFT, padx=20)
+        ttk.Checkbutton(bottom, text=tr('ip.overwriteExisting'), variable=self.overwrite_var).pack(side=tk.LEFT, padx=20)
 
         btn_f = ttk.Frame(bottom)
         btn_f.pack(side=tk.RIGHT)
-        ttk.Button(btn_f, text="选择推荐", command=self._select_recommended).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_f, text="全选", command=self._select_all).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_f, text="全不选", command=self._deselect_all).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_f, text="导入选中", command=self._do_import).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_f, text="取消", command=self.destroy).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_f, text=tr('ip.selectRecommended'), command=self._select_recommended).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_f, text=tr('ip.selectAll'), command=self._select_all).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_f, text=tr('ip.deselectAll'), command=self._deselect_all).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_f, text=tr('ip.importSelected'), command=self._do_import).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('common.cancel'), command=self.destroy).pack(side=tk.LEFT, padx=2)
 
     def _update_count(self):
         sel_count = len(self.frame.tree.selection())
         total = len(self.tree.get_children()) if hasattr(self, 'tree') and self.tree else len(self.items)
-        self.sel_count.set(f"共 {len(self.items)} 条，已选 {sel_count} 条")
+        self.sel_count.set(tr('ip.selectedCount', total=len(self.items), selected=sel_count))
 
     @property
     def tree(self):
@@ -531,7 +532,7 @@ class ImportPreviewDialog(tk.Toplevel):
     def _do_import(self):
         selected = self.frame.selected_items()
         if not selected:
-            messagebox.showinfo("提示", "请选择要导入的条目", parent=self)
+            messagebox.showinfo(tr('common.prompt'), tr('ip.selectItems'), parent=self)
             return
         if self.on_import_callback:
             self.on_import_callback(selected)
