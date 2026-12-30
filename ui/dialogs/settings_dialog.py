@@ -1207,92 +1207,92 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         from services.auth_service import AuthService
         svc = AuthService()
         enabled = svc.is_enabled()
-        token = svc.get_mcp_token() if enabled else "(未设置密码)"
+        token = svc.get_mcp_token() if enabled else tr('mcp.noPassword')
         if hasattr(self, '_mcp_token_var'):
             self._mcp_token_var.set(token)
             rotated = svc.get_mcp_token_rotated_at()
-            self._mcp_token_time_var.set(f"上次轮换: {rotated}" if rotated else "")
+            self._mcp_token_time_var.set(tr('mcp.lastRotated', time=rotated) if rotated else '')
             state = tk.NORMAL if enabled else tk.DISABLED
             self._rotate_token_btn.config(state=state)
             if hasattr(self, '_mcp_tip'):
-                self._mcp_tip.text = "复制令牌到剪贴板" if enabled else "请先设置密码以生成令牌"
+                self._mcp_tip.text = tr('mcp.copyToken') if enabled else tr('mcp.passwordTip')
 
     def _copy_mcp_token(self):
         from services.auth_service import AuthService
         token = AuthService().get_mcp_token()
         if not token:
             from tkinter import messagebox
-            messagebox.showinfo("提示", "请先设置密码", parent=self)
+            messagebox.showinfo(tr('common.prompt'), tr('mcp.setPasswordFirst'), parent=self)
             return
         self.clipboard_clear()
         self.clipboard_append(token)
         from ui.widgets.toast import Toast
-        Toast.success(self, "MCP 令牌已复制到剪贴板")
+        Toast.success(self, tr('mcp.copied'))
 
     def _rotate_mcp_token(self):
         from services.auth_service import AuthService
         AuthService().rotate_mcp_token()
         self._refresh_mcp_token()
         from ui.widgets.toast import Toast
-        Toast.success(self, "MCP 令牌已轮换，旧令牌立即失效")
+        Toast.success(self, tr('mcp.rotated'))
 
     def create_search_settings(self, parent):
-        f = ttk.LabelFrame(parent, text="搜索模式")
+        f = ttk.LabelFrame(parent, text=tr('se.searchMode'))
         f.pack(fill=tk.X, padx=5, pady=5)
         self.search_provider_var = tk.StringVar(value="keyword")
         providers = [
-            ("keyword", "内置关键词（零依赖，默认）"),
-            ("onnx", "本地 ONNX 模型（需下载模型）"),
-            ("api", "外部 API（Ollama / OpenAI 兼容）"),
+            ('keyword', tr('se.keyword')),
+            ('onnx', tr('se.onnx')),
+            ('api', tr('se.api')),
         ]
         for val, label in providers:
             ttk.Radiobutton(f, text=label, variable=self.search_provider_var,
                             value=val, command=self._on_search_provider_change).pack(
                 anchor="w", padx=10, pady=2)
 
-        self._onnx_frame = ttk.LabelFrame(parent, text="ONNX 本地模型")
+        self._onnx_frame = ttk.LabelFrame(parent, text=tr('se.onnxFrame'))
         self._onnx_frame.pack(fill=tk.X, padx=5, pady=5)
         model_f = ttk.Frame(self._onnx_frame)
         model_f.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Label(model_f, text="可用模型:").pack(side=tk.LEFT)
+        ttk.Label(model_f, text=tr('se.availableModels')).pack(side=tk.LEFT)
         self.onnx_model_var = tk.StringVar()
         self.onnx_model_combo = ttk.Combobox(model_f, textvariable=self.onnx_model_var,
                                               state="readonly", width=30)
         self.onnx_model_combo.pack(side=tk.LEFT, padx=5)
-        self._refresh_models_btn = ttk.Button(model_f, text="刷新", command=self._refresh_model_list)
+        self._refresh_models_btn = ttk.Button(model_f, text=tr('se.refresh'), command=self._refresh_model_list)
         self._refresh_models_btn.pack(side=tk.LEFT, padx=2)
 
         dl_f = ttk.Frame(self._onnx_frame)
         dl_f.pack(fill=tk.X, padx=5, pady=5)
-        self._download_model_btn = ttk.Button(dl_f, text="下载推荐模型 (all-MiniLM-L6-v2, ~23MB)",
+        self._download_model_btn = ttk.Button(dl_f, text=tr('se.downloadModel'),
                                                command=self._download_default_model)
         self._download_model_btn.pack(side=tk.LEFT, padx=2)
         self._model_status_label = ttk.Label(dl_f, text="", foreground="gray")
         self._model_status_label.pack(side=tk.LEFT, padx=5)
 
-        self._api_frame = ttk.LabelFrame(parent, text="外部 API 配置")
+        self._api_frame = ttk.LabelFrame(parent, text=tr('se.apiFrame'))
         self._api_frame.pack(fill=tk.X, padx=5, pady=5)
         ttk.Label(self._api_frame, text="API URL:").grid(row=0, column=0, sticky="w", padx=5, pady=3)
         self.api_url_var = tk.StringVar()
         ttk.Entry(self._api_frame, textvariable=self.api_url_var, width=50).grid(row=0, column=1, sticky="w", padx=2)
 
-        ttk.Label(self._api_frame, text="模型名:").grid(row=1, column=0, sticky="w", padx=5, pady=3)
+        ttk.Label(self._api_frame, text=tr('se.modelName')).grid(row=1, column=0, sticky="w", padx=5, pady=3)
         self.api_model_var = tk.StringVar()
         ttk.Entry(self._api_frame, textvariable=self.api_model_var, width=30).grid(row=1, column=1, sticky="w", padx=2)
-        ttk.Label(self._api_frame, text="（可选，如 nomic-embed-text）",
+        ttk.Label(self._api_frame, text=tr('se.optionalEg'),
                   foreground="gray").grid(row=1, column=2, sticky="w", padx=2)
 
         ttk.Label(self._api_frame, text="API Key:").grid(row=2, column=0, sticky="w", padx=5, pady=3)
         self.api_key_var = tk.StringVar()
         ttk.Entry(self._api_frame, textvariable=self.api_key_var, width=40, show="*").grid(row=2, column=1, sticky="w", padx=2)
-        ttk.Label(self._api_frame, text="（可选）", foreground="gray").grid(row=2, column=2, sticky="w", padx=2)
+        ttk.Label(self._api_frame, text=tr('se.optional'), foreground="gray").grid(row=2, column=2, sticky="w", padx=2)
 
-        test_btn = ttk.Button(self._api_frame, text="测试连接", command=self._test_api_connection)
+        test_btn = ttk.Button(self._api_frame, text=tr('se.test'), command=self._test_api_connection)
         test_btn.grid(row=3, column=1, sticky="w", padx=2, pady=5)
 
-        idx_f = ttk.LabelFrame(parent, text="索引管理")
+        idx_f = ttk.LabelFrame(parent, text=tr('se.indexMgmt'))
         idx_f.pack(fill=tk.X, padx=5, pady=5)
-        self._rebuild_btn = ttk.Button(idx_f, text="重建语义搜索索引", command=self._rebuild_search_index)
+        self._rebuild_btn = ttk.Button(idx_f, text=tr('se.rebuild'), command=self._rebuild_search_index)
         self._rebuild_btn.pack(side=tk.LEFT, padx=5, pady=5)
         self._index_status_label = ttk.Label(idx_f, text="", foreground="gray")
         self._index_status_label.pack(side=tk.LEFT, padx=5)
@@ -1311,7 +1311,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         row += 1
         ttk.Label(
             parent,
-            text="提示：浏览器能直接播放 mp4/webm；mkv/avi/wmv/flv 等格式需要 ffmpeg 转码。",
+            text=tr('media.hint'),
             wraplength=560,
         ).grid(row=row, column=0, columnspan=2, sticky="w", padx=5)
         row += 1
@@ -1321,8 +1321,8 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         row += 1
         btns = ttk.Frame(parent)
         btns.grid(row=row, column=0, columnspan=2, sticky="w", padx=5, pady=4)
-        ttk.Button(btns, text="重新检测", command=self._refresh_ffmpeg_status).pack(side=tk.LEFT)
-        ttk.Button(btns, text="下载 ffmpeg", command=self._download_ffmpeg).pack(side=tk.LEFT, padx=6)
+        ttk.Button(btns, text=tr('media.recheck'), command=self._refresh_ffmpeg_status).pack(side=tk.LEFT)
+        ttk.Button(btns, text=tr('media.download'), command=self._download_ffmpeg).pack(side=tk.LEFT, padx=6)
         self._refresh_ffmpeg_status()
 
     def _refresh_ffmpeg_status(self):
@@ -1330,21 +1330,21 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             from services.ffmpeg_manager import FFmpegManager
             st = FFmpegManager.status()
             if st.get("available"):
-                self._ffmpeg_desc_var.set(f"已就绪：{st.get('version') or st.get('path')}")
+                self._ffmpeg_desc_var.set(tr('media.ready', info=st.get('version') or st.get('path')))
             elif st.get("install", {}).get("status") == "downloading":
-                self._ffmpeg_desc_var.set("正在下载 ffmpeg…")
+                self._ffmpeg_desc_var.set(tr('media.downloading'))
             else:
-                self._ffmpeg_desc_var.set("未检测到 ffmpeg。可填写路径或点击下载。")
+                self._ffmpeg_desc_var.set(tr('media.missing'))
         except Exception as exc:
-            self._ffmpeg_desc_var.set(f"检测失败：{exc}")
+            self._ffmpeg_desc_var.set(tr('media.detectFailed', error=exc))
 
     def _download_ffmpeg(self):
         try:
             from services.ffmpeg_manager import FFmpegManager
             state = FFmpegManager.start_install()
-            self._ffmpeg_desc_var.set(state.get("message") or "正在下载 ffmpeg…")
+            self._ffmpeg_desc_var.set(state.get('message') or tr('media.downloading'))
         except Exception as exc:
-            messagebox.showerror("下载失败", str(exc), parent=self)
+            messagebox.showerror(tr('files.downloadFailed'), str(exc), parent=self)
 
     # ── 文件挂载设置 ──────────────────────────────────────────
 
@@ -1352,7 +1352,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         from services.file_mount_service import FileMountService
         self._mount_svc = FileMountService()
 
-        f = ttk.LabelFrame(parent, text="挂载点列表")
+        f = ttk.LabelFrame(parent, text=tr('mounts.frame'))
         f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
         tree_frame = ttk.Frame(f)
@@ -1360,9 +1360,9 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
 
         columns = ("name", "path", "quota")
         self.mount_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=8)
-        self.mount_tree.heading("name", text="挂载名称")
-        self.mount_tree.heading("path", text="文件系统路径")
-        self.mount_tree.heading("quota", text="空间上限")
+        self.mount_tree.heading('name', text=tr('mounts.colName'))
+        self.mount_tree.heading('path', text=tr('mounts.colPath'))
+        self.mount_tree.heading('quota', text=tr('mounts.colQuota'))
         self.mount_tree.column("name", width=160)
         self.mount_tree.column("path", width=400)
         self.mount_tree.column("quota", width=120)
@@ -1375,12 +1375,12 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
 
         btn_frame = ttk.Frame(f)
         btn_frame.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Button(btn_frame, text="添加挂载点", command=self._mount_add).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="编辑", command=self._mount_edit).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="删除", command=self._mount_delete).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="刷新列表", command=self._mount_refresh).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('mounts.add'), command=self._mount_add).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('common.edit'), command=self._mount_edit).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('common.delete'), command=self._mount_delete).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('mounts.refreshList'), command=self._mount_refresh).pack(side=tk.LEFT, padx=2)
 
-        h = ttk.Label(parent, text="提示: 挂载点变更后，重启 DAV 服务器使 WebDAV/REST API 生效。",
+        h = ttk.Label(parent, text=tr('mounts.tip'),
                       foreground="gray", wraplength=600)
         h.pack(anchor="w", padx=10, pady=5)
 
@@ -1391,7 +1391,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             self.mount_tree.delete(item)
         for m in self._mount_svc.get_mounts():
             quota = m.get("quota_mb")
-            quota_text = f"{float(quota):g} MB" if quota else "设备容量"
+            quota_text = f'{float(quota):g} MB' if quota else tr('mounts.deviceCapacity')
             self.mount_tree.insert("", tk.END, values=(m["name"], m["path"], quota_text))
 
     def _mount_double_click(self, event):
@@ -1411,12 +1411,12 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
                 )
                 self._mount_refresh()
             except ValueError as e:
-                messagebox.showerror("错误", str(e), parent=self)
+                messagebox.showerror(tr('common.error'), str(e), parent=self)
 
     def _mount_edit(self):
         sel = self.mount_tree.selection()
         if not sel:
-            messagebox.showwarning("提示", "请先选择挂载点", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('mounts.select'), parent=self)
             return
         values = self.mount_tree.item(sel[0], "values")
         old_name, old_path = values[0], values[1]
@@ -1439,15 +1439,15 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
                 )
                 self._mount_refresh()
             except ValueError as e:
-                messagebox.showerror("错误", str(e), parent=self)
+                messagebox.showerror(tr('common.error'), str(e), parent=self)
 
     def _mount_delete(self):
         sel = self.mount_tree.selection()
         if not sel:
-            messagebox.showwarning("提示", "请先选择挂载点", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('mounts.select'), parent=self)
             return
         name = self.mount_tree.item(sel[0], "values")[0]
-        if not messagebox.askyesno("确认删除", f"确定要删除挂载点「{name}」吗？", parent=self):
+        if not messagebox.askyesno(tr('rm.confirmDelete'), tr('mounts.deleteConfirmMsg', name=name), parent=self):
             return
         self._mount_svc.remove_mount(name)
         self._mount_refresh()
@@ -1469,17 +1469,17 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             current = self.onnx_model_var.get()
             if current not in models:
                 self.onnx_model_var.set(models[0])
-            self._model_status_label.config(text=f"发现 {len(models)} 个模型", foreground="green")
+            self._model_status_label.config(text=tr('se.modelsFound', n=len(models)), foreground='green')
         else:
             self.onnx_model_var.set("")
-            self._model_status_label.config(text="未找到模型，请下载", foreground="gray")
+            self._model_status_label.config(text=tr('se.modelsNone'), foreground='gray')
 
     def _download_default_model(self):
         import threading
         from services.embeddings import MODELS_DIR
         os.makedirs(MODELS_DIR, exist_ok=True)
-        self._download_model_btn.config(state=tk.DISABLED, text="下载中...")
-        self._model_status_label.config(text="正在下载模型...", foreground="blue")
+        self._download_model_btn.config(state=tk.DISABLED, text=tr('se.downloadingBtn'))
+        self._model_status_label.config(text=tr('se.downloadingStatus'), foreground='blue')
 
         HF_BASE = "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main"
         FILES = [
@@ -1493,7 +1493,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
 
             def _reset_btn():
                 self._download_model_btn.config(
-                    state=tk.NORMAL, text="下载推荐模型 (all-MiniLM-L6-v2, ~23MB)")
+                    state=tk.NORMAL, text=tr('se.downloadModel'))
 
             def _set_status(text: str, fg: str = "red"):
                 self._model_status_label.config(text=text, foreground=fg)
@@ -1503,15 +1503,15 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
                 for idx, (src, dst) in enumerate(FILES):
                     url = f"{HF_BASE}/{src}"
                     dst_path = os.path.join(target_dir, dst)
-                    self.after(0, lambda f=dst: _set_status(f"正在下载 {f}..."))
+                    self.after(0, lambda f=dst: _set_status(tr('se.downloadProgress', name=f)))
                     urllib.request.urlretrieve(url, dst_path)
-                    self.after(0, lambda f=dst: _set_status(f"{f} 下载完成", "green"))
+                    self.after(0, lambda f=dst: _set_status(tr('se.downloadDone', name=f), 'green'))
                 self.after(0, self._refresh_model_list)
             except Exception as e:
-                err = str(e) or "未知错误"
+                err = str(e) or tr('rm.unknownError')
                 import shutil
                 shutil.rmtree(target_dir, ignore_errors=True)
-                self.after(0, lambda m=err: _set_status(f"下载失败: {m}"))
+                self.after(0, lambda m=err: _set_status(tr('se.downloadFailed', error=m)))
             finally:
                 self.after(0, _reset_btn)
 
@@ -1523,13 +1523,13 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         model = self.api_model_var.get().strip()
         key = self.api_key_var.get().strip()
         if not url:
-            messagebox.showwarning("提示", "请先输入 API URL", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('se.apiUrlRequired'), parent=self)
             return
         ok = EmbeddingService().configure_api(url, model, key)
         if ok:
-            messagebox.showinfo("成功", "API 连接测试通过", parent=self)
+            messagebox.showinfo(tr('wd.success'), tr('se.apiTestOk'), parent=self)
         else:
-            messagebox.showerror("失败", "API 连接测试失败，请检查 URL 和模型名", parent=self)
+            messagebox.showerror(tr('wd.failed'), tr('se.apiTestFail'), parent=self)
 
     def _rebuild_search_index(self):
         from services.embeddings import EmbeddingService, MODELS_DIR
@@ -1540,30 +1540,30 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             if provider == "onnx":
                 model = self.onnx_model_var.get()
                 if not model:
-                    msg = "未选择 ONNX 模型，请先在「本地 ONNX 模型」下拉列表中选一个模型"
+                    msg = tr('se.noOnnxModel')
                 elif not os.path.isdir(os.path.join(MODELS_DIR, model)):
-                    msg = f"模型目录不存在 ({model})，请先下载模型"
+                    msg = tr('se.noModelDir', model=model)
                 else:
-                    msg = "ONNX 模型加载失败，请检查 onnxruntime 和 tokenizers 是否已安装"
+                    msg = tr('se.onnxLoadFail')
             elif provider == "api":
-                msg = "API 连接失败，请点「测试连接」确认 URL 和模型名正确"
+                msg = tr('se.apiFail')
             else:
-                msg = "请先在搜索模式中切换到 ONNX 或 API"
-            messagebox.showinfo("提示", msg, parent=self)
+                msg = tr('se.noSemanticMode')
+            messagebox.showinfo(tr('common.prompt'), msg, parent=self)
             return
         import threading
-        self._rebuild_btn.config(state=tk.DISABLED, text="重建中...")
-        self._index_status_label.config(text="正在重建索引...", foreground="blue")
+        self._rebuild_btn.config(state=tk.DISABLED, text=tr('se.rebuildingBtn'))
+        self._index_status_label.config(text=tr('se.rebuilding'), foreground='blue')
 
         def _run():
             def progress(current, total):
                 self.after(0, lambda: self._index_status_label.config(
-                    text=f"索引进度: {current}/{total}", foreground="blue"))
+                    text=tr('se.indexProgress', current=current, total=total), foreground='blue'))
             svc.rebuild_index(progress_callback=progress)
             self.after(0, lambda: self._index_status_label.config(
-                text="索引重建完成", foreground="green"))
+                text=tr('se.indexDone'), foreground='green'))
             self.after(0, lambda: self._rebuild_btn.config(
-                state=tk.NORMAL, text="重建语义搜索索引"))
+                state=tk.NORMAL, text=tr('se.rebuild')))
 
         threading.Thread(target=_run, daemon=True).start()
 
