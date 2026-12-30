@@ -486,17 +486,17 @@ class SettingsDialog(tk.Toplevel):
     # ── MCP 服务设置 ────────────────────────────────────────────
 
     def create_mcp_settings(self, parent):
-        f = ttk.LabelFrame(parent, text="MCP 服务控制")
+        f = ttk.LabelFrame(parent, text=tr('mcp.control'))
         f.pack(fill=tk.X, padx=5, pady=5)
         self._build_simple(f, "MCP 服务")
 
-        info = ttk.LabelFrame(parent, text="连接信息")
+        info = ttk.LabelFrame(parent, text=tr('mcp.conn'))
         info.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Label(info, text="启用后在 AI 工具（如 opencode）中配置以下 URL 即可连接：",
+        ttk.Label(info, text=tr('mcp.connHint'),
                   wraplength=500).pack(anchor="w", padx=10, pady=5)
         self._mcp_url_label = ttk.Label(info, text="", foreground="blue", font=('Consolas', 10))
         self._mcp_url_label.pack(anchor="w", padx=10, pady=5)
-        ttk.Label(info, text="提示：更改端口后需重启程序或重新打开设置以刷新 URL。",
+        ttk.Label(info, text=tr('mcp.connTip'),
                   foreground="gray", wraplength=500).pack(anchor="w", padx=10, pady=5)
 
         self._setup_port_validation(f, "mcp_port")
@@ -510,7 +510,7 @@ class SettingsDialog(tk.Toplevel):
         self.after(100, update_url)
 
         # MCP 令牌
-        token_f = ttk.LabelFrame(parent, text="MCP 令牌（AI 连接用）")
+        token_f = ttk.LabelFrame(parent, text=tr('mcp.tokenFrame'))
         token_f.pack(fill=tk.X, padx=5, pady=5)
         self._mcp_token_var = tk.StringVar()
         token_entry = ttk.Entry(token_f, textvariable=self._mcp_token_var, state="readonly", width=70)
@@ -519,18 +519,18 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(token_f, textvariable=self._mcp_token_time_var, foreground="gray", font=('', 8)).pack(anchor="w", padx=5)
         btn_f = ttk.Frame(token_f)
         btn_f.pack(fill=tk.X, padx=5, pady=5)
-        copy_btn = ttk.Button(btn_f, text="复制令牌", command=self._copy_mcp_token)
+        copy_btn = ttk.Button(btn_f, text=tr('mcp.copyToken'), command=self._copy_mcp_token)
         copy_btn.pack(side=tk.LEFT, padx=2)
-        self._mcp_tip = EnhancedTooltip(copy_btn, "请先设置密码以生成令牌")
-        self._rotate_token_btn = ttk.Button(btn_f, text="轮换令牌", command=self._rotate_mcp_token)
+        self._mcp_tip = EnhancedTooltip(copy_btn, tr('mcp.passwordTip'))
+        self._rotate_token_btn = ttk.Button(btn_f, text=tr('mcp.rotate'), command=self._rotate_mcp_token)
         self._rotate_token_btn.pack(side=tk.LEFT, padx=2)
-        ttk.Label(btn_f, text="  更改密码或轮换后旧令牌立即失效。",
+        ttk.Label(btn_f, text=tr('mcp.invalidate'),
                   foreground="gray").pack(side=tk.LEFT)
 
         # API 令牌 (v3.4)
-        tok_f = ttk.LabelFrame(parent, text="API 令牌 (可自定义权限和有效期)")
+        tok_f = ttk.LabelFrame(parent, text=tr('mcp.apiTokens'))
         tok_f.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Label(tok_f, text="令牌通过 SHA256 哈希存储，关闭弹窗后无法再次查看原始令牌。",
+        ttk.Label(tok_f, text=tr('mcp.tokenHashHint'),
                   wraplength=500, foreground="gray").pack(anchor="w", padx=10, pady=2)
         
         # 使用 Frame 包装 Treeview 和 Scrollbar
@@ -538,10 +538,10 @@ class SettingsDialog(tk.Toplevel):
         tok_tree_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
         
         self._tok_tree = ttk.Treeview(tok_tree_frame, columns=("note", "scopes", "expires", "used"), show="headings", height=5)
-        self._tok_tree.heading("note", text="备注")
-        self._tok_tree.heading("scopes", text="权限")
-        self._tok_tree.heading("expires", text="过期")
-        self._tok_tree.heading("used", text="最后使用")
+        self._tok_tree.heading('note', text=tr('mcp.colNote'))
+        self._tok_tree.heading('scopes', text=tr('mcp.colScopes'))
+        self._tok_tree.heading('expires', text=tr('mcp.colExpires'))
+        self._tok_tree.heading('used', text=tr('mcp.colUsed'))
         self._tok_tree.column("note", width=100)
         self._tok_tree.column("scopes", width=200)
         self._tok_tree.column("expires", width=100)
@@ -556,9 +556,9 @@ class SettingsDialog(tk.Toplevel):
         
         tok_btn_frame = ttk.Frame(tok_f)
         tok_btn_frame.pack(fill=tk.X, padx=10, pady=5)
-        ttk.Button(tok_btn_frame, text="新建令牌", command=self._show_create_token).pack(side=tk.LEFT, padx=2)
-        ttk.Button(tok_btn_frame, text="编辑", command=self._edit_selected_api_token).pack(side=tk.LEFT, padx=2)
-        ttk.Button(tok_btn_frame, text="删除", command=self._delete_selected_api_token).pack(side=tk.LEFT, padx=2)
+        ttk.Button(tok_btn_frame, text=tr('mcp.newToken'), command=self._show_create_token).pack(side=tk.LEFT, padx=2)
+        ttk.Button(tok_btn_frame, text=tr('common.edit'), command=self._edit_selected_api_token).pack(side=tk.LEFT, padx=2)
+        ttk.Button(tok_btn_frame, text=tr('common.delete'), command=self._delete_selected_api_token).pack(side=tk.LEFT, padx=2)
 
         def _copy_token(event=None):
             sel = self._tok_tree.selection()
@@ -577,10 +577,10 @@ class SettingsDialog(tk.Toplevel):
             tok_data = getattr(self._tok_tree, "_tok_id_map", {}).get(item, {})
             menu = tk.Menu(self, tearoff=0)
             if tok_data.get("_raw"):
-                menu.add_command(label="复制令牌", command=_copy_token)
-            menu.add_command(label="编辑令牌", command=lambda: self._edit_api_token(item))
-            menu.add_command(label="修改备注", command=lambda: self._update_api_token_note(item))
-            menu.add_command(label="删除", command=lambda: self._delete_api_token(item))
+                menu.add_command(label=tr('mcp.copyToken'), command=_copy_token)
+            menu.add_command(label=tr('common.edit'), command=lambda: self._edit_api_token(item))
+            menu.add_command(label=tr('mcp.editNote'), command=lambda: self._update_api_token_note(item))
+            menu.add_command(label=tr('common.delete'), command=lambda: self._delete_api_token(item))
             menu.post(event.x_root, event.y_root)
 
         def _tok_double_click(event):
@@ -593,51 +593,51 @@ class SettingsDialog(tk.Toplevel):
         self._tok_tree.bind("<Control-c>", _copy_token)
         self._refresh_api_tokens()
 
-        tools = ttk.LabelFrame(parent, text="可用工具列表")
+        tools = ttk.LabelFrame(parent, text=tr('mcp.tools'))
         tools.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-        cols = ("工具名", "类别", "说明")
+        cols = (tr('mcp.toolName'), tr('mcp.toolCategory'), tr('mcp.toolDesc'))
         tree = ttk.Treeview(tools, columns=cols, show="headings", height=6)
         for c in cols:
             tree.heading(c, text=c)
-            tree.column(c, width=200 if c == "说明" else 100)
+            tree.column(c, width=200 if c == tr('mcp.toolDesc') else 100)
         tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scroll = ttk.Scrollbar(tools, orient=tk.VERTICAL, command=tree.yview)
         scroll.pack(side=tk.RIGHT, fill=tk.Y)
         tree.configure(yscrollcommand=scroll.set)
 
         tool_list = [
-            ("server_start(port)", "服务端管理", "启动 DAV 服务器"),
-            ("server_stop()", "服务端管理", "停止 DAV 服务器"),
-            ("server_status()", "服务端管理", "查询 DAV 服务器状态"),
-            ("list_contacts()", "联系人", "列出所有联系人"),
-            ("get_contact(uid)", "联系人", "获取联系人 vCard"),
-            ("create_contact(vcard)", "联系人", "从 vCard 创建联系人"),
-            ("update_contact(uid, vcard)", "联系人", "更新联系人"),
-            ("delete_contact(uid)", "联系人", "删除联系人"),
-            ("list_events()", "日历", "列出所有事件"),
-            ("get_event(uid)", "日历", "获取事件 iCalendar"),
-            ("create_event(ical)", "日历", "从 iCal 创建事件"),
-            ("update_event(uid, ical)", "日历", "更新事件"),
-            ("delete_event(uid)", "日历", "删除事件"),
-            ("get_config()", "系统", "返回系统配置"),
-            ("dav_health_check(url)", "系统", "验证 DAV 端点"),
-            ("ftp_servers_start()", "文件服务", "启动 FTP/SFTP/TFTP"),
-            ("ftp_servers_stop()", "文件服务", "停止文件传输服务"),
-            ("ftp_servers_status()", "文件服务", "查询文件服务状态"),
-            ("ftp_list_dir(...)", "远程文件", "浏览 FTP/FTPS 目录"),
-            ("ftp_download(...)", "远程文件", "从远程下载文件"),
-            ("ftp_upload(...)", "远程文件", "上传文件到远程"),
-            ("ftp_delete(...)", "远程文件", "删除远程文件"),
-            ("ftp_rename(...)", "远程文件", "重命名远程文件"),
-            ("ftp_mkdir(...)", "远程文件", "远程创建目录"),
-            ("ftp_rmdir(...)", "远程文件", "远程删除目录"),
-            ("smb_list_shares(...)", "远程文件", "列出 SMB 共享"),
-            ("smb_list_files(...)", "远程文件", "浏览 SMB 共享"),
-            ("search_contacts(query, limit)", "搜索", "语义/关键词搜索联系人"),
-            ("search_events(query, date_from, date_to, limit)", "搜索", "搜索事件"),
-            ("detect_contact_duplicates(threshold)", "分析", "检测重复联系人"),
-            ("detect_event_conflicts(date_from, date_to)", "分析", "事件时间冲突检测"),
-            ("detect_upcoming_conflicts(days)", "分析", "未来 N 天日程冲突"),
+            ("server_start(port)", tr('mcp.catServer'), tr('mcp.startServer')),
+            ("server_stop()", tr('mcp.catServer'), tr('mcp.stopServer')),
+            ("server_status()", tr('mcp.catServer'), tr('mcp.serverStatus')),
+            ("list_contacts()", tr('mcp.catContacts'), tr('mcp.listContacts')),
+            ("get_contact(uid)", tr('mcp.catContacts'), tr('mcp.getContact')),
+            ("create_contact(vcard)", tr('mcp.catContacts'), tr('mcp.createContact')),
+            ("update_contact(uid, vcard)", tr('mcp.catContacts'), tr('mcp.updateContact')),
+            ("delete_contact(uid)", tr('mcp.catContacts'), tr('mcp.deleteContact')),
+            ("list_events()", tr('mcp.catCalendar'), tr('mcp.listEvents')),
+            ("get_event(uid)", tr('mcp.catCalendar'), tr('mcp.getEvent')),
+            ("create_event(ical)", tr('mcp.catCalendar'), tr('mcp.createEvent')),
+            ("update_event(uid, ical)", tr('mcp.catCalendar'), tr('mcp.updateEvent')),
+            ("delete_event(uid)", tr('mcp.catCalendar'), tr('mcp.deleteEvent')),
+            ("get_config()", tr('mcp.catSystem'), tr('mcp.getConfig')),
+            ("dav_health_check(url)", tr('mcp.catSystem'), tr('mcp.healthCheck')),
+            ("ftp_servers_start()", tr('mcp.catFiles'), tr('mcp.ftpStart')),
+            ("ftp_servers_stop()", tr('mcp.catFiles'), tr('mcp.ftpStop')),
+            ("ftp_servers_status()", tr('mcp.catFiles'), tr('mcp.ftpStatus')),
+            ("ftp_list_dir(...)", tr('mcp.catRemote'), tr('mcp.ftpList')),
+            ("ftp_download(...)", tr('mcp.catRemote'), tr('mcp.ftpDownload')),
+            ("ftp_upload(...)", tr('mcp.catRemote'), tr('mcp.ftpUpload')),
+            ("ftp_delete(...)", tr('mcp.catRemote'), tr('mcp.ftpDelete')),
+            ("ftp_rename(...)", tr('mcp.catRemote'), tr('mcp.ftpRename')),
+            ("ftp_mkdir(...)", tr('mcp.catRemote'), tr('mcp.ftpMkdir')),
+            ("ftp_rmdir(...)", tr('mcp.catRemote'), tr('mcp.ftpRmdir')),
+            ("smb_list_shares(...)", tr('mcp.catRemote'), tr('mcp.smbShares')),
+            ("smb_list_files(...)", tr('mcp.catRemote'), tr('mcp.smbFiles')),
+            ("search_contacts(query, limit)", tr('mcp.catSearch'), tr('mcp.searchContacts')),
+            ("search_events(query, date_from, date_to, limit)", tr('mcp.catSearch'), tr('mcp.searchEvents')),
+            ("detect_contact_duplicates(threshold)", tr('mcp.catAnalysis'), tr('mcp.detectContactDup')),
+            ("detect_event_conflicts(date_from, date_to)", tr('mcp.catAnalysis'), tr('mcp.detectEventConflicts')),
+            ("detect_upcoming_conflicts(days)", tr('mcp.catAnalysis'), tr('mcp.detectUpcoming')),
         ]
         for name, cat, desc in tool_list:
             tree.insert("", tk.END, values=(name, cat, desc))
@@ -646,21 +646,21 @@ class SettingsDialog(tk.Toplevel):
 
     def create_audit_log_viewer(self, parent):
         from services.auth_service import AuthService
-        filter_var = tk.StringVar(value="全部")
+        filter_var = tk.StringVar(value=tr('audit.all'))
         filter_frame = ttk.Frame(parent)
         filter_frame.pack(fill=tk.X, padx=5, pady=(5, 0))
-        ttk.Label(filter_frame, text="协议筛选:").pack(side=tk.LEFT, padx=2)
+        ttk.Label(filter_frame, text=tr('audit.filter')).pack(side=tk.LEFT, padx=2)
         filter_combo = ttk.Combobox(filter_frame, textvariable=filter_var, state="readonly", width=12,
-                                    values=["全部", "WebDAV", "FTP", "FTPS", "SFTP", "MCP"])
+                                    values=[tr('audit.all'), 'WebDAV', 'FTP', 'FTPS', 'SFTP', 'MCP'])
         filter_combo.pack(side=tk.LEFT, padx=2)
 
-        cols = ("时间", "IP", "状态", "协议", "详情")
+        cols = (tr('audit.colTime'), tr('audit.colIp'), tr('audit.colStatus'), tr('audit.colProtocol'), tr('audit.colDetail'))
         tree_frame = ttk.Frame(parent)
         tree_frame.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         tree = ttk.Treeview(tree_frame, columns=cols, show="headings", height=20)
         for c in cols:
             tree.heading(c, text=c)
-            tree.column(c, width=180 if c == "时间" else 140 if c == "IP" else 80)
+            tree.column(c, width=180 if c == tr('audit.colTime') else 140 if c == tr('audit.colIp') else 80)
         tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scroll = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=tree.yview)
         scroll.pack(side=tk.RIGHT, fill=tk.Y)
@@ -669,10 +669,10 @@ class SettingsDialog(tk.Toplevel):
         def refresh(*_):
             tree.delete(*tree.get_children())
             proto = filter_var.get()
-            logs = AuthService().get_auth_logs_filtered(protocol="" if proto == "全部" else proto, limit=500)
+            logs = AuthService().get_auth_logs_filtered(protocol='' if proto == tr('audit.all') else proto, limit=500)
             for log in logs:
                 tag = "success" if log["success"] else "failure"
-                status = "成功" if log["success"] else "失败"
+                status = tr('audit.success') if log['success'] else tr('audit.failed')
                 tree.insert("", tk.END, iid=str(log.get("id", "")),
                             values=(log["time"], log["ip"], status, log["method"], log["detail"]),
                             tags=(tag,))
@@ -695,7 +695,7 @@ class SettingsDialog(tk.Toplevel):
                 return
             r = rows[0]
             detail_win = tk.Toplevel(self)
-            detail_win.title("审计日志详情")
+            detail_win.title(tr('audit.detailTitle'))
             detail_win.transient(self)
             detail_win.grab_set()
             detail_win.geometry("500x350")
@@ -703,13 +703,13 @@ class SettingsDialog(tk.Toplevel):
             center_window(detail_win, self)
             fields = [
                 ("ID", str(r[0])),
-                ("时间", str(r[1] or "")),
+                (tr('audit.colTime'), str(r[1] or '')),
                 ("IP", str(r[2] or "")),
-                ("状态", "成功" if r[3] else "失败"),
-                ("协议", str(r[4] or "")),
-                ("详情", str(r[5] or "")),
-                ("前序哈希", str(r[6] or "")),
-                ("当前哈希", str(r[7] or "")),
+                (tr('audit.colStatus'), tr('audit.success') if r[3] else tr('audit.failed')),
+                (tr('audit.colProtocol'), str(r[4] or '')),
+                (tr('audit.colDetail'), str(r[5] or '')),
+                (tr('audit.prevHash'), str(r[6] or '')),
+                (tr('audit.curHash'), str(r[7] or '')),
             ]
             main_f = ttk.Frame(detail_win, padding=10)
             main_f.pack(fill=tk.BOTH, expand=True)
@@ -723,7 +723,7 @@ class SettingsDialog(tk.Toplevel):
                 txt.config(state=tk.DISABLED)
             btn_f = ttk.Frame(detail_win)
             btn_f.pack(pady=(0, 8))
-            ttk.Button(btn_f, text="关闭", command=detail_win.destroy).pack()
+            ttk.Button(btn_f, text=tr('audit.close'), command=detail_win.destroy).pack()
 
         tree.bind("<Double-1>", _show_detail)
 
@@ -731,8 +731,8 @@ class SettingsDialog(tk.Toplevel):
 
         btn_f = ttk.Frame(parent)
         btn_f.pack(fill=tk.X, padx=5, pady=(0, 5))
-        ttk.Button(btn_f, text="刷新", command=refresh).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_f, text="清空日志", command=lambda: [
+        ttk.Button(btn_f, text=tr('audit.refresh'), command=refresh).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_f, text=tr('audit.clear'), command=lambda: [
             __import__("database.db_manager", fromlist=["Database"]).Database().execute("DELETE FROM auth_logs"), refresh()
         ]).pack(side=tk.LEFT, padx=2)
 
