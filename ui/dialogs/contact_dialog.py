@@ -13,6 +13,7 @@ import io
 import os
 from PIL import Image, ImageTk
 from ui.widgets.toast import Toast
+from ui.i18n import tr
 from ui.dialogs.confirm_dialog import ConfirmDialog
 
 
@@ -21,7 +22,7 @@ class ContactDialog(tk.Toplevel):
 
     def __init__(self, parent, initial=None, vcard=None, raw_vcard=None):
         super().__init__(parent)
-        self.title("添加/编辑联系人")
+        self.title(tr('contact.title'))
         # self.geometry("650x750")
         self.transient(parent)
         self.grab_set()
@@ -48,101 +49,101 @@ class ContactDialog(tk.Toplevel):
         self.uid_entry = ttk.Entry(f, width=40, exportselection=False); self.uid_entry.grid(row=0, column=1, columnspan=2, pady=3, sticky="we")
         RightClickMenu(self.uid_entry)
 
-        ttk.Label(f, text="姓名*:").grid(row=1, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.name')).grid(row=1, column=0, sticky="w", pady=3)
         self.name_entry = ttk.Entry(f, width=40, exportselection=False); self.name_entry.grid(row=1, column=1, columnspan=2, pady=3, sticky="we")
-        EnhancedTooltip(self.name_entry, "必填。联系人显示名称")
+        EnhancedTooltip(self.name_entry, tr('contact.nameTip'))
         RightClickMenu(self.name_entry)
 
         # 拼音字段
-        ttk.Label(f, text="名字拼音:").grid(row=2, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.givenPinyin')).grid(row=2, column=0, sticky="w", pady=3)
         pinyin_f = ttk.Frame(f)
         pinyin_f.grid(row=2, column=1, columnspan=3, sticky="we", pady=3)
         self.first_phonetic_entry = ttk.Entry(pinyin_f, width=20, exportselection=False)
         self.first_phonetic_entry.pack(side=tk.LEFT)
         RightClickMenu(self.first_phonetic_entry)
 
-        ttk.Label(pinyin_f, text="姓氏拼音:").pack(side=tk.LEFT, padx=(10, 0))
+        ttk.Label(pinyin_f, text=tr('contact.familyPinyin')).pack(side=tk.LEFT, padx=(10, 0))
         self.last_phonetic_entry = ttk.Entry(pinyin_f, width=20, exportselection=False)
         self.last_phonetic_entry.pack(side=tk.LEFT)
         RightClickMenu(self.last_phonetic_entry)
 
-        pinyin_btn = ttk.Button(pinyin_f, text="一键转拼音", width=10,
+        pinyin_btn = ttk.Button(pinyin_f, text=tr('contact.autoPinyin'), width=10,
                                 command=self.fill_phonetic_from_name)
         pinyin_btn.pack(side=tk.LEFT, padx=(10, 0))
-        EnhancedTooltip(pinyin_btn, "根据姓名自动填写名字拼音和姓氏拼音，可再手动修改")
+        EnhancedTooltip(pinyin_btn, tr('contact.autoPinyinTip'))
 
-        ttk.Label(f, text="邮箱:").grid(row=3, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.email')).grid(row=3, column=0, sticky="w", pady=3)
         self.email_entry = ttk.Entry(f, width=40, exportselection=False); self.email_entry.grid(row=3, column=1, columnspan=3, pady=3, sticky="we")
-        ttk.Label(f, text="(多个用分号分隔)", foreground="gray").grid(row=4, column=1, sticky="w")
-        EnhancedTooltip(self.email_entry, "多个邮箱请用分号(;)分隔")
+        ttk.Label(f, text=tr('contact.multiSeparator'), foreground="gray").grid(row=4, column=1, sticky="w")
+        EnhancedTooltip(self.email_entry, tr('contact.emailTip'))
         RightClickMenu(self.email_entry)
 
-        ttk.Label(f, text="电话:").grid(row=5, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.phone')).grid(row=5, column=0, sticky="w", pady=3)
         self.phone_entry = ttk.Entry(f, width=40, exportselection=False); self.phone_entry.grid(row=5, column=1, columnspan=3, pady=3, sticky="we")
-        ttk.Label(f, text="(多个用分号分隔)", foreground="gray").grid(row=6, column=1, sticky="w")
-        EnhancedTooltip(self.phone_entry, "多个电话请用分号(;)分隔")
+        ttk.Label(f, text=tr('contact.multiSeparator'), foreground="gray").grid(row=6, column=1, sticky="w")
+        EnhancedTooltip(self.phone_entry, tr('contact.phoneTip'))
         RightClickMenu(self.phone_entry)
 
         # 组织/公司
-        ttk.Label(f, text="组织/公司:").grid(row=7, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.org')).grid(row=7, column=0, sticky="w", pady=3)
         self.org_entry = ttk.Entry(f, width=40, exportselection=False); self.org_entry.grid(row=7, column=1, columnspan=3, pady=3, sticky="we")
         RightClickMenu(self.org_entry)
 
         # 职位
-        ttk.Label(f, text="职位:").grid(row=8, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.jobTitle')).grid(row=8, column=0, sticky="w", pady=3)
         self.title_entry = ttk.Entry(f, width=40, exportselection=False); self.title_entry.grid(row=8, column=1, columnspan=3, pady=3, sticky="we")
         RightClickMenu(self.title_entry)
 
         # 网址
-        ttk.Label(f, text="网址:").grid(row=9, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.url')).grid(row=9, column=0, sticky="w", pady=3)
         self.url_entry = ttk.Entry(f, width=40, exportselection=False); self.url_entry.grid(row=9, column=1, columnspan=3, pady=3, sticky="we")
         RightClickMenu(self.url_entry)
 
         # 地址
-        ttk.Label(f, text="地址:").grid(row=10, column=0, sticky="nw", pady=3)
+        ttk.Label(f, text=tr('contact.address')).grid(row=10, column=0, sticky="nw", pady=3)
         self.adr_text = tk.Text(f, height=3, width=40, exportselection=False); self.adr_text.grid(row=10, column=1, columnspan=3, pady=3, sticky="nsew")
         RightClickMenu(self.adr_text, "text")
 
         # 生日
-        ttk.Label(f, text="生日:").grid(row=11, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.birthday')).grid(row=11, column=0, sticky="w", pady=3)
         b_f = ttk.Frame(f); b_f.grid(row=11, column=1, columnspan=2, sticky="w", pady=3)
         self.birthday_var = tk.StringVar()
         self.birthday_entry = ttk.Entry(b_f, textvariable=self.birthday_var, width=15, exportselection=False)
         self.birthday_entry.pack(side=tk.LEFT)
-        ttk.Button(b_f, text="选择", width=6, command=self.pick_date).pack(side=tk.LEFT, padx=5)
-        ttk.Button(b_f, text="清除", width=6, command=lambda: self.birthday_var.set("")).pack(side=tk.LEFT)
+        ttk.Button(b_f, text=tr('contact.select'), width=6, command=self.pick_date).pack(side=tk.LEFT, padx=5)
+        ttk.Button(b_f, text=tr('contact.clear'), width=6, command=lambda: self.birthday_var.set("")).pack(side=tk.LEFT)
 
         # 分组
-        ttk.Label(f, text="分组:").grid(row=12, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('contact.groups')).grid(row=12, column=0, sticky="w", pady=3)
         self.groups_entry = ttk.Entry(f, width=40, exportselection=False)
         self.groups_entry.grid(row=12, column=1, columnspan=3, pady=3, sticky="we")
-        EnhancedTooltip(self.groups_entry, "多个分组请用分号(;)分隔")
+        EnhancedTooltip(self.groups_entry, tr('contact.groupsTip'))
         RightClickMenu(self.groups_entry)
 
         # 备注
-        ttk.Label(f, text="备注:").grid(row=13, column=0, sticky="nw", pady=3)
+        ttk.Label(f, text=tr('contact.notes')).grid(row=13, column=0, sticky="nw", pady=3)
         self.note_text = tk.Text(f, height=4, width=40, exportselection=False); self.note_text.grid(row=13, column=1, columnspan=3, pady=3, sticky="nsew")
         RightClickMenu(self.note_text, "text")
 
         # 其他 vCard 字段
         sep = ttk.Separator(f, orient='horizontal'); sep.grid(row=14, column=0, columnspan=4, sticky='ew', pady=10)
-        ttk.Label(f, text="其他 vCard 字段:").grid(row=15, column=0, sticky="nw", pady=3)
+        ttk.Label(f, text=tr('contact.otherFields')).grid(row=15, column=0, sticky="nw", pady=3)
         other_frame = ttk.Frame(f)
         other_frame.grid(row=15, column=1, columnspan=3, sticky="nsew", pady=3)
         form_f = ttk.Frame(other_frame); form_f.pack(fill=tk.X)
-        ttk.Label(form_f, text="键:").pack(side=tk.LEFT)
+        ttk.Label(form_f, text=tr('contact.key')).pack(side=tk.LEFT)
         self.other_key_var = tk.StringVar()
         ttk.Entry(form_f, textvariable=self.other_key_var, width=14).pack(side=tk.LEFT, padx=2)
-        ttk.Label(form_f, text="值:").pack(side=tk.LEFT)
+        ttk.Label(form_f, text=tr('contact.value')).pack(side=tk.LEFT)
         self.other_val_var = tk.StringVar()
         ttk.Entry(form_f, textvariable=self.other_val_var, width=25).pack(side=tk.LEFT, padx=2)
-        ttk.Button(form_f, text="增加", width=8, command=self._other_add).pack(side=tk.LEFT, padx=1)
-        ttk.Button(form_f, text="修改", width=8, command=self._other_update).pack(side=tk.LEFT, padx=1)
-        ttk.Button(form_f, text="删除", width=8, command=self._other_delete).pack(side=tk.LEFT, padx=1)
+        ttk.Button(form_f, text=tr('contact.add'), width=8, command=self._other_add).pack(side=tk.LEFT, padx=1)
+        ttk.Button(form_f, text=tr('contact.modify'), width=8, command=self._other_update).pack(side=tk.LEFT, padx=1)
+        ttk.Button(form_f, text=tr('contact.delete'), width=8, command=self._other_delete).pack(side=tk.LEFT, padx=1)
         tree_f = ttk.Frame(other_frame); tree_f.pack(fill=tk.BOTH, expand=True, pady=2)
         self.other_tree = ttk.Treeview(tree_f, columns=('key', 'value'), show="headings", height=5, selectmode='extended')
-        self.other_tree.heading('key', text='键', command=lambda: self._other_sort('key'))
-        self.other_tree.heading('value', text='值', command=lambda: self._other_sort('value'))
+        self.other_tree.heading('key', text=tr('contact.key').rstrip(':'), command=lambda: self._other_sort('key'))
+        self.other_tree.heading('value', text=tr('contact.value').rstrip(':'), command=lambda: self._other_sort('value'))
         self.other_tree.column('key', width=120); self.other_tree.column('value', width=300)
         tv_scroll = ttk.Scrollbar(tree_f, orient="vertical", command=self.other_tree.yview)
         self.other_tree.configure(yscrollcommand=tv_scroll.set)
@@ -150,56 +151,56 @@ class ContactDialog(tk.Toplevel):
         self.other_tree.bind("<Double-1>", lambda e: self._other_edit())
         self.other_tree.bind("<Button-3>", self._other_popup)
         # 头像
-        photo_f = ttk.LabelFrame(f, text="头像", width=180)
+        photo_f = ttk.LabelFrame(f, text=tr('contact.photo'), width=180)
         photo_f.grid(row=0, column=4, rowspan=13, padx=(10, 0), pady=3, sticky="n")
         photo_f.grid_propagate(False)
-        self.photo_preview = ttk.Label(photo_f, text="无头像", anchor=tk.CENTER)
+        self.photo_preview = ttk.Label(photo_f, text=tr('contact.noPhoto'), anchor=tk.CENTER)
         self.photo_preview.pack(padx=5, pady=(10, 5))
         self._photo_image = None
         self._photo_bytes = None
-        ttk.Button(photo_f, text="选择照片", command=self._select_photo).pack(pady=2)
-        ttk.Button(photo_f, text="清除照片", command=self._clear_photo).pack(pady=2)
-        ttk.Label(photo_f, text="支持 JPG/PNG，自动缩放", foreground="gray", wraplength=150).pack(pady=(5, 0))
+        ttk.Button(photo_f, text=tr('contact.choosePhoto'), command=self._select_photo).pack(pady=2)
+        ttk.Button(photo_f, text=tr('contact.clearPhoto'), command=self._clear_photo).pack(pady=2)
+        ttk.Label(photo_f, text=tr('contact.photoHint'), foreground="gray", wraplength=150).pack(pady=(5, 0))
 
         f.grid_rowconfigure(15, weight=1); f.grid_columnconfigure(1, weight=1)
 
         btn_f = ttk.Frame(self); btn_f.pack(side=tk.BOTTOM, fill=tk.X, padx=10, pady=10)
-        ttk.Button(btn_f, text="确定", command=self.ok).pack(side=tk.RIGHT, padx=5)
-        ttk.Button(btn_f, text="取消", command=self.cancel).pack(side=tk.RIGHT, padx=5)
-        ttk.Button(btn_f, text="原始数据", command=self.show_raw).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('contact.ok'), command=self.ok).pack(side=tk.RIGHT, padx=5)
+        ttk.Button(btn_f, text=tr('contact.cancel'), command=self.cancel).pack(side=tk.RIGHT, padx=5)
+        ttk.Button(btn_f, text=tr('contact.raw'), command=self.show_raw).pack(side=tk.LEFT, padx=5)
 
     def pick_date(self):
-        w = tk.Toplevel(self); w.title("选择日期"); w.grab_set()
+        w = tk.Toplevel(self); w.title(tr('contact.pickDate')); w.grab_set()
         from utils.window_utils import center_window; center_window(w, self)
         cal = Calendar(w, date_pattern='yyyy-mm-dd')
         cal.pack(padx=10, pady=10)
-        ttk.Button(w, text="确定", command=lambda: [self.birthday_var.set(cal.get_date()), w.destroy()]).pack(pady=5)
+        ttk.Button(w, text=tr('contact.ok'), command=lambda: [self.birthday_var.set(cal.get_date()), w.destroy()]).pack(pady=5)
 
     def _select_photo(self):
         path = filedialog.askopenfilename(
-            title="选择头像图片",
-            filetypes=[("图片文件", "*.jpg *.jpeg *.png *.gif *.bmp")]
+            title=tr('contact.pickPhotoTitle'),
+            filetypes=[(tr('contact.imageFiles'), "*.jpg *.jpeg *.png *.gif *.bmp")]
         )
         if not path:
             return
         try:
             size = os.path.getsize(path)
             if size > 2 * 1024 * 1024:
-                if not ConfirmDialog.ask(self, "提示",
-                    f"图片大小为 {size/1024/1024:.1f}MB，将自动缩放为缩略图，建议使用更小的图片。\n\n是否继续？"):
+                if not ConfirmDialog.ask(self, tr('contact.prompt'),
+                    tr('contact.largeImage', size=f'{size/1024/1024:.1f}')):
                     return
             img = Image.open(path)
             if img.width * img.height > 2000 * 2000:
                 img.thumbnail((1000, 1000), Image.LANCZOS)
             self._set_photo_image(img)
         except Exception as e:
-            messagebox.showerror("错误", f"无法加载图片:\n{e}", parent=self)
+            messagebox.showerror(tr('contact.error'), tr('contact.loadImageFailed', error=e), parent=self)
 
     def _clear_photo(self):
         self._photo_image = None
         self._photo_bytes = None
         self.preserved_photo = None
-        self.photo_preview.config(image="", text="无头像")
+        self.photo_preview.config(image="", text=tr('contact.noPhoto'))
 
     def _set_photo_image(self, img):
         img.thumbnail((160, 160), Image.LANCZOS)
@@ -302,30 +303,30 @@ class ContactDialog(tk.Toplevel):
         """根据姓名自动填写名字拼音和姓氏拼音。"""
         name = self.name_entry.get().strip()
         if not name:
-            Toast.warning(self, "请先填写姓名")
+            Toast.warning(self, tr('contact.needName'))
             return
         try:
             from utils.pinyin_helper import name_to_phonetic
             first, last = name_to_phonetic(name)
         except ImportError:
             messagebox.showinfo(
-                "需要拼音组件",
-                "拼音转换需要 pypinyin。请执行：\n\npip install pypinyin",
+                tr('contact.pinyinComponent'),
+                tr('contact.pinyinInstall'),
                 parent=self,
             )
             return
         except Exception as exc:
-            messagebox.showerror("拼音转换失败", str(exc), parent=self)
+            messagebox.showerror(tr('contact.pinyinFailed'), str(exc), parent=self)
             return
 
         if not first and not last:
-            Toast.warning(self, "未能从姓名中识别出可转换的内容")
+            Toast.warning(self, tr('contact.pinyinNoContent'))
             return
         self.first_phonetic_entry.delete(0, tk.END)
         self.last_phonetic_entry.delete(0, tk.END)
         self.first_phonetic_entry.insert(0, first)
         self.last_phonetic_entry.insert(0, last)
-        Toast.success(self, "已生成拼音，请核对")
+        Toast.success(self, tr('contact.pinyinGenerated'))
 
     def _serialize_vcard(self, vcard_obj) -> str:
         vobject.vcard.wacky_apple_photo_serialize = False
@@ -337,19 +338,19 @@ class ContactDialog(tk.Toplevel):
     def show_raw(self):
         if self.raw_vcard_data:
             content = self.raw_vcard_data
-            title = "vCard 源码"
+            title = tr('contact.vcardSource')
         elif self.vcard:
             content = self._serialize_vcard(self.vcard)
-            title = "vCard 源码"
+            title = tr('contact.vcardSource')
         else:
             # 新建联系人尚未落库：展示当前表单实时生成的 vCard，
             # 而不是静默返回，方便核对将写入的内容。
             try:
                 content = self._serialize_vcard(self._build_vcard())
             except Exception as exc:
-                messagebox.showerror("无法生成原始数据", str(exc), parent=self)
+                messagebox.showerror(tr('contact.rawFailed'), str(exc), parent=self)
                 return
-            title = "vCard 源码（当前表单）"
+            title = tr('contact.vcardCurrent')
 
         w = tk.Toplevel(self); w.title(title)
         from utils.window_utils import center_window; center_window(w, self)
@@ -366,7 +367,7 @@ class ContactDialog(tk.Toplevel):
         key = self.other_key_var.get().strip()
         value = self.other_val_var.get().strip()
         if not key:
-            Toast.warning(self, "键不能为空")
+            Toast.warning(self, tr('contact.keyEmpty'))
             return
         self.other_fields.append({"key": key.upper(), "value": value})
         self._other_refresh()
@@ -374,13 +375,13 @@ class ContactDialog(tk.Toplevel):
     def _other_update(self):
         sel = self.other_tree.selection()
         if len(sel) != 1:
-            Toast.warning(self, "请选择一个字段")
+            Toast.warning(self, tr('contact.selectField'))
             return
         idx = self.other_tree.index(sel[0])
         key = self.other_key_var.get().strip()
         value = self.other_val_var.get().strip()
         if not key:
-            Toast.warning(self, "键不能为空")
+            Toast.warning(self, tr('contact.keyEmpty'))
             return
         self.other_fields[idx] = {"key": key.upper(), "value": value}
         self._other_refresh()
@@ -388,7 +389,7 @@ class ContactDialog(tk.Toplevel):
     def _other_edit(self):
         sel = self.other_tree.selection()
         if len(sel) != 1:
-            Toast.warning(self, "请选择一个字段")
+            Toast.warning(self, tr('contact.selectField'))
             return
         idx = self.other_tree.index(sel[0])
         self.other_key_var.set(self.other_fields[idx]['key'])
@@ -397,9 +398,9 @@ class ContactDialog(tk.Toplevel):
     def _other_delete(self):
         sel = self.other_tree.selection()
         if not sel:
-            Toast.warning(self, "请选择要删除的字段")
+            Toast.warning(self, tr('contact.selectDeleteField'))
             return
-        if not ConfirmDialog.ask(self, "确认", f"确定删除选中的 {len(sel)} 个字段?"):
+        if not ConfirmDialog.ask(self, tr('contact.confirm'), tr('contact.deleteFields', n=len(sel))):
             return
         indices = sorted([self.other_tree.index(i) for i in sel], reverse=True)
         for idx in indices:
@@ -409,7 +410,7 @@ class ContactDialog(tk.Toplevel):
     def _other_duplicate(self):
         sel = self.other_tree.selection()
         if not sel:
-            Toast.warning(self, "请选择要复制的字段")
+            Toast.warning(self, tr('contact.selectCopyField'))
             return
         new_items = []
         for iid in sel:
@@ -435,9 +436,9 @@ class ContactDialog(tk.Toplevel):
             self.other_tree.selection_set(iid)
         sel = self.other_tree.selection()
         menu = tk.Menu(self, tearoff=0)
-        menu.add_command(label="编辑", command=self._other_edit, state=tk.NORMAL if len(sel) == 1 else tk.DISABLED)
-        menu.add_command(label="删除", command=self._other_delete)
-        menu.add_command(label="重复", command=self._other_duplicate)
+        menu.add_command(label=tr('contact.edit'), command=self._other_edit, state=tk.NORMAL if len(sel) == 1 else tk.DISABLED)
+        menu.add_command(label=tr('contact.delete'), command=self._other_delete)
+        menu.add_command(label=tr('contact.duplicate'), command=self._other_duplicate)
         menu.post(e.x_root, e.y_root)
 
     def encode_text(self, text):
@@ -510,7 +511,7 @@ class ContactDialog(tk.Toplevel):
 
     def ok(self):
         if not self.name_entry.get():
-            messagebox.showerror("错误", "姓名不能为空")
+            messagebox.showerror(tr('contact.error'), tr('contact.nameRequired'))
             return
 
         v = self._build_vcard()

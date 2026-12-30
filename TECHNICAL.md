@@ -2051,6 +2051,7 @@ pytest tests/ -v -q
 | `test_webui_i18n.py` | 中英文语言文件 key 一致、界面引用的 literal key 存在、i18n 回退链与开发者模式实现检查 (v4.0) |
 | `test_api_error_i18n.py` | API 中文错误 detail 按 Accept-Language: en 翻译为英文，动态模式消息和未知消息原样保留 (v4.0) |
 | `test_desktop_i18n.py` | 桌面端 `ui/i18n.py` 语言切换、设置读取、未知 key 回退和双语文案一致性 (v4.0) |
+| `desktop i18n` | `ui/i18n.py` 使用 `ui_language` 设置（zh/en）；主窗口菜单/标签/状态栏及 `contact_dialog.py` 已接入 `tr()`，语言菜单切换后重启生效；其余页面逐步迁移 |
 | `test_mcp_file_tools.py` | MCP 文本读写、压缩包、回收站、挂载配额和媒体信息工具 (v3.5) |
 | `_run_mcp_http_check.py` | MCP 全部工具 HTTP/SSE 端到端测试（无密码 + 有密码两轮，走真实 SSE 协议）(v2.2)                      |
 | `test_mcp_auth_http.py` | MCP 鉴权中间件 HTTP 测试：401/403/200 状态码、黑白名单、免密 IP、日志落盘 (v2.3)                   |
