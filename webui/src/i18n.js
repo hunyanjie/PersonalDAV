@@ -1,7 +1,6 @@
 import { reactive } from 'vue'
 import zh from './locales/zh.json'
 import en from './locales/en.json'
-import legacyEn from './locales/legacy-en.json'
 
 const localeFiles = { zh, en }
 const FALLBACK_MODES = ['en', 'zh', 'raw']
@@ -52,7 +51,7 @@ export function t(key, vars) {
 
 export function translateText(text) {
   if (i18nState.locale !== 'en') return text
-  return legacyEn[text] || localeFiles.en[text] || text
+  return localeFiles.en[text] || text
 }
 
 export function getLocale() {
