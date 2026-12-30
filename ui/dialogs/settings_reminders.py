@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import timedelta
@@ -15,9 +16,9 @@ class ReminderPresetSection:
         self._custom_allday_reminders_data = []
 
     def create_ui(self, parent):
-        p_m_f = ttk.LabelFrame(parent, text="管理预设项 (右键菜单内容)")
+        p_m_f = ttk.LabelFrame(parent, text=tr('rem.presetsFrame'))
         p_m_f.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Label(p_m_f, text="常规预设:").grid(row=0, column=0, sticky="w", padx=5)
+        ttk.Label(p_m_f, text=tr('rem.normalPresets')).grid(row=0, column=0, sticky="w", padx=5)
         p_r_f = ttk.Frame(p_m_f); p_r_f.grid(row=1, column=0, padx=5, sticky="nsew")
         self.preset_reminders_listbox = tk.Listbox(p_r_f, height=4, exportselection=False)
         self.preset_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -26,7 +27,7 @@ class ReminderPresetSection:
         self.preset_reminders_listbox.config(yscrollcommand=p_r_sb.set)
         self.preset_reminders_listbox.bind("<Double-1>", lambda e: self._edit_preset_reminder())
 
-        ttk.Label(p_m_f, text="全天预设:").grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(p_m_f, text=tr('rem.allDayPresets')).grid(row=0, column=1, sticky="w", padx=5)
         p_a_f = ttk.Frame(p_m_f); p_a_f.grid(row=1, column=1, padx=5, sticky="nsew")
         self.preset_allday_reminders_listbox = tk.Listbox(p_a_f, height=4, exportselection=False)
         self.preset_allday_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -36,13 +37,13 @@ class ReminderPresetSection:
         self.preset_allday_reminders_listbox.bind("<Double-1>", lambda e: self._edit_preset_reminder())
 
         p_btn = ttk.Frame(p_m_f); p_btn.grid(row=2, column=0, columnspan=2, sticky="ew", padx=5, pady=5)
-        ttk.Button(p_btn, text="添加预设", command=self._add_preset_reminder).pack(side=tk.LEFT, padx=2)
-        ttk.Button(p_btn, text="编辑预设", command=self._edit_preset_reminder).pack(side=tk.LEFT, padx=2)
-        ttk.Button(p_btn, text="删除预设", command=self._delete_preset_reminder).pack(side=tk.LEFT, padx=2)
+        ttk.Button(p_btn, text=tr('rem.addPreset'), command=self._add_preset_reminder).pack(side=tk.LEFT, padx=2)
+        ttk.Button(p_btn, text=tr('rem.editPreset'), command=self._edit_preset_reminder).pack(side=tk.LEFT, padx=2)
+        ttk.Button(p_btn, text=tr('rem.deletePreset'), command=self._delete_preset_reminder).pack(side=tk.LEFT, padx=2)
 
-        a_c_f = ttk.LabelFrame(parent, text="新建日程时自动勾选")
+        a_c_f = ttk.LabelFrame(parent, text=tr('rem.autoFrame'))
         a_c_f.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Label(a_c_f, text="常规自动勾选:").grid(row=0, column=0, sticky="w", padx=5)
+        ttk.Label(a_c_f, text=tr('rem.normalAuto')).grid(row=0, column=0, sticky="w", padx=5)
         d_r_f = ttk.Frame(a_c_f); d_r_f.grid(row=1, column=0, padx=5, sticky="nsew")
         self.default_reminders_listbox = tk.Listbox(d_r_f, selectmode='multiple', height=4, exportselection=False)
         self.default_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -52,7 +53,7 @@ class ReminderPresetSection:
         for opt in ["日程发生时", "5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"]:
             self.default_reminders_listbox.insert(tk.END, opt)
 
-        ttk.Label(a_c_f, text="全天自动勾选:").grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(a_c_f, text=tr('rem.allDayAuto')).grid(row=0, column=1, sticky="w", padx=5)
         d_a_f = ttk.Frame(a_c_f); d_a_f.grid(row=1, column=1, padx=5, sticky="nsew")
         self.default_allday_reminders_listbox = tk.Listbox(d_a_f, selectmode='multiple', height=4, exportselection=False)
         self.default_allday_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -62,9 +63,9 @@ class ReminderPresetSection:
         for opt in ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"]:
             self.default_allday_reminders_listbox.insert(tk.END, opt)
 
-        c_d_f = ttk.LabelFrame(parent, text="自定义默认提醒 (新建日程时自动添加详情)")
+        c_d_f = ttk.LabelFrame(parent, text=tr('rem.customFrame'))
         c_d_f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-        ttk.Label(c_d_f, text="常规自定义:").grid(row=0, column=0, sticky="w", padx=5)
+        ttk.Label(c_d_f, text=tr('rem.normalCustom')).grid(row=0, column=0, sticky="w", padx=5)
         c_r_f = ttk.Frame(c_d_f); c_r_f.grid(row=1, column=0, padx=5, sticky="nsew")
         self.custom_default_reminders_listbox = tk.Listbox(c_r_f, height=3, exportselection=False)
         self.custom_default_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -73,7 +74,7 @@ class ReminderPresetSection:
         self.custom_default_reminders_listbox.config(yscrollcommand=c_r_sb.set)
         self.custom_default_reminders_listbox.bind("<Double-1>", lambda e: self._edit_custom_default_reminder(False))
 
-        ttk.Label(c_d_f, text="全天自定义:").grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(c_d_f, text=tr('rem.allDayCustom')).grid(row=0, column=1, sticky="w", padx=5)
         c_a_f = ttk.Frame(c_d_f); c_a_f.grid(row=1, column=1, padx=5, sticky="nsew")
         self.custom_default_allday_reminders_listbox = tk.Listbox(c_a_f, height=3, exportselection=False)
         self.custom_default_allday_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -83,53 +84,53 @@ class ReminderPresetSection:
         self.custom_default_allday_reminders_listbox.bind("<Double-1>", lambda e: self._edit_custom_default_reminder(True))
 
         c_btn = ttk.Frame(c_d_f); c_btn.grid(row=2, column=0, columnspan=2, sticky="ew", padx=5, pady=5)
-        ttk.Button(c_btn, text="添加常规", command=lambda: self._add_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="编辑常规", command=lambda: self._edit_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="删除常规", command=lambda: self._delete_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="添加全天", command=lambda: self._add_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="编辑全天", command=lambda: self._edit_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="删除全天", command=lambda: self._delete_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.addNormal'), command=lambda: self._add_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.editNormal'), command=lambda: self._edit_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.deleteNormal'), command=lambda: self._delete_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.addAllDay'), command=lambda: self._add_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.editAllDay'), command=lambda: self._edit_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.deleteAllDay'), command=lambda: self._delete_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
 
     # ── 预设提醒增删改 ──
 
     def _make_quick_buttons(self, parent, entry):
         common = ["5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"]
         allday_common = ["日程发生时", "当天上午9点", "1天前上午9点", "2天前上午9点", "7天前上午9点"]
-        qf = ttk.LabelFrame(parent, text="常用预设 (点击快速填入)")
+        qf = ttk.LabelFrame(parent, text=tr('rem.commonFrame'))
         qf.pack(fill=tk.X, padx=10, pady=5)
         nf = ttk.Frame(qf); nf.pack(fill=tk.X, padx=5, pady=2)
-        ttk.Label(nf, text="常规:", font=('', 9)).pack(side=tk.LEFT)
+        ttk.Label(nf, text=tr('rem.normal'), font=('', 9)).pack(side=tk.LEFT)
         for t in common:
             ttk.Button(nf, text=t, width=10,
                        command=lambda v=t: [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
         af = ttk.Frame(qf); af.pack(fill=tk.X, padx=5, pady=2)
-        ttk.Label(af, text="全天:", font=('', 9)).pack(side=tk.LEFT)
+        ttk.Label(af, text=tr('rem.allDay'), font=('', 9)).pack(side=tk.LEFT)
         for t in allday_common:
             ttk.Button(af, text=t, width=14,
                        command=lambda v=t: [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
 
     def _add_preset_reminder(self):
         self._tmp_val = None
-        dialog = tk.Toplevel(self.dialog); dialog.title('添加预设提醒'); dialog.transient(self.dialog); dialog.grab_set()
+        dialog = tk.Toplevel(self.dialog); dialog.title(tr('rem.addTitle')); dialog.transient(self.dialog); dialog.grab_set()
         from utils.window_utils import center_window; center_window(dialog, self.dialog)
-        ttk.Label(dialog, text="添加预设提醒", font=('Arial', 12, 'bold')).pack(anchor='w', padx=10, pady=(10, 0))
-        ttk.Label(dialog, text="输入提醒触发时间，新建日程时可双击预设快速添加。", foreground="gray").pack(anchor='w', padx=10)
-        ttk.Label(dialog, text="预设内容:").pack(anchor='w', padx=10, pady=(10, 0))
+        ttk.Label(dialog, text=tr('rem.addTitle'), font=('Arial', 12, 'bold')).pack(anchor='w', padx=10, pady=(10, 0))
+        ttk.Label(dialog, text=tr('rem.addHint'), foreground="gray").pack(anchor='w', padx=10)
+        ttk.Label(dialog, text=tr('rem.presetContent')).pack(anchor='w', padx=10, pady=(10, 0))
         entry = ttk.Entry(dialog, width=40); entry.pack(padx=10, pady=5, fill=tk.X)
         entry.focus_set()
         self._make_quick_buttons(dialog, entry)
         var = tk.StringVar(value='normal')
         rf = ttk.Frame(dialog); rf.pack(padx=10, pady=5, anchor='w')
-        ttk.Radiobutton(rf, text='常规事件', variable=var, value='normal').pack(side=tk.LEFT, padx=2)
-        ttk.Radiobutton(rf, text='全天事件', variable=var, value='allday').pack(side=tk.LEFT, padx=2)
+        ttk.Radiobutton(rf, text=tr('rem.normalEvent'), variable=var, value='normal').pack(side=tk.LEFT, padx=2)
+        ttk.Radiobutton(rf, text=tr('rem.allDayEvent'), variable=var, value='allday').pack(side=tk.LEFT, padx=2)
         def _confirm(*_):
             v = entry.get().strip()
             if v:
                 self._tmp_val = v; dialog.destroy()
         entry.bind("<Return>", _confirm)
         bf = ttk.Frame(dialog); bf.pack(fill=tk.X, padx=10, pady=10)
-        ttk.Button(bf, text='确定', command=_confirm).pack(side=tk.RIGHT, padx=2)
-        ttk.Button(bf, text='取消', command=dialog.destroy).pack(side=tk.RIGHT, padx=2)
+        ttk.Button(bf, text=tr('common.ok'), command=_confirm).pack(side=tk.RIGHT, padx=2)
+        ttk.Button(bf, text=tr('common.cancel'), command=dialog.destroy).pack(side=tk.RIGHT, padx=2)
         dialog.wait_window()
         v = getattr(self, '_tmp_val', None)
         if v:
@@ -140,16 +141,16 @@ class ReminderPresetSection:
         n_sel = self.preset_reminders_listbox.curselection()
         a_sel = self.preset_allday_reminders_listbox.curselection()
         if not (n_sel or a_sel):
-            messagebox.showinfo("提示", "请先选中要编辑的预设项")
+            messagebox.showinfo(tr('common.prompt'), tr('rem.selectEditPreset'))
             return
         lb = self.preset_reminders_listbox if n_sel else self.preset_allday_reminders_listbox
         idx = n_sel[0] if n_sel else a_sel[0]
         cur = lb.get(idx)
-        dialog = tk.Toplevel(self.dialog); dialog.title('编辑预设提醒'); dialog.transient(self.dialog); dialog.grab_set()
+        dialog = tk.Toplevel(self.dialog); dialog.title(tr('rem.editTitle')); dialog.transient(self.dialog); dialog.grab_set()
         from utils.window_utils import center_window; center_window(dialog, self.dialog)
-        ttk.Label(dialog, text="编辑预设提醒", font=('Arial', 12, 'bold')).pack(anchor='w', padx=10, pady=(10, 0))
-        ttk.Label(dialog, text="修改提醒触发时间。", foreground="gray").pack(anchor='w', padx=10)
-        ttk.Label(dialog, text="预设内容:").pack(anchor='w', padx=10, pady=(10, 0))
+        ttk.Label(dialog, text=tr('rem.editTitle'), font=('Arial', 12, 'bold')).pack(anchor='w', padx=10, pady=(10, 0))
+        ttk.Label(dialog, text=tr('rem.editHint'), foreground="gray").pack(anchor='w', padx=10)
+        ttk.Label(dialog, text=tr('rem.presetContent')).pack(anchor='w', padx=10, pady=(10, 0))
         entry = ttk.Entry(dialog, width=40); entry.insert(0, cur); entry.pack(padx=10, pady=5, fill=tk.X)
         entry.focus_set(); entry.selection_range(0, tk.END)
         self._make_quick_buttons(dialog, entry)
@@ -158,8 +159,8 @@ class ReminderPresetSection:
             if v: lb.delete(idx); lb.insert(idx, v); dialog.destroy()
         entry.bind("<Return>", _confirm)
         bf = ttk.Frame(dialog); bf.pack(fill=tk.X, padx=10, pady=10)
-        ttk.Button(bf, text='确定', command=_confirm).pack(side=tk.RIGHT, padx=2)
-        ttk.Button(bf, text='取消', command=dialog.destroy).pack(side=tk.RIGHT, padx=2)
+        ttk.Button(bf, text=tr('common.ok'), command=_confirm).pack(side=tk.RIGHT, padx=2)
+        ttk.Button(bf, text=tr('common.cancel'), command=dialog.destroy).pack(side=tk.RIGHT, padx=2)
 
     def _delete_preset_reminder(self):
         for lb in [self.preset_reminders_listbox, self.preset_allday_reminders_listbox]:
@@ -167,7 +168,7 @@ class ReminderPresetSection:
             if sel:
                 lb.delete(sel[0])
                 return
-        messagebox.showinfo("提示", "请先选中要删除的预设项")
+        messagebox.showinfo(tr('common.prompt'), tr('rem.selectDeletePreset'))
 
     def _add_custom_default_reminder(self, is_allday):
         data_list = self._custom_allday_reminders_data if is_allday else self._custom_reminders_data
@@ -186,7 +187,7 @@ class ReminderPresetSection:
         listbox = self.custom_default_allday_reminders_listbox if is_allday else self.custom_default_reminders_listbox
         sel = listbox.curselection()
         if not sel:
-            messagebox.showinfo("提示", "请先选中要编辑的默认提醒")
+            messagebox.showinfo(tr('common.prompt'), tr('rem.selectEditDefault'))
             return
         idx = sel[0]
         try:
@@ -210,7 +211,7 @@ class ReminderPresetSection:
         listbox = self.custom_default_allday_reminders_listbox if is_allday else self.custom_default_reminders_listbox
         sel = listbox.curselection()
         if not sel:
-            messagebox.showinfo("提示", "请先选中要删除的默认提醒")
+            messagebox.showinfo(tr('common.prompt'), tr('rem.selectDeleteDefault'))
             return
         del data_list[sel[0]]
         self._refresh_custom_listbox(listbox, data_list)
@@ -248,7 +249,7 @@ class ReminderPresetSection:
             trigger_str = str(trigger)
         desc = alarm_data.get('description', '')
         result = f"{action} - {trigger_str}"
-        if desc: result += f" | 描述: {desc}"
+        if desc: result += tr('rem.descSuffix', desc=desc)
         return result
 
     def load(self):
