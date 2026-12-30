@@ -957,12 +957,12 @@ class SettingsDialog(tk.Toplevel):
             self.ssl_key_var.set(key_path)
             self.ssl_enabled_var.set(True)
             self._update_cert_info()
-            messagebox.showinfo("成功", f"自签名证书已生成：\n{cert_path}\n\n请将此证书添加到系统的信任列表中。\n\nmacOS: 双击 cert.pem → 钥匙串 → 信任 → 始终信任\niOS: 通过 Safari 下载安装描述文件", parent=self)
+            messagebox.showinfo(tr('wd.success'), tr('cert.generated', path=cert_path), parent=self)
         except Exception as e:
-            messagebox.showerror("生成失败", str(e), parent=self)
+            messagebox.showerror(tr('cert.generateFailed'), str(e), parent=self)
 
     def _show_cert_guide(self):
-        win = tk.Toplevel(self); win.title("手动创建自签名证书")
+        win = tk.Toplevel(self); win.title(tr('cert.guideTitle'))
         win.transient(self); win.grab_set()
         from utils.window_utils import center_window
         center_window(win, self)
@@ -973,57 +973,7 @@ class SettingsDialog(tk.Toplevel):
         text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scroll.pack(side=tk.RIGHT, fill=tk.Y)
 
-        guide = """一键生成的证书适用于基本使用场景。如果系统要求严格（如 iOS 16+ 证书要求），或需要指定更多参数，可按以下步骤手动创建。
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-方法一：使用 OpenSSL（推荐）
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-1. 安装 OpenSSL
-   Windows: 从 https://slproweb.com/products/Win32OpenSSL.html 下载安装
-   macOS:   brew install openssl
-   Linux:   sudo apt install openssl
-
-2. 在终端中运行以下命令：
-
-   openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem -days 3650 -nodes -subj "/CN=localhost"
-
-   参数说明:
-     -x509      生成自签名证书
-     -newkey rsa:2048  创建 2048 位 RSA 密钥
-     -keyout    私钥输出文件
-     -out       证书输出文件
-     -days 3650 有效期 10 年
-     -nodes     不加密私钥（服务器需要）
-     -subj      /CN=localhost  指定通用名
-
-3. 将生成的 cert.pem 和 key.pem 放入同一个目录，
-   然后在设置中选择这两个文件即可。
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-信任证书（苹果设备必须）
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-macOS:
-   双击 cert.pem 打开钥匙串访问，
-   找到该证书 → 右键"显示简介" → 信任 → 改为"始终信任"
-
-iOS:
-   将 cert.pem 上传至可下载的位置，
-   用 Safari 打开 → 会提示安装描述文件 → 前往"设置"→"已下载的描述文件"安装
-   → 进入"通用"→"关于本机"→"证书信任设置"中开启该证书
-
-Windows:
-   双击 cert.pem → 安装证书 → 选择"受信任的根证书颁发机构"
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-验证证书是否正确
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  openssl x509 -in cert.pem -text -noout
-
-查看输出中的 Subject: CN = localhost 和
-X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
+        guide = tr('cert.guide')
 
         text.insert(tk.END, guide)
         text.config(state=tk.DISABLED)
@@ -1034,10 +984,10 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         if info:
             color = "red" if info["remaining_days"] <= 30 else ("orange" if info["remaining_days"] <= 90 else "green")
             self._cert_info_label.config(
-                text=f"证书状态: 颁发者={info['issuer']} | 有效期至={info['valid_to']} (剩余{info['remaining_days']}天)",
+                text=tr('cert.status', issuer=info['issuer'], valid_to=info['valid_to'], days=info['remaining_days']),
                 foreground=color)
         else:
-            self._cert_info_label.config(text="证书状态: 未选择证书或无法读取", foreground="gray")
+            self._cert_info_label.config(text=tr('cert.statusMissing'), foreground='gray')
 
     # ── 显示格式 ────────────────────────────────────────────────
     # 已提取至 ReminderPresetSection
