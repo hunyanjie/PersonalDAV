@@ -742,25 +742,25 @@ class SettingsDialog(tk.Toplevel):
 
     def create_calendar_settings(self, parent):
         nb = ttk.Notebook(parent); nb.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-        b_t = ttk.Frame(nb); nb.add(b_t, text="基本设置")
-        p_t = ttk.Frame(nb); nb.add(p_t, text="预设提醒")
+        b_t = ttk.Frame(nb); nb.add(b_t, text=tr('s2.calBasic'))
+        p_t = ttk.Frame(nb); nb.add(p_t, text=tr('s2.calPresets'))
 
         row = self._build_simple(b_t, "基本设置")
 
         # 手动构建持续时间行（小时+分钟 Spinbox + 常用预设按钮）
         ttk.Separator(b_t, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=(10, 5))
         row += 1
-        ttk.Label(b_t, text="默认持续时间:").grid(row=row, column=0, sticky="w", padx=5, pady=5)
+        ttk.Label(b_t, text=tr('s2.defaultDuration')).grid(row=row, column=0, sticky="w", padx=5, pady=5)
         df = ttk.Frame(b_t); df.grid(row=row, column=1, sticky="w", padx=5)
         self._dur_h_var = tk.StringVar(value="1")
         self._dur_m_var = tk.StringVar(value="0")
         ttk.Spinbox(df, textvariable=self._dur_h_var, from_=0, to=23, width=3).pack(side=tk.LEFT)
-        ttk.Label(df, text="小时").pack(side=tk.LEFT, padx=1)
+        ttk.Label(df, text=tr('s2.hours')).pack(side=tk.LEFT, padx=1)
         ttk.Spinbox(df, textvariable=self._dur_m_var, from_=0, to=59, width=3).pack(side=tk.LEFT)
-        ttk.Label(df, text="分钟").pack(side=tk.LEFT, padx=1)
+        ttk.Label(df, text=tr('s2.minutes')).pack(side=tk.LEFT, padx=1)
 
-        ttk.Label(df, text="  预设:").pack(side=tk.LEFT)
-        for label, h, m in [("30分", 0, 30), ("1小时", 1, 0), ("1h30m", 1, 30), ("2小时", 2, 0)]:
+        ttk.Label(df, text=tr('s2.presets')).pack(side=tk.LEFT)
+        for label, h, m in [(tr('s2.preset30'), 0, 30), (tr('s2.preset1h'), 1, 0), ('1h30m', 1, 30), (tr('s2.preset2h'), 2, 0)]:
             ttk.Button(df, text=label, width=6,
                        command=lambda h=h, m=m: (
                            self._dur_h_var.set(str(h)), self._dur_m_var.set(str(m))
@@ -770,7 +770,7 @@ class SettingsDialog(tk.Toplevel):
         # 数据存储目录
         ttk.Separator(b_t, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=(10, 5))
         row += 1
-        ttk.Label(b_t, text="数据存储目录（留空=程序所在目录）:").grid(row=row, column=0, sticky="w", padx=5, pady=5)
+        ttk.Label(b_t, text=tr('s2.dataDir')).grid(row=row, column=0, sticky="w", padx=5, pady=5)
         dir_f = ttk.Frame(b_t)
         dir_f.grid(row=row, column=1, sticky="w", padx=5)
         self.data_dir_var = tk.StringVar()
@@ -785,8 +785,8 @@ class SettingsDialog(tk.Toplevel):
         sep = ttk.Separator(parent, orient='horizontal')
         sep.grid(row=100, column=0, columnspan=2, sticky='ew', pady=5)
 
-        ttk.Label(parent, text="时区显示格式:", font=('', 9, 'bold')).grid(row=101, column=0, sticky="w", padx=5)
-        ttk.Label(parent, text="{offset} {city} {tz_id} {localized} {local_tag} 等占位符可自由组合",
+        ttk.Label(parent, text=tr('s2.timeFormat'), font=('', 9, 'bold')).grid(row=101, column=0, sticky="w", padx=5)
+        ttk.Label(parent, text=tr('s2.timeFormatHint'),
                   foreground="gray").grid(row=102, column=0, columnspan=2, sticky="w", padx=5)
 
         self.tz_fmt_var = tk.StringVar()
@@ -805,30 +805,30 @@ class SettingsDialog(tk.Toplevel):
                     tz_id, fmt, tz_id, TimezoneHelper._build_sys_locale()
                 )
             except Exception:
-                preview = "(格式无效)"
-            self._tz_preview_label.config(text=f"预览: {preview}")
+                preview = tr('s2.formatInvalid')
+            self._tz_preview_label.config(text=tr('s2.preview', preview=preview))
 
         self.tz_fmt_var.trace("w", _update_preview)
         self.after(100, _update_preview)
 
         pf = ttk.Frame(parent); pf.grid(row=105, column=0, columnspan=2, sticky="w", padx=5, pady=2)
         presets = [
-            ("完整", "{offset} - {city} ({tz_id}) {localized}{local_tag}"),
-            ("城市+ID+名称", "{city} ({tz_id}) {localized}{local_tag}"),
-            ("城市+名称+偏移", "{city} {localized} ({offset}){local_tag}"),
-            ("名称+城市+ID", "{localized} - {city} ({tz_id}){local_tag}"),
-            ("ID+城市", "{tz_id} ({city})"),
-            ("仅城市+名称", "{city} {localized}{local_tag}"),
-            ("仅ID", "{tz_id}"),
+            (tr('s2.fmtFull'), '{offset} - {city} ({tz_id}) {localized}{local_tag}'),
+            (tr('s2.fmtCityIdName'), '{city} ({tz_id}) {localized}{local_tag}'),
+            (tr('s2.fmtCityNameOffset'), '{city} {localized} ({offset}){local_tag}'),
+            (tr('s2.fmtNameCityId'), '{localized} - {city} ({tz_id}){local_tag}'),
+            (tr('s2.fmtIdCity'), '{tz_id} ({city})'),
+            (tr('s2.fmtCityName'), '{city} {localized}{local_tag}'),
+            (tr('s2.fmtIdOnly'), '{tz_id}'),
         ]
         for label, fmt in presets:
             ttk.Button(pf, text=label, width=14,
                        command=lambda v=fmt: self.tz_fmt_var.set(v)).pack(side=tk.LEFT, padx=1)
 
     def create_preset_settings(self, parent):
-        p_m_f = ttk.LabelFrame(parent, text="管理预设项 (右键菜单内容)")
+        p_m_f = ttk.LabelFrame(parent, text=tr('rem.presetsFrame'))
         p_m_f.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Label(p_m_f, text="常规预设:").grid(row=0, column=0, sticky="w", padx=5)
+        ttk.Label(p_m_f, text=tr('rem.normalPresets')).grid(row=0, column=0, sticky="w", padx=5)
         p_r_f = ttk.Frame(p_m_f); p_r_f.grid(row=1, column=0, padx=5, sticky="nsew")
         self.preset_reminders_listbox = tk.Listbox(p_r_f, height=4, exportselection=False)
         self.preset_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -837,7 +837,7 @@ class SettingsDialog(tk.Toplevel):
         self.preset_reminders_listbox.config(yscrollcommand=p_r_sb.set)
         self.preset_reminders_listbox.bind("<Double-1>", lambda e: self.edit_preset_reminder())
 
-        ttk.Label(p_m_f, text="全天预设:").grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(p_m_f, text=tr('rem.allDayPresets')).grid(row=0, column=1, sticky="w", padx=5)
         p_a_f = ttk.Frame(p_m_f); p_a_f.grid(row=1, column=1, padx=5, sticky="nsew")
         self.preset_allday_reminders_listbox = tk.Listbox(p_a_f, height=4, exportselection=False)
         self.preset_allday_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -847,13 +847,13 @@ class SettingsDialog(tk.Toplevel):
         self.preset_allday_reminders_listbox.bind("<Double-1>", lambda e: self.edit_preset_reminder())
 
         p_btn = ttk.Frame(p_m_f); p_btn.grid(row=2, column=0, columnspan=2, sticky="ew", padx=5, pady=5)
-        ttk.Button(p_btn, text="添加预设", command=self.add_preset_reminder).pack(side=tk.LEFT, padx=2)
-        ttk.Button(p_btn, text="编辑预设", command=self.edit_preset_reminder).pack(side=tk.LEFT, padx=2)
-        ttk.Button(p_btn, text="删除预设", command=self.delete_preset_reminder).pack(side=tk.LEFT, padx=2)
+        ttk.Button(p_btn, text=tr('rem.addPreset'), command=self.add_preset_reminder).pack(side=tk.LEFT, padx=2)
+        ttk.Button(p_btn, text=tr('rem.editPreset'), command=self.edit_preset_reminder).pack(side=tk.LEFT, padx=2)
+        ttk.Button(p_btn, text=tr('rem.deletePreset'), command=self.delete_preset_reminder).pack(side=tk.LEFT, padx=2)
 
-        a_c_f = ttk.LabelFrame(parent, text="新建日程时自动勾选")
+        a_c_f = ttk.LabelFrame(parent, text=tr('rem.autoFrame'))
         a_c_f.pack(fill=tk.X, padx=5, pady=5)
-        ttk.Label(a_c_f, text="常规自动勾选:").grid(row=0, column=0, sticky="w", padx=5)
+        ttk.Label(a_c_f, text=tr('rem.normalAuto')).grid(row=0, column=0, sticky="w", padx=5)
         d_r_f = ttk.Frame(a_c_f); d_r_f.grid(row=1, column=0, padx=5, sticky="nsew")
         self.default_reminders_listbox = tk.Listbox(d_r_f, selectmode='multiple', height=4, exportselection=False)
         self.default_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -863,7 +863,7 @@ class SettingsDialog(tk.Toplevel):
         for opt in ["日程发生时", "5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"]:
             self.default_reminders_listbox.insert(tk.END, opt)
 
-        ttk.Label(a_c_f, text="全天自动勾选:").grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(a_c_f, text=tr('rem.allDayAuto')).grid(row=0, column=1, sticky="w", padx=5)
         d_a_f = ttk.Frame(a_c_f); d_a_f.grid(row=1, column=1, padx=5, sticky="nsew")
         self.default_allday_reminders_listbox = tk.Listbox(d_a_f, selectmode='multiple', height=4, exportselection=False)
         self.default_allday_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -873,9 +873,9 @@ class SettingsDialog(tk.Toplevel):
         for opt in ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"]:
             self.default_allday_reminders_listbox.insert(tk.END, opt)
 
-        c_d_f = ttk.LabelFrame(parent, text="自定义默认提醒 (新建日程时自动添加详情)")
+        c_d_f = ttk.LabelFrame(parent, text=tr('rem.customFrame'))
         c_d_f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-        ttk.Label(c_d_f, text="常规自定义:").grid(row=0, column=0, sticky="w", padx=5)
+        ttk.Label(c_d_f, text=tr('rem.normalCustom')).grid(row=0, column=0, sticky="w", padx=5)
         c_r_f = ttk.Frame(c_d_f); c_r_f.grid(row=1, column=0, padx=5, sticky="nsew")
         self.custom_default_reminders_listbox = tk.Listbox(c_r_f, height=3, exportselection=False)
         self.custom_default_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -884,7 +884,7 @@ class SettingsDialog(tk.Toplevel):
         self.custom_default_reminders_listbox.config(yscrollcommand=c_r_sb.set)
         self.custom_default_reminders_listbox.bind("<Double-1>", lambda e: self.edit_custom_default_reminder(False))
 
-        ttk.Label(c_d_f, text="全天自定义:").grid(row=0, column=1, sticky="w", padx=5)
+        ttk.Label(c_d_f, text=tr('rem.allDayCustom')).grid(row=0, column=1, sticky="w", padx=5)
         c_a_f = ttk.Frame(c_d_f); c_a_f.grid(row=1, column=1, padx=5, sticky="nsew")
         self.custom_default_allday_reminders_listbox = tk.Listbox(c_a_f, height=3, exportselection=False)
         self.custom_default_allday_reminders_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -894,27 +894,27 @@ class SettingsDialog(tk.Toplevel):
         self.custom_default_allday_reminders_listbox.bind("<Double-1>", lambda e: self.edit_custom_default_reminder(True))
 
         c_btn = ttk.Frame(c_d_f); c_btn.grid(row=2, column=0, columnspan=2, sticky="ew", padx=5, pady=5)
-        ttk.Button(c_btn, text="添加常规", command=lambda: self.add_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="编辑常规", command=lambda: self.edit_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="删除常规", command=lambda: self.delete_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="添加全天", command=lambda: self.add_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="编辑全天", command=lambda: self.edit_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
-        ttk.Button(c_btn, text="删除全天", command=lambda: self.delete_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.addNormal'), command=lambda: self.add_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.editNormal'), command=lambda: self.edit_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.deleteNormal'), command=lambda: self.delete_custom_default_reminder(False)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.addAllDay'), command=lambda: self.add_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.editAllDay'), command=lambda: self.edit_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(c_btn, text=tr('rem.deleteAllDay'), command=lambda: self.delete_custom_default_reminder(True)).pack(side=tk.LEFT, padx=2)
 
     # ── 日志设置 ────────────────────────────────────────────────
 
     def create_log_settings(self, parent):
-        f = ttk.LabelFrame(parent, text="日志记录"); f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+        f = ttk.LabelFrame(parent, text=tr('s2.logFrame')); f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         self.enable_log_file_var = tk.BooleanVar()
-        ttk.Checkbutton(f, text="启用日志文件", variable=self.enable_log_file_var).grid(
+        ttk.Checkbutton(f, text=tr('s2.logEnable'), variable=self.enable_log_file_var).grid(
             row=0, column=0, columnspan=3, sticky="w", padx=5, pady=10)
-        ttk.Label(f, text="日志文件路径:").grid(row=1, column=0, padx=5)
+        ttk.Label(f, text=tr('s2.logPath')).grid(row=1, column=0, padx=5)
         self.log_path_var = tk.StringVar()
         self.log_path_entry = ttk.Entry(f, textvariable=self.log_path_var, width=35)
         self.log_path_entry.grid(row=1, column=1)
         self.log_browse_btn = ttk.Button(f, text=tr('mount.browse'), command=self.browse_log_file)
         self.log_browse_btn.grid(row=1, column=2, padx=5)
-        ttk.Label(f, text="日志级别:").grid(row=2, column=0, padx=5, pady=10)
+        ttk.Label(f, text=tr('s2.logLevel')).grid(row=2, column=0, padx=5, pady=10)
         self.log_level_var = tk.StringVar()
         self.log_level_combo = ttk.Combobox(f, textvariable=self.log_level_var,
                                             values=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], state="readonly")
@@ -927,11 +927,11 @@ class SettingsDialog(tk.Toplevel):
         self.enable_log_file_var.trace("w", on_toggle)
 
     def browse_log_file(self):
-        p = filedialog.asksaveasfilename(title="选择日志文件", filetypes=[("日志文件", "*.log"), ("所有文件", "*.*")], defaultextension=".log")
+        p = filedialog.asksaveasfilename(title=tr('s2.pickLogFile'), filetypes=[(tr('s2.logFiles'), '*.log'), (tr('contacts.allFiles'), '*.*')], defaultextension=".log")
         if p: self.log_path_var.set(p)
 
     def _browse_ssl(self, target):
-        path = filedialog.askopenfilename(title="选择文件", parent=self)
+        path = filedialog.askopenfilename(title=tr('s2.pickFile'), parent=self)
         if path:
             path = normalize_cert_path(path)
             if target == "cert":
@@ -941,12 +941,12 @@ class SettingsDialog(tk.Toplevel):
             self._update_cert_info()
 
     def _browse_dir(self, var):
-        path = filedialog.askdirectory(title="选择目录", parent=self)
+        path = filedialog.askdirectory(title=tr('s2.pickDir'), parent=self)
         if path:
             var.set(os.path.normpath(path))
 
     def _generate_cert(self):
-        dir_path = filedialog.askdirectory(title="选择证书保存目录", parent=self)
+        dir_path = filedialog.askdirectory(title=tr('s2.pickCertDir'), parent=self)
         if not dir_path:
             return
         cert_path = normalize_cert_path(os.path.join(dir_path, "cert.pem"))
