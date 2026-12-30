@@ -1053,8 +1053,8 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             self._tok_tree._tok_id_map = {}
             for t in ats.list_tokens():
                 scopes_str = " ".join(SCOPE_LABELS.get(s, s) for s in t.get("scopes", []))
-                expires_str = t.get("expires_at", "")[:10] if t.get("expires_at") else "永不过期"
-                used_str = t.get("last_used_at", "")[:10] if t.get("last_used_at") else "从未"
+                expires_str = t.get('expires_at', '')[:10] if t.get('expires_at') else tr('tok.never')
+                used_str = t.get('last_used_at', '')[:10] if t.get('last_used_at') else tr('tok.neverUsed')
                 iid = self._tok_tree.insert("", tk.END, values=(
                     t.get("note", t["id"][:8]+"..."), scopes_str, expires_str, used_str
                 ))
@@ -1062,12 +1062,12 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         except Exception as e:
             for i in self._tok_tree.get_children():
                 self._tok_tree.delete(i)
-            self._tok_tree.insert("", tk.END, values=("加载失败", str(e), "", ""))
+            self._tok_tree.insert('', tk.END, values=(tr('tok.loadFailed'), str(e), '', ''))
 
     def _edit_selected_api_token(self) -> None:
         sel = self._tok_tree.selection()
         if not sel:
-            messagebox.showwarning("提示", "请先选择要编辑的令牌", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('tok.selectEdit'), parent=self)
             return
         self._edit_api_token(sel[0])
 
@@ -1079,7 +1079,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
     def _delete_selected_api_token(self) -> None:
         sel = self._tok_tree.selection()
         if not sel:
-            messagebox.showwarning("提示", "请先选择要删除的令牌", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('tok.selectDelete'), parent=self)
             return
         self._delete_api_token(sel[0])
 
@@ -1092,12 +1092,12 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         existing_expires = (token_data.get("expires_at", "") if is_edit else "")
 
         win = tk.Toplevel(self)
-        win.title("编辑 API 令牌" if is_edit else "创建 API 令牌")
+        win.title(tr('tok.editTitle') if is_edit else tr('tok.createTitle'))
         win.transient(self)
         win.grab_set()
         center_window(win, self)
         scopes = {}
-        ttk.Label(win, text="选择权限 (支持多选):", font=("", 10, "bold")).grid(row=0, column=0, columnspan=2, padx=10, pady=5, sticky="w")
+        ttk.Label(win, text=tr('tok.selectScopes'), font=("", 10, "bold")).grid(row=0, column=0, columnspan=2, padx=10, pady=5, sticky="w")
         cb_frame = ttk.Frame(win)
         cb_frame.grid(row=1, column=0, columnspan=2, padx=10, pady=5, sticky="w")
         for i, (scope, label) in enumerate(sorted(SCOPE_LABELS.items())):
@@ -1105,22 +1105,22 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             scopes[scope] = var
             cb = ttk.Checkbutton(cb_frame, text=label, variable=var)
             cb.grid(row=i // 2, column=i % 2, sticky="w", padx=5, pady=2)
-        ttk.Label(win, text="备注:").grid(row=2, column=0, padx=10, pady=5, sticky="w")
+        ttk.Label(win, text=tr('tok.note')).grid(row=2, column=0, padx=10, pady=5, sticky="w")
         note_var = tk.StringVar(value=token_data.get("note", "") if is_edit else "")
         ttk.Entry(win, textvariable=note_var, width=40).grid(row=2, column=1, padx=10, pady=5, sticky="w")
-        ttk.Label(win, text="过期:").grid(row=3, column=0, padx=10, pady=5, sticky="w")
-        expires_var = tk.StringVar(value="保持不变" if is_edit else "永不过期")
-        expire_values = (["保持不变"] if is_edit else []) + ["永不过期", "7天", "30天", "90天", "1年", "自定义"]
+        ttk.Label(win, text=tr('tok.expire')).grid(row=3, column=0, padx=10, pady=5, sticky="w")
+        expires_var = tk.StringVar(value=tr('tok.keepSame') if is_edit else tr('tok.never'))
+        expire_values = ([tr('tok.keepSame')] if is_edit else []) + [tr('tok.never'), tr('tok.days7'), tr('tok.days30'), tr('tok.days90'), tr('tok.year1'), tr('tok.custom')]
         expire_combo = ttk.Combobox(win, textvariable=expires_var, values=expire_values, state="readonly", width=15)
         expire_combo.grid(row=3, column=1, padx=10, pady=5, sticky="w")
 
         custom_frame = ttk.Frame(win)
         custom_days_var = tk.StringVar(value="30")
-        ttk.Label(custom_frame, text="自定义天数:").pack(side=tk.LEFT, padx=(10, 5))
+        ttk.Label(custom_frame, text=tr('tok.customDays')).pack(side=tk.LEFT, padx=(10, 5))
         ttk.Entry(custom_frame, textvariable=custom_days_var, width=10).pack(side=tk.LEFT, padx=5)
 
         def toggle_custom(*_):
-            if expires_var.get() == "自定义":
+            if expires_var.get() == tr('tok.custom'):
                 custom_frame.grid(row=4, column=0, columnspan=2, padx=10, pady=5, sticky="w")
             else:
                 custom_frame.grid_remove()
@@ -1131,24 +1131,24 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             selected = [s for s, v in scopes.items() if v.get()]
             if not selected:
                 from ui.widgets.toast import Toast
-                Toast.show(win, "请至少选择一个权限", duration=2000)
+                Toast.show(win, tr('tok.selectAtLeast'), duration=2000)
                 return
             expires_at = None
             val = expires_var.get()
-            if is_edit and val == "保持不变":
+            if is_edit and val == tr('tok.keepSame'):
                 expires_at = existing_expires or ""
-            elif val == "永不过期":
+            elif val == tr('tok.never'):
                 expires_at = None
-            elif val == "自定义":
+            elif val == tr('tok.custom'):
                 try:
                     days = int(custom_days_var.get())
                     expires_at = (datetime.datetime.now() + datetime.timedelta(days=days)).isoformat()
                 except ValueError:
                     from ui.widgets.toast import Toast
-                    Toast.show(win, "请输入有效的天数", duration=2000)
+                    Toast.show(win, tr('tok.invalidDays'), duration=2000)
                     return
             else:
-                days = {"7天": 7, "30天": 30, "90天": 90, "1年": 365}[val]
+                days = {tr('tok.days7'): 7, tr('tok.days30'): 30, tr('tok.days90'): 90, tr('tok.year1'): 365}[val]
                 expires_at = (datetime.datetime.now() + datetime.timedelta(days=days)).isoformat()
 
             from services.api_token_service import ApiTokenService
@@ -1157,13 +1157,13 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
                 win.destroy()
                 self._refresh_api_tokens()
                 from ui.widgets.toast import Toast
-                Toast.success(self, "令牌已更新")
+                Toast.success(self, tr('tok.updated'))
                 return
 
             result = ApiTokenService().create_token(selected, note_var.get(), expires_at)
             for c in win.winfo_children():
                 c.destroy()
-            ttk.Label(win, text="令牌已生成，请立即复制：", font=("", 10, "bold")).pack(padx=10, pady=10)
+            ttk.Label(win, text=tr('tok.generated'), font=("", 10, "bold")).pack(padx=10, pady=10)
             entry = ttk.Entry(win, width=60)
             entry.pack(padx=10, pady=5)
             entry.insert(0, result["token"])
@@ -1172,22 +1172,22 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             def copy_raw():
                 win.clipboard_clear()
                 win.clipboard_append(result["token"])
-            ttk.Button(win, text="复制", command=copy_raw).pack(pady=5)
-            ttk.Label(win, text=f"权限: {', '.join(selected)}", font=("", 9)).pack()
+            ttk.Button(win, text=tr('tok.copy'), command=copy_raw).pack(pady=5)
+            ttk.Label(win, text=tr('tok.scopes', scopes=', '.join(selected)), font=("", 9)).pack()
             if result.get("expires_at"):
-                ttk.Label(win, text=f"到期: {result['expires_at'][:10]}", font=("", 9)).pack()
+                ttk.Label(win, text=tr('tok.expiresAt', date=result['expires_at'][:10]), font=("", 9)).pack()
             else:
-                ttk.Label(win, text="到期: 永不过期", font=("", 9)).pack()
-            ttk.Button(win, text="关闭", command=lambda: (win.destroy(), self._refresh_api_tokens())).pack(pady=10)
+                ttk.Label(win, text=tr('tok.expiresNever'), font=("", 9)).pack()
+            ttk.Button(win, text=tr('tok.close'), command=lambda: (win.destroy(), self._refresh_api_tokens())).pack(pady=10)
             win.update_idletasks()
-        ttk.Button(win, text="保存修改" if is_edit else "生成令牌", command=do_save).grid(row=5, column=0, columnspan=2, pady=10)
+        ttk.Button(win, text=tr('tok.saveEdit') if is_edit else tr('tok.generate'), command=do_save).grid(row=5, column=0, columnspan=2, pady=10)
 
     def _delete_api_token(self, item_id: str) -> None:
         tok_data = getattr(self._tok_tree, "_tok_id_map", {}).get(item_id, {})
         if not tok_data:
             return
         from ui.dialogs.confirm_dialog import ConfirmDialog
-        if ConfirmDialog.ask(self, "确认删除", f"确定删除令牌 [{tok_data.get('note', tok_data['id'][:8]+'...')}]?"):
+        if ConfirmDialog.ask(self, tr('rm.confirmDelete'), tr('tok.confirmDelete', name=tok_data.get('note', tok_data['id'][:8]+'...'))):
             from services.api_token_service import ApiTokenService
             ApiTokenService().delete_token(tok_data["id"])
         self._refresh_api_tokens()
@@ -1197,7 +1197,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         if not tok_data:
             return
         import tkinter.simpledialog
-        new_note = tkinter.simpledialog.askstring("修改备注", "请输入新的备注:", initialvalue=tok_data.get("note", ""), parent=self)
+        new_note = tkinter.simpledialog.askstring(tr('mcp.editNote'), tr('tok.editNote'), initialvalue=tok_data.get('note', ''), parent=self)
         if new_note is not None:
             from services.api_token_service import ApiTokenService
             ApiTokenService().update_token_note(tok_data["id"], new_note)
@@ -1675,7 +1675,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
     # ── 重置 ────────────────────────────────────────────────────
 
     def reset_settings(self):
-        if not ConfirmDialog.ask(self, "确认重置", "确定要重置所有设置吗？\n此操作无法撤销。"):
+        if not ConfirmDialog.ask(self, tr('reset.confirmTitle'), tr('reset.confirmMsg')):
             return
         self.db.reset_all()
         self._reset_simple()
@@ -1717,41 +1717,41 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
 
         self.close_action_var.set("ask")
 
-        messagebox.showinfo("重置完成", "所有设置已恢复默认值，点击「保存」生效。", parent=self)
+        messagebox.showinfo(tr('reset.doneTitle'), tr('reset.doneMsg'), parent=self)
 
     def _browse_ftp_dir(self, var):
-        path = filedialog.askdirectory(title="选择根目录", parent=self)
+        path = filedialog.askdirectory(title=tr('reset.pickRoot'), parent=self)
         if path:
             var.set(path)
 
     def _browse_data_dir(self):
-        dir_path = filedialog.askdirectory(title="选择数据存储目录", parent=self)
+        dir_path = filedialog.askdirectory(title=tr('reset.pickDataDir'), parent=self)
         if dir_path:
             self.data_dir_var.set(dir_path)
 
     def create_plugin_settings(self, parent):
-        frame = ttk.LabelFrame(parent, text="本地插件")
+        frame = ttk.LabelFrame(parent, text=tr('plugin.frame'))
         frame.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
         ttk.Label(
             frame,
-            text="插件放在项目根目录（或 EXE 同目录）的 plugins/ 下，每个插件一个文件夹并包含 plugin.json。",
+            text=tr('plugin.desc'),
             foreground="gray",
         ).pack(anchor="w", padx=8, pady=(6, 4))
         cols = ("id", "name", "version", "status", "error")
         self._plugin_tree = ttk.Treeview(frame, columns=cols, show="headings", selectmode="browse", height=10)
         for col, text, width in (
-            ("id", "插件 ID", 140), ("name", "名称", 140), ("version", "版本", 70),
-            ("status", "状态", 90), ("error", "错误", 240),
+            ('id', tr('plugin.colId'), 140), ('name', tr('plugin.colName'), 140), ('version', tr('plugin.colVersion'), 70),
+            ('status', tr('plugin.colStatus'), 90), ('error', tr('plugin.colError'), 240),
         ):
             self._plugin_tree.heading(col, text=text)
             self._plugin_tree.column(col, width=width, anchor="w")
         self._plugin_tree.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
         btn_f = ttk.Frame(frame)
         btn_f.pack(fill=tk.X, padx=8, pady=6)
-        ttk.Button(btn_f, text="启用", command=lambda: self._plugin_toggle(True)).pack(side=tk.LEFT, padx=3)
-        ttk.Button(btn_f, text="停用", command=lambda: self._plugin_toggle(False)).pack(side=tk.LEFT, padx=3)
-        ttk.Button(btn_f, text="重载", command=self._plugin_reload).pack(side=tk.LEFT, padx=3)
-        ttk.Button(btn_f, text="刷新", command=self._refresh_plugins).pack(side=tk.RIGHT, padx=3)
+        ttk.Button(btn_f, text=tr('plugin.enable'), command=lambda: self._plugin_toggle(True)).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_f, text=tr('plugin.disable'), command=lambda: self._plugin_toggle(False)).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_f, text=tr('plugin.reload'), command=self._plugin_reload).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_f, text=tr('plugin.refresh'), command=self._refresh_plugins).pack(side=tk.RIGHT, padx=3)
         self._plugin_records = {}
         self._refresh_plugins()
 
@@ -1763,13 +1763,13 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             enabled = _enabled_ids_from_settings()
             records = mgr.list_plugins()
         except Exception as exc:
-            messagebox.showerror("插件", f"读取插件列表失败：{exc}", parent=self)
+            messagebox.showerror(tr('plugin.title'), tr('plugin.loadFailed', error=exc), parent=self)
             return
         self._plugin_tree.delete(*self._plugin_tree.get_children())
         self._plugin_records = {}
         for p in records:
             self._plugin_records[p["id"]] = p
-            status = "已加载" if p.get("loaded") else ("已启用" if p.get("enabled_by_default") or p["id"] in enabled else "未启用")
+            status = tr('plugin.loaded') if p.get('loaded') else (tr('plugin.enabled') if p.get('enabled_by_default') or p['id'] in enabled else tr('plugin.disabled'))
             self._plugin_tree.insert("", tk.END, iid=p["id"], values=(
                 p["id"], p.get("name", ""), p.get("version", ""), status, p.get("error", ""),
             ))
@@ -1777,7 +1777,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
     def _selected_plugin(self):
         sel = self._plugin_tree.selection()
         if not sel:
-            messagebox.showinfo("提示", "请先选择一个插件", parent=self)
+            messagebox.showinfo(tr('common.prompt'), tr('plugin.select'), parent=self)
             return None
         return sel[0]
 
@@ -1789,7 +1789,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         try:
             get_plugin_manager().set_enabled(plugin_id, enabled)
         except Exception as exc:
-            messagebox.showerror("插件", f"操作失败：{exc}", parent=self)
+            messagebox.showerror(tr('plugin.title'), tr('plugin.opFailed', error=exc), parent=self)
         self._refresh_plugins()
 
     def _plugin_reload(self):
@@ -1800,52 +1800,48 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         try:
             get_plugin_manager().reload_plugin(plugin_id)
         except Exception as exc:
-            messagebox.showerror("插件", f"重载失败：{exc}", parent=self)
+            messagebox.showerror(tr('plugin.title'), tr('plugin.reloadFailed', error=exc), parent=self)
         self._refresh_plugins()
 
     def _export_backup(self):
         from datetime import datetime
         default_name = f"personaldav_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
         path = filedialog.asksaveasfilename(
-            title="导出备份", defaultextension=".zip",
-            initialfile=default_name, filetypes=[("ZIP 文件", "*.zip")], parent=self)
+            title=tr('backup.exportTitle'), defaultextension='.zip',
+            initialfile=default_name, filetypes=[(tr('backup.zipFile'), '*.zip')], parent=self)
         if not path:
             return
         from utils.backup import export_backup
         if export_backup(path):
             from ui.widgets.toast import Toast
-            Toast.success(self, f"备份已导出到:\n{path}")
+            Toast.success(self, tr('backup.exported', path=path))
         else:
-            messagebox.showerror("备份失败", "导出过程中发生错误，请查看日志。", parent=self)
+            messagebox.showerror(tr('backup.failed'), tr('backup.exportFailed'), parent=self)
 
     def _import_backup(self):
         path = filedialog.askopenfilename(
-            title="从备份恢复", filetypes=[("ZIP 文件", "*.zip")], parent=self)
+            title=tr('srv.importBackup'), filetypes=[(tr('backup.zipFile'), '*.zip')], parent=self)
         if not path:
             return
-        if not ConfirmDialog.ask(self, "确认恢复",
-                                  "恢复将替换当前数据库和设置，\n"
-                                  "之后可能需要重启服务器才能完全生效。确定继续？"):
+        if not ConfirmDialog.ask(self, tr('backup.confirmRestoreTitle'), tr('backup.confirmRestoreMsg')):
             return
         from utils.backup import import_backup
         if import_backup(path):
             self.restart_requested = True
             self.destroy()
         else:
-            messagebox.showerror("恢复失败", "恢复过程中发生错误，请查看日志。", parent=self)
+            messagebox.showerror(tr('backup.restoreFailed'), tr('backup.restoreFailedMsg'), parent=self)
 
     def _compact_db(self):
         from database.db_manager import Database
         if Database._vacuum_in_progress:
-            messagebox.showinfo("提示", "数据库压缩已在运行中，请等待完成。", parent=self)
+            messagebox.showinfo(tr('common.prompt'), tr('compact.running'), parent=self)
             return
-        if not ConfirmDialog.ask(self, "压缩数据库",
-                                  "压缩将重写整个数据库以释放空闲空间。\n"
-                                  "期间程序响应会变慢，确定继续？"):
+        if not ConfirmDialog.ask(self, tr('compact.confirmTitle'), tr('compact.confirmMsg')):
             return
 
         progress = tk.Toplevel(self)
-        progress.title("压缩数据库")
+        progress.title(tr('compact.confirmTitle'))
         progress.transient(self)
         progress.grab_set()
         progress.resizable(False, False)
@@ -1855,7 +1851,7 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         sh = progress.winfo_screenheight()
         progress.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 2}")
 
-        ttk.Label(progress, text="正在压缩数据库，请稍候…").pack(pady=(15, 5))
+        ttk.Label(progress, text=tr('compact.runningTitle')).pack(pady=(15, 5))
         pb = ttk.Progressbar(progress, mode="indeterminate", length=280)
         pb.pack(pady=5)
         pb.start(10)
@@ -1868,13 +1864,12 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             if saved is not None:
                 from ui.widgets.toast import Toast
                 if saved > 0:
-                    Toast.show(self, f"数据库压缩完成，释放 {saved / 1024:.1f} KB 空间")
+                    Toast.show(self, tr('compact.doneSaved', kb=f'{saved / 1024:.1f}'))
                 else:
-                    Toast.show(self, "数据库已处于最佳状态，无需压缩")
+                    Toast.show(self, tr('compact.best'))
                 self.load_settings()
             else:
-                messagebox.showerror("压缩失败",
-                                     "数据库压缩过程中发生错误，请查看日志。", parent=self)
+                messagebox.showerror(tr('compact.failed'), tr('compact.failedMsg'), parent=self)
 
         def _run():
             saved = Database().vacuum_full()
@@ -1920,15 +1915,13 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         self.ssl_key_var.set(key_path)
         if new_ssl:
             if not cert_path or not key_path:
-                messagebox.showerror("SSL 证书错误", "启用 HTTPS 前请先选择证书文件和密钥文件。", parent=self)
+                messagebox.showerror(tr('save.sslCertError'), tr('save.sslNeedFiles'), parent=self)
                 return
             if not os.path.isfile(cert_path) or not os.path.isfile(key_path):
-                messagebox.showerror("SSL 证书错误",
-                                     "证书或密钥文件不存在，请重新选择，或点击「一键生成自签名证书」。",
-                                     parent=self)
+                messagebox.showerror(tr('save.sslCertError'), tr('save.sslMissing'), parent=self)
                 return
             if get_cert_info(cert_path) is None:
-                messagebox.showerror("SSL 证书错误", "无法读取证书文件，请选择有效的 PEM 证书。", parent=self)
+                messagebox.showerror(tr('save.sslCertError'), tr('save.sslInvalid'), parent=self)
                 return
 
         s.set_setting("ssl_enabled", str(new_ssl))
@@ -1941,11 +1934,11 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
         s.set_setting("data_dir", self.data_dir_var.get())
         s.set_setting("close_action", self.close_action_var.get())
 
-        for name, key in [("DAV 端口", "default_port"), ("MCP 端口", "mcp_port")]:
+        for name, key in [(tr('save.davPort'), 'default_port'), (tr('save.mcpPort'), 'mcp_port')]:
             if hasattr(self, f"{key}_var"):
                 ok, msg = validate_port(getattr(self, f"{key}_var").get())
                 if not ok:
-                    messagebox.showerror("端口错误", f"{name}: {msg}", parent=self)
+                    messagebox.showerror(tr('server.portError'), f'{name}: {msg}', parent=self)
                     return
 
         s.set_setting("ftp_password", self.ftp_password_var.get())
@@ -1979,9 +1972,8 @@ X509v3 Subject Alternative Name: DNS:localhost 是否正确。"""
             self.search_provider_var.set("keyword")
             self._on_search_provider_change()
             messagebox.showwarning(
-                "搜索模式降级",
-                "语义搜索初始化失败，已自动降级为内置关键词搜索。\n"
-                "请检查模型文件或 API 配置后重试。",
+                tr('save.methodDegraded'),
+                tr('save.methodDegradedMsg'),
                 parent=self)
 
         event_bus.publish(EVENT_SETTINGS_CHANGED)
