@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "description": "演示如何监听 PersonalDAV EventBus 事件；默认不启用。",
   "entry": "main.py",
-  "enabled_by_default": false
+  "enabled_by_default": false,
+  "name_en": "Example Plugin"
 }

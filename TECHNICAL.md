@@ -286,7 +286,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（182 项）
+1. pytest 单元测试（183 项）
 2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -2017,7 +2017,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 182 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 183 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2025,6 +2025,7 @@ pytest tests/ -v -q
 | `test_base_service.py` | 测试 `BaseService` 全部公有方法（CRUD、ETag、列表查询）(v2.1)                              |
 | `test_fuzzing.py` | 模糊测试：65 种变异输入 × 5 解析入口（vobject vCard/iCal、手动解析、service 入口）= 325 子测试 (v2.5) |
 | `test_memory_leak.py` | 重复创建/销毁 tkinter widget 验证无内存泄漏（tracemalloc + gc 对象追踪）(v2.5)                |
+| `test_ui_english_runtime.py` | 英文模式下实际创建主要桌面窗口并递归扫描可见静态文本，禁止残留中文 (v4.0) |
 | `test_ui_snapshot.py` | 像素截图对比 + GUI 控件结构验证；`SNAPSHOT_UPDATE=1` 更新参考图 (v2.5)                       |
 | `_run_mcp_tools_check.py` | MCP 全部 80 个工具的内部端到端测试 (v2.1创建16个，v2.2增加到33个，v2.5增加到32个，v3.2增加到41个，v3.5增加到58个，v4.0增加到62个) |
 | `test_media_service.py` | Range 206 解析、媒体 MIME、原生播放与转码标记 |

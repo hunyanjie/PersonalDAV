@@ -249,6 +249,8 @@ class ReminderPresetSection:
         else:
             trigger_str = str(trigger)
         desc = alarm_data.get('description', '')
+        if desc == '半小时前提示音':
+            desc = tr('rem.defaultAlarmDesc')
         result = f"{action} - {trigger_str}"
         if desc: result += tr('rem.descSuffix', desc=desc)
         return result

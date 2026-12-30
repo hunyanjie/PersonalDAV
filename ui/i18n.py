@@ -820,3 +820,7 @@ _ZH.update({'preset.atEvent': '日程发生时', 'preset.atEventShort': '发生�
 _EN.update({'preset.atEvent': 'At event time', 'preset.atEventShort': 'At event time', 'preset.5m': '5 minutes before', 'preset.15m': '15 minutes before', 'preset.30m': '30 minutes before', 'preset.1h': '1 hour before', 'preset.2h': '2 hours before', 'preset.1d': '1 day before', 'preset.2d': '2 days before', 'preset.7d': '7 days before', 'preset.allday0': '9:00 AM on the day', 'preset.allday1': '9:00 AM 1 day before', 'preset.allday2': '9:00 AM 2 days before', 'preset.allday3': '9:00 AM 3 days before', 'preset.allday5': '9:00 AM 5 days before', 'preset.allday7': '9:00 AM 7 days before'})
 _ZH.update({'event.dayAfter': '{n}天', 'event.hourAfter': '{n}小时', 'event.minAfter': '{n}分钟'})
 _EN.update({'event.dayAfter': '{n} days', 'event.hourAfter': '{n} hours', 'event.minAfter': '{n} min'})
+_ZH.update({'timezone.localTag': ' [本地]'})
+_EN.update({'timezone.localTag': ' [Local]'})
+_ZH.update({'rem.defaultAlarmDesc': '半小时前提示音'})
+_EN.update({'rem.defaultAlarmDesc': '30-minute reminder sound'})

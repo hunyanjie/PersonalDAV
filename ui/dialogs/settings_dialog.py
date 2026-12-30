@@ -1,4 +1,4 @@
-from ui.i18n import tr
+from ui.i18n import tr, get_language
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import os
@@ -410,7 +410,7 @@ class SettingsDialog(tk.Toplevel):
         # FTP row
         self.ftp_enabled_var = tk.BooleanVar()
         ttk.Checkbutton(body, text="FTP", variable=self.ftp_enabled_var).grid(row=row, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(body, text="端口:").grid(row=row, column=1, sticky="w")
+        ttk.Label(body, text=tr('rt.port')).grid(row=row, column=1, sticky="w")
         self.ftp_port_var = tk.StringVar(value="21")
         ttk.Entry(body, textvariable=self.ftp_port_var, width=6).grid(row=row, column=2, sticky="w")
         self.ftps_check_var = tk.BooleanVar()
@@ -425,7 +425,7 @@ class SettingsDialog(tk.Toplevel):
         # SFTP row
         self.sftp_enabled_var = tk.BooleanVar()
         ttk.Checkbutton(body, text="SFTP", variable=self.sftp_enabled_var).grid(row=row, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(body, text="端口:").grid(row=row, column=1, sticky="w")
+        ttk.Label(body, text=tr('rt.port')).grid(row=row, column=1, sticky="w")
         self.sftp_port_var = tk.StringVar(value="22")
         ttk.Entry(body, textvariable=self.sftp_port_var, width=6).grid(row=row, column=2, sticky="w")
         ttk.Label(body, text=tr('srv.rootDir')).grid(row=row, column=4, sticky="w", padx=5)
@@ -437,7 +437,7 @@ class SettingsDialog(tk.Toplevel):
         # TFTP row
         self.tftp_enabled_var = tk.BooleanVar()
         ttk.Checkbutton(body, text="TFTP", variable=self.tftp_enabled_var).grid(row=row, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(body, text="端口:").grid(row=row, column=1, sticky="w")
+        ttk.Label(body, text=tr('rt.port')).grid(row=row, column=1, sticky="w")
         self.tftp_port_var = tk.StringVar(value="69")
         ttk.Entry(body, textvariable=self.tftp_port_var, width=6).grid(row=row, column=2, sticky="w")
         ttk.Label(body, text=tr('srv.rootDir')).grid(row=row, column=4, sticky="w", padx=5)
@@ -1752,8 +1752,9 @@ class SettingsDialog(tk.Toplevel):
         for p in records:
             self._plugin_records[p["id"]] = p
             status = tr('plugin.loaded') if p.get('loaded') else (tr('plugin.enabled') if p.get('enabled_by_default') or p['id'] in enabled else tr('plugin.disabled'))
-            self._plugin_tree.insert("", tk.END, iid=p["id"], values=(
-                p["id"], p.get("name", ""), p.get("version", ""), status, p.get("error", ""),
+            plugin_name = p.get('name_en') if get_language() == 'en' and p.get('name_en') else p.get('name', '')
+            self._plugin_tree.insert('', tk.END, iid=p['id'], values=(
+                p['id'], plugin_name, p.get('version', ''), status, p.get('error', ''),
             ))
 
     def _selected_plugin(self):

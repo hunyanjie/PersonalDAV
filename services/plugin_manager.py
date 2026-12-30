@@ -79,6 +79,7 @@ class PluginRecord:
         return {
             "id": self.plugin_id,
             "name": self.name,
+            "name_en": str(self.manifest.get("name_en") or ""),
             "version": self.version,
             "description": self.description,
             "directory": str(self.directory),

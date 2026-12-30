@@ -19,7 +19,7 @@ class AboutDialog(tk.Toplevel):
 
         ttk.Label(frame, text=SOFTWARE_NAME, font=("", 18, "bold")).pack(pady=(0, 5))
         ttk.Label(frame, text=f"v{SOFTWARE_VERSION}", font=("", 12)).pack()
-        ttk.Label(frame, text=SOFTWARE_DESCRIPTION, foreground="gray").pack(pady=(0, 15))
+        ttk.Label(frame, text=tr('wizard.subtitle'), foreground="gray").pack(pady=(0, 15))
 
         sep = ttk.Separator(frame, orient="horizontal")
         sep.pack(fill=tk.X, pady=5)
