@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox
 from ui.widgets.toast import Toast
@@ -25,7 +26,7 @@ class RemoteMountManager:
             if not 1 <= port_raw <= 65535:
                 raise ValueError
         except ValueError:
-            messagebox.showwarning("提示", "请输入有效的端口（1-65535）", parent=self.tab)
+            messagebox.showwarning(tr('common.prompt'), tr('rm.portInvalid'), parent=self.tab)
             return
         username = self.tab.username_var.get().strip() or "anonymous"
         password = self.tab.password_var.get()
@@ -36,7 +37,7 @@ class RemoteMountManager:
             server = self.tab._parse_server(self.tab._current_server, 445)[0]
             result = self.smb_service.mount(server, self.tab._current_share, mount_point, username, password)
             if not result["success"]:
-                messagebox.showerror("失败", result.get("error", "未知错误"), parent=self.tab)
+                messagebox.showerror(tr('wd.failed'), result.get('error', tr('rm.unknownError')), parent=self.tab)
                 return
         else:
             import datetime
@@ -46,7 +47,7 @@ class RemoteMountManager:
                 "INSERT INTO remote_connections (protocol, server, port, username, password, encoding, label, created_at) VALUES (?,?,?,?,?,?,?,?)",
                 conn_info)
 
-        Toast.success(self.tab, "已保存连接")
+        Toast.success(self.tab, tr('rm.saved'))
         self.refresh()
 
     def refresh(self):
@@ -61,7 +62,7 @@ class RemoteMountManager:
         for row in Database().query(
                 "SELECT protocol, server, port, username, label FROM remote_connections ORDER BY id DESC"):
             proto, srv, port, user, label = row
-            tree.insert("", tk.END, values=(proto, f"{srv}:{port}", user, label, "已保存连接"))
+            tree.insert("", tk.END, values=(proto, f"{srv}:{port}", user, label, tr('rm.saved')))
 
     def on_double_click(self):
         tree = self.tab.mounts_tree
@@ -101,19 +102,19 @@ class RemoteMountManager:
             values = tree.item(sel[0], "values")
             if values and values[0] != "SMB":
                 has_ftp_entry = True
-                menu.add_command(label="连接", command=lambda: self._connect_entry(sel[0]))
-                menu.add_command(label="编辑", command=lambda: self._edit_entry(sel[0]))
+                menu.add_command(label=tr('rm.connect'), command=lambda: self._connect_entry(sel[0]))
+                menu.add_command(label=tr('rm.edit'), command=lambda: self._edit_entry(sel[0]))
             elif values and values[0] == "SMB":
-                menu.add_command(label="连接", state=tk.DISABLED)
-                menu.add_command(label="编辑", state=tk.DISABLED)
+                menu.add_command(label=tr('rm.connect'), state=tk.DISABLED)
+                menu.add_command(label=tr('rm.edit'), state=tk.DISABLED)
         else:
-            menu.add_command(label="连接", state=tk.DISABLED)
-            menu.add_command(label="编辑", state=tk.DISABLED)
+            menu.add_command(label=tr('rm.connect'), state=tk.DISABLED)
+            menu.add_command(label=tr('rm.edit'), state=tk.DISABLED)
         if has_sel:
-            menu.add_command(label="删除" + (f" ({len(sel)})" if len(sel) > 1 else ""),
+            menu.add_command(label=tr('rm.delete') + (f' ({len(sel)})' if len(sel) > 1 else ''),
                              command=self._delete_selected)
         else:
-            menu.add_command(label="删除", state=tk.DISABLED)
+            menu.add_command(label=tr('rm.delete'), state=tk.DISABLED)
         menu.tk_popup(event.x_root, event.y_root)
         menu.grab_release()
 
@@ -146,14 +147,14 @@ class RemoteMountManager:
             "FROM remote_connections WHERE protocol=? AND server=? AND username=? ORDER BY id DESC LIMIT 1",
             (proto, server, username))
         if not rows:
-            messagebox.showerror("错误", "未找到连接记录", parent=self.tab)
+            messagebox.showerror(tr('common.error'), tr('rm.notFound'), parent=self.tab)
             return
         row = rows[0]
         self._show_editor(row[0], row[1], row[2], row[3], row[4], decrypt(row[5]), row[6])
 
     def _show_editor(self, conn_id, protocol, server, port, username, password, encoding):
         dialog = tk.Toplevel(self.tab)
-        dialog.title(f"编辑连接 - {protocol}://{server}")
+        dialog.title(tr('rm.editTitle', protocol=protocol, server=server))
         dialog.transient(self.tab)
         dialog.grab_set()
         dialog.resizable(False, False)
@@ -162,28 +163,28 @@ class RemoteMountManager:
         f = ttk.Frame(dialog, padding=15)
         f.pack(fill=tk.BOTH, expand=True)
 
-        ttk.Label(f, text="协议:").grid(row=0, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('rm.protocol')).grid(row=0, column=0, sticky="w", pady=3)
         proto_var = tk.StringVar(value=protocol)
         ttk.Combobox(f, textvariable=proto_var, values=["FTP", "FTPS", "SFTP"],
                      state="readonly", width=8).grid(row=0, column=1, sticky="w", padx=5)
 
-        ttk.Label(f, text="服务器:").grid(row=1, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('rm.server')).grid(row=1, column=0, sticky="w", pady=3)
         srv_var = tk.StringVar(value=server)
         ttk.Entry(f, textvariable=srv_var, width=25).grid(row=1, column=1, padx=5)
 
-        ttk.Label(f, text="端口:").grid(row=2, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('rm.port')).grid(row=2, column=0, sticky="w", pady=3)
         port_var = tk.StringVar(value=str(port))
         ttk.Entry(f, textvariable=port_var, width=8).grid(row=2, column=1, sticky="w", padx=5)
 
-        ttk.Label(f, text="用户名:").grid(row=3, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('rm.username')).grid(row=3, column=0, sticky="w", pady=3)
         user_var = tk.StringVar(value=username if username != "anonymous" else "")
         ttk.Entry(f, textvariable=user_var, width=20).grid(row=3, column=1, padx=5)
 
-        ttk.Label(f, text="密码:").grid(row=4, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('rm.password')).grid(row=4, column=0, sticky="w", pady=3)
         pw_var = tk.StringVar(value=password)
         ttk.Entry(f, textvariable=pw_var, width=20, show="*").grid(row=4, column=1, padx=5)
 
-        ttk.Label(f, text="编码:").grid(row=5, column=0, sticky="w", pady=3)
+        ttk.Label(f, text=tr('rm.encoding')).grid(row=5, column=0, sticky="w", pady=3)
         enc_var = tk.StringVar(value=encoding)
         ttk.Combobox(f, textvariable=enc_var, values=self.tab.ENCODINGS,
                      state="readonly", width=10).grid(row=5, column=1, sticky="w", padx=5)
@@ -199,15 +200,15 @@ class RemoteMountManager:
 
         btn_f = ttk.Frame(f)
         btn_f.grid(row=6, column=0, columnspan=2, pady=(10, 0))
-        ttk.Button(btn_f, text="保存", command=save_edit).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_f, text="取消", command=dialog.destroy).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('rm.save'), command=save_edit).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('rm.cancel'), command=dialog.destroy).pack(side=tk.LEFT, padx=5)
 
     def _delete_selected(self):
         tree = self.tab.mounts_tree
         sel = tree.selection()
         if not sel:
             return
-        if not ConfirmDialog.ask(self.tab, "确认删除", f"确定要删除 {len(sel)} 条记录吗？"):
+        if not ConfirmDialog.ask(self.tab, tr('rm.confirmDelete'), tr('rm.confirmDeleteMsg', n=len(sel))):
             return
         for item in sel:
             values = tree.item(item, "values")

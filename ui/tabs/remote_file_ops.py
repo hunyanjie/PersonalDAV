@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, simpledialog
 from ui.widgets.toast import Toast
@@ -55,23 +56,23 @@ class RemoteFileOps:
         menu = tk.Menu(tree, tearoff=0)
         if self.is_ftp_connected():
             if has_file:
-                menu.add_command(label="下载" + (f" ({len(sel)})" if len(sel) > 1 else ""),
+                menu.add_command(label=tr('ro.download') + (f' ({len(sel)})' if len(sel) > 1 else ''),
                                  command=self.download_selected)
             elif has_sel:
-                menu.add_command(label="下载所选", state=tk.DISABLED)
+                menu.add_command(label=tr('ro.downloadSelected'), state=tk.DISABLED)
             menu.add_separator()
-            menu.add_command(label="删除所选" + (f" ({len(sel)})" if len(sel) > 1 else ""),
+            menu.add_command(label=tr('ro.deleteSelected') + (f' ({len(sel)})' if len(sel) > 1 else ''),
                              state=tk.NORMAL if has_sel else tk.DISABLED,
                              command=self.delete_selected)
             if single_mode and has_sel:
-                menu.add_command(label="重命名", command=self.rename_file)
+                menu.add_command(label=tr('ro.rename'), command=self.rename_file)
             else:
-                menu.add_command(label="重命名", state=tk.DISABLED)
+                menu.add_command(label=tr('ro.rename'), state=tk.DISABLED)
             menu.add_separator()
             if single_mode and has_sel:
-                menu.add_command(label="复制路径",
+                menu.add_command(label=tr('ro.copyPath'),
                                  command=lambda n=sel_names[0]: self._copy_path(n))
-        menu.add_command(label="上传到此目录", command=self.upload_file)
+        menu.add_command(label=tr('ro.uploadHere'), command=self.upload_file)
         menu.tk_popup(event.x_root, event.y_root)
         menu.grab_release()
 
@@ -84,9 +85,9 @@ class RemoteFileOps:
 
     def upload_file(self):
         if not self.is_ftp_connected():
-            Toast.warning(self.tab, "仅 FTP/FTPS/SFTP/WebDAV 协议支持上传")
+            Toast.warning(self.tab, tr('ro.uploadUnsupported'))
             return
-        file_path = filedialog.askopenfilename(title="选择要上传的文件")
+        file_path = filedialog.askopenfilename(title=tr('ro.pickUpload'))
         if not file_path:
             return
         remote_name = os.path.basename(file_path)
@@ -110,17 +111,17 @@ class RemoteFileOps:
         result = client.upload(
             self.tab._current_protocol.lower(), server, port, username, password, local, remote,
             encoding=self.tab.encoding_var.get())
-        self.tab.after(0, lambda: self._op_done(result, "上传"))
+        self.tab.after(0, lambda: self._op_done(result, tr('ro.upload')))
 
     # ── 下载 ──
 
     def download_selected(self):
         if not self.is_ftp_connected():
-            Toast.warning(self.tab, "仅 FTP/FTPS/SFTP/WebDAV 协议支持下载")
+            Toast.warning(self.tab, tr('ro.downloadUnsupported'))
             return
         sel = self.tab.tree.selection()
         if not sel:
-            Toast.warning(self.tab, "请先选择要下载的文件")
+            Toast.warning(self.tab, tr('ro.pickDownload'))
             return
         targets = []
         for item in sel:
@@ -129,16 +130,16 @@ class RemoteFileOps:
                 remote = self.tab._current_path.rstrip("/") + "/" + values[0]
                 targets.append((values[0], remote))
         if not targets:
-            Toast.warning(self.tab, "没有选中可下载的文件")
+            Toast.warning(self.tab, tr('ro.noDownloadable'))
             return
         if len(targets) == 1:
             name, remote = targets[0]
-            save = filedialog.asksaveasfilename(title="保存到", initialfile=name, parent=self.tab)
+            save = filedialog.asksaveasfilename(title=tr('ro.saveTo'), initialfile=name, parent=self.tab)
             if not save:
                 return
             files_to_dl = [(save, remote)]
         else:
-            save_dir = filedialog.askdirectory(title="选择保存目录", parent=self.tab)
+            save_dir = filedialog.askdirectory(title=tr('ro.pickSaveDir'), parent=self.tab)
             if not save_dir:
                 return
             files_to_dl = [(os.path.join(save_dir, name), remote) for name, remote in targets]
@@ -157,17 +158,17 @@ class RemoteFileOps:
             r = client.download(proto, server, port, username, password, remote, local, encoding)
             if r["success"]:
                 ok += 1
-        self.tab.after(0, lambda: self._multi_op_done(ok, len(files), "下载"))
+        self.tab.after(0, lambda: self._multi_op_done(ok, len(files), tr('ro.download')))
 
     # ── 删除 ──
 
     def delete_selected(self):
         if not self.is_ftp_connected():
-            Toast.warning(self.tab, "仅 FTP/FTPS/SFTP/WebDAV 协议支持删除")
+            Toast.warning(self.tab, tr('ro.deleteUnsupported'))
             return
         sel = self.tab.tree.selection()
         if not sel:
-            Toast.warning(self.tab, "请先选择要删除的文件")
+            Toast.warning(self.tab, tr('ro.pickDelete'))
             return
         paths = []
         for item in sel:
@@ -177,8 +178,8 @@ class RemoteFileOps:
             paths.append(self.tab._current_path.rstrip("/") + "/" + values[0])
         label = "\n".join(paths[:5])
         if len(paths) > 5:
-            label += f"\n... 等 {len(paths)} 项"
-        if not ConfirmDialog.ask(self.tab, "确认删除", f"确定要删除以下 {len(paths)} 项吗？\n{label}"):
+            label += tr('ro.moreItems', n=len(paths))
+        if not ConfirmDialog.ask(self.tab, tr('ro.confirmDelete'), tr('ro.confirmDeleteMsg', n=len(paths), label=label)):
             return
         self.set_ops_state(True)
         threading.Thread(target=self._delete_all_thread, args=(paths,), daemon=True).start()
@@ -192,20 +193,20 @@ class RemoteFileOps:
         client = self._get_client()
         ok = sum(1 for p in paths
                  if client.delete(proto, server, port, username, password, p, encoding)["success"])
-        self.tab.after(0, lambda: self._multi_op_done(ok, len(paths), "删除"))
+        self.tab.after(0, lambda: self._multi_op_done(ok, len(paths), tr('ro.deleteOp')))
 
     # ── 重命名 ──
 
     def rename_file(self):
         old_path = self.get_selected_path()
         if not old_path:
-            Toast.warning(self.tab, "请先选择要重命名的文件或文件夹")
+            Toast.warning(self.tab, tr('ro.pickRename'))
             return
         if not self.is_ftp_connected():
-            Toast.warning(self.tab, "仅 FTP/FTPS/SFTP/WebDAV 协议支持重命名")
+            Toast.warning(self.tab, tr('ro.renameUnsupported'))
             return
         name = self.get_selected_name()
-        new_name = simpledialog.askstring("重命名", "新名称:", initialvalue=name, parent=self.tab)
+        new_name = simpledialog.askstring(tr('ro.rename'), tr('ro.newName'), initialvalue=name, parent=self.tab)
         if not new_name:
             return
         new_path = self.tab._current_path.rstrip("/") + "/" + new_name
@@ -220,15 +221,15 @@ class RemoteFileOps:
         result = client.rename(
             self.tab._current_protocol.lower(), server, port, username, password, old, new,
             encoding=self.tab.encoding_var.get())
-        self.tab.after(0, lambda: self._op_done(result, "重命名"))
+        self.tab.after(0, lambda: self._op_done(result, tr('ro.rename')))
 
     # ── 新建文件夹 ──
 
     def new_folder(self):
         if not self.is_ftp_connected():
-            Toast.warning(self.tab, "仅 FTP/FTPS/SFTP/WebDAV 协议支持新建文件夹")
+            Toast.warning(self.tab, tr('ro.mkdirUnsupported'))
             return
-        dir_name = simpledialog.askstring("新建文件夹", "文件夹名称:", parent=self.tab)
+        dir_name = simpledialog.askstring(tr('ro.newFolder'), tr('ro.folderName'), parent=self.tab)
         if not dir_name:
             return
         new_path = self.tab._current_path.rstrip("/") + "/" + dir_name
@@ -243,22 +244,22 @@ class RemoteFileOps:
         result = client.mkdir(
             self.tab._current_protocol.lower(), server, port, username, password, path,
             encoding=self.tab.encoding_var.get())
-        self.tab.after(0, lambda: self._op_done(result, "新建文件夹"))
+        self.tab.after(0, lambda: self._op_done(result, tr('ro.newFolder')))
 
     # ── 操作结果 ──
 
     def _op_done(self, result, op_name):
         if result["success"]:
-            logger.info(f"远程文件 {op_name} 成功")
+            logger.info(tr('ro.remoteSuccess', op=op_name))
             self.tab.browse_share(self.tab._current_share, self.tab._current_path)
         else:
             self.set_ops_state(False)
-            messagebox.showerror(f"{op_name}失败", result.get("error", "未知错误"), parent=self.tab)
+            messagebox.showerror(tr('ro.opFailed', op=op_name), result.get('error', tr('rm.unknownError')), parent=self.tab)
 
     def _multi_op_done(self, ok, total, op_name):
-        logger.info(f"远程文件 {op_name}: {ok}/{total} 成功")
+        logger.info(tr('ro.multiSuccess', op=op_name, ok=ok, total=total))
         if ok == total:
             self.tab.browse_share(self.tab._current_share, self.tab._current_path)
         else:
             self.set_ops_state(False)
-            Toast.warning(self.tab, f"{ok}/{total} 项{op_name}成功")
+            Toast.warning(self.tab, tr('ro.itemsSuccess', ok=ok, total=total, op=op_name))
