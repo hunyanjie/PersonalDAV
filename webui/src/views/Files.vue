@@ -1314,17 +1314,17 @@ export default {
       } catch(e) { 
         if (e.status === 409) {
           const action = await window.showConfirm({ 
-            message: `文件冲突：${e.message || '文件已存在'}，请选择：覆盖(确定) / 重命名(取消)`, 
+            message: tr('msg.file_conflict_error_choose_overwrite_ok_rename_c', { error: e.message || tr('common.fileExists') }), 
             type: 'warning',
             confirmText: tr('msg.overwrite'),
-            cancelText: '重命名'
+            cancelText: tr('common.rename')
           })
           if (action === true) {
             this.doTrashOp(uuid, 'restore', targetPath, 'overwrite')
             return
           } else if (action === false) {
             const newPath = await window.showPrompt({ 
-              title: "重命名", 
+              title: tr('common.rename'), 
               message: tr('msg.enter_a_new_save_path'), 
               initialValue: targetPath 
             })
@@ -1332,7 +1332,7 @@ export default {
             return
           }
         }
-        window.showToast(op === 'restore' ? tr('msg.restore_failed') : '删除失败', 'error') 
+        window.showToast(op === 'restore' ? tr('msg.restore_failed') : tr('msg.delete_failed'), 'error') 
       }
     },
     async purgeTrash() {
@@ -2230,7 +2230,7 @@ export default {
       if (!text) return window.showToast(tr('msg.select_content_to_copy_first'), 'info')
       try {
         await navigator.clipboard.writeText(text)
-        window.showToast('已复制', 'success')
+        window.showToast(tr('msg.copied_new'), 'success')
       } catch (e) { window.showToast(tr('msg.copy_failed_use_ctrl_c'), 'error') }
     },
     async cutText() {
@@ -2483,12 +2483,12 @@ export default {
         tab.dirty = true
       }
       this.editorMenu = ''
-      window.showToast(`将按 ${this.encodingLabel(encoding)} 保存，请点击保存`, 'info')
+      window.showToast(tr('msg.will_save_as_encoding_click_save', { encoding: this.encodingLabel(encoding) }), 'info')
     },
     async hashContent(algorithm) {
       try {
         const value = await digestText(this.textContent || '', algorithm)
-        this.hashResult = { label: `${algorithm} · 当前内容`, value }
+        this.hashResult = { label: tr('msg.algorithm_current_content', { algorithm }), value }
       } catch (e) { window.showToast(tr('msg.digest_failed') + (e.message || e), 'error') }
     },
     async hashSelection(algorithm) {
@@ -2496,7 +2496,7 @@ export default {
       if (!text) return window.showToast(tr('msg.select_content_to_hash_first'), 'info')
       try {
         const value = await digestText(text, algorithm)
-        this.hashResult = { label: `${algorithm} · 选中内容`, value }
+        this.hashResult = { label: tr('msg.algorithm_selection', { algorithm }), value }
         try {
           await navigator.clipboard.writeText(value)
           window.showToast(tr('msg.digest_copied_to_clipboard'), 'success')
@@ -2507,7 +2507,7 @@ export default {
       if (!this.hashResult) return
       try {
         await navigator.clipboard.writeText(this.hashResult.value)
-        window.showToast('已复制', 'success')
+        window.showToast(tr('msg.copied_new'), 'success')
       } catch (e) { window.showToast(tr('msg.copy_failed'), 'error') }
     },
 
@@ -2594,7 +2594,7 @@ export default {
       this._syncTextTab()
       const tab = this.textTabs[index]
       if (tab?.dirty) {
-        const ok = await window.showConfirm({ message: `“${tab.item.name}”有未保存的修改，确定关闭？`, type: 'danger' })
+        const ok = await window.showConfirm({ message: tr('msg.name_has_unsaved_changes_close_anyway', { name: tab.item.name }), type: 'danger' })
         if (!ok) return
       }
       this.textTabs.splice(index, 1)
@@ -2629,7 +2629,7 @@ export default {
         this.textEditing = false
         this.textDirty = false
         this._syncTextTab()
-        window.showToast('已保存', 'success')
+        window.showToast(tr('msg.saved_new'), 'success')
         this.load()
       } catch (e) {
         window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error')
@@ -2702,7 +2702,7 @@ export default {
         result += content.slice(cursor)
       }
       this._applyContent(result, 0, 0)
-      window.showToast(`已替换 ${matches.length} 处`, 'success')
+      window.showToast(tr('msg.replaced_n_matches', { n: matches.length }), 'success')
     },
     syncTextScroll(event) {
       if (this.textLineNumbers && this.$refs.lineNumbers) {
@@ -2816,7 +2816,7 @@ export default {
       try {
         const r = await api.archiveExtract(this.archiveItem.path, entry.name, target, pwd, false)
         if (pwd) this.rememberArchivePassword(this.archiveItem.path, pwd)
-        window.showToast(`已提取：${r.name}`, 'success')
+        window.showToast(tr('msg.extracted_name', { name: r.name }), 'success')
         this.load()
       } catch (e) {
         if (e.status === 401 || e.status === 403 || e.status === 423) {
@@ -2958,11 +2958,11 @@ export default {
 
         if (this.items.some(i => i.name === file.name)) {
           const action = await window.showConfirm({ 
-            message: `"${file.name}" 已存在`, 
+            message: tr('msg.name_already_exists', { name: file.name }), 
             type: 'warning',
             confirmText: tr('msg.overwrite'),
-            cancelText: '取消',
-            extraText: '重命名',
+            cancelText: tr('common.cancel'),
+            extraText: tr('common.rename'),
             showCancel: true
           })
           
@@ -2984,16 +2984,16 @@ export default {
              }
              newFilename = newName
           } else { // 取消或关闭
-             window.showToast(`已取消上传: ${file.name}`, 'info')
+             window.showToast(tr('msg.upload_cancelled_name', { name: file.name }), 'info')
              continue 
           }
         }
 
         try {
           await api.uploadFileWithProgress(uploadFile, this.currentPath, pct => { this.uploadProgress = pct }, overwrite, newFilename)
-          window.showToast(`上传成功: ${newFilename || file.name}`, 'success')
+          window.showToast(tr('msg.uploaded_name', { name: newFilename || file.name }), 'success')
         } catch(e) {
-          window.showToast(`上传失败(${file.name}): ${e.message || e}`, 'error')
+          window.showToast(tr('msg.upload_failed_name_error', { name: file.name, error: e.message || e }), 'error')
         }
       }
       setTimeout(() => {
@@ -3028,7 +3028,7 @@ export default {
       return api.fileVersionDownloadUrl(id)
     },
     async restoreVersion(v) {
-      if (!await window.showConfirm({ message: `确定把 ${this.versionsItem?.name} 还原到这个历史版本吗？当前内容会先自动备份。`, type: 'warning' })) return
+      if (!await window.showConfirm({ message: tr('msg.restore_name_to_this_version_current_content_wil', { name: this.versionsItem?.name }), type: 'warning' })) return
       try {
         await api.restoreFileVersion(v.id, this.versionsItem.path)
         window.showToast?.(tr('msg.version_restored'), 'success')
@@ -3042,7 +3042,7 @@ export default {
         await api.deleteFileVersion(v.id)
         this.versions = this.versions.filter(x => x.id !== v.id)
         window.showToast?.(tr('msg.version_deleted'), 'success')
-      } catch (e) { window.showToast?.((e && e.message) || '删除失败', 'error') }
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.delete_failed'), 'error') }
     },
     openShareCreate(item) {
       this.shareTarget = item
@@ -3148,7 +3148,7 @@ export default {
       } catch(e) { window.showToast(tr('msg.rename_failed') + (e.message || e), 'error') }
     },
     async doDelete(item) {
-      if (!await window.showConfirm({ message: `确认删除 ${item.name}？此操作无法撤销。`, type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.delete_name_this_cannot_be_undone', { name: item.name }), type: 'danger' })) return
       try { 
         await api.deleteFile(item.path)
         this.load() 
@@ -3211,11 +3211,11 @@ export default {
 
         if (this.items.some(i => i.name === file.name)) {
           const action = await window.showConfirm({ 
-            message: `"${file.name}" 已存在`, 
+            message: tr('msg.name_already_exists', { name: file.name }), 
             type: 'warning',
             confirmText: tr('msg.overwrite'),
-            cancelText: '取消',
-            extraText: '重命名',
+            cancelText: tr('common.cancel'),
+            extraText: tr('common.rename'),
             showCancel: true
           })
 
@@ -3237,16 +3237,16 @@ export default {
             }
             newFilename = newName
           } else {
-            window.showToast(`已取消上传: ${file.name}`, 'info')
+            window.showToast(tr('msg.upload_cancelled_name', { name: file.name }), 'info')
             continue
           }
         }
 
         try {
           await api.uploadFileWithProgress(uploadFile, this.currentPath, pct => { this.uploadProgress = pct }, overwrite, newFilename)
-          window.showToast(`上传成功: ${newFilename || file.name}`, 'success')
+          window.showToast(tr('msg.uploaded_name', { name: newFilename || file.name }), 'success')
         } catch(e) {
-          window.showToast(`上传失败(${file.name}): ${e.message || e}`, 'error')
+          window.showToast(tr('msg.upload_failed_name_error', { name: file.name, error: e.message || e }), 'error')
         }
       }
       this.uploadProgress = null

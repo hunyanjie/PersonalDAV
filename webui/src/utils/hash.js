@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 // 文本摘要工具：SHA 使用 Web Crypto，MD5 使用纯 JS 实现（Web Crypto 不提供 MD5）。
 
 function add32(a, b) {
@@ -150,7 +151,7 @@ export async function hashText(text, algorithm) {
   if (algorithm === 'MD5') return md5Hex(value)
   const bytes = new TextEncoder().encode(value)
   if (!globalThis.crypto?.subtle) {
-    throw new Error('当前浏览器不支持 Web Crypto，无法计算该摘要')
+    throw new Error(t('msg.webCryptoUnsupported'))
   }
   const buffer = await globalThis.crypto.subtle.digest(algorithm, bytes)
   return hex(buffer)

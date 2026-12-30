@@ -320,12 +320,12 @@ export default {
                 if (m) triggerValue = parseInt(m[1]||'0')*60 + parseInt(m[2]||'0')
               }
               return { action: r.ACTION || 'DISPLAY', triggerType, triggerValue, triggerUnit,
-                triggerDesc: (triggerType === 'before' ? tr('msg.before') : tr('msg.after')) + triggerValue + '分钟' }
+                triggerDesc: (triggerType === 'before' ? tr('msg.before') : tr('msg.after')) + triggerValue + tr('msg.minutes') }
             }),
             repeatType: '不重复', repeatInterval: 1, repeatByDay: 'MO', repeatByMonthDay: 1,
             repeatEnd: '永不结束', repeatCount: 5, repeatUntil: '', exdates: e.exdates || [],
             attachments: (e.attachments || []).map(a => ({
-              name: a.name || a.filename || '附件', url: a.url || a.raw || '',
+              name: a.name || a.filename || tr('common.attachment'), url: a.url || a.raw || '',
               ...(a.filepath ? { filepath: a.filepath, fmttype: a.fmttype } : {})
             })),
           }
@@ -455,7 +455,7 @@ export default {
     confirmReminder() {
       const rf = this.reminderForm
       const totalMin = rf.triggerUnit === 'D' ? rf.triggerValue * 1440 : rf.triggerUnit === 'H' ? rf.triggerValue * 60 : rf.triggerValue
-      const trigDesc = rf.triggerType === 'before' ? `提前${totalMin}分钟` : `延后${totalMin}分钟`
+      const trigDesc = rf.triggerType === 'before' ? tr('msg.before') + totalMin + tr('msg.minutes') : tr('msg.after') + totalMin + tr('msg.minutes')
       const entry = { action: rf.action, triggerDesc: trigDesc, triggerType: rf.triggerType, triggerValue: totalMin, triggerUnit: rf.triggerUnit }
       if (this.editingReminderIdx >= 0) {
         this.form.reminders[this.editingReminderIdx] = entry
@@ -557,7 +557,7 @@ export default {
     confirmUrl() {
       const url = this.urlInput.trim()
       if (url) {
-        this.form.attachments.push({ url, name: url.split('/').pop() || '链接' })
+        this.form.attachments.push({ url, name: url.split('/').pop() || tr('common.link') })
         this.showUrlDialog = false
         this.urlInput = ''
       }

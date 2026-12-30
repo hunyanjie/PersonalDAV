@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 // WebAuthn / 通行密钥浏览器端辅助（v4.0）
 
 export function b64urlToBytes(value) {
@@ -54,7 +55,7 @@ export async function createPasskeyCredential(options) {
   const credential = await navigator.credentials.create({
     publicKey: registrationOptionsToPublicKey(options),
   })
-  if (!credential) throw new Error('未创建通行密钥')
+  if (!credential) throw new Error(t('msg.noPasskeyCreated'))
   const response = credential.response
   let transports = []
   try { if (response.getTransports) transports = response.getTransports() } catch (e) {}
@@ -74,7 +75,7 @@ export async function getPasskeyCredential(options) {
   const credential = await navigator.credentials.get({
     publicKey: assertionOptionsToPublicKey(options),
   })
-  if (!credential) throw new Error('未选择通行密钥')
+  if (!credential) throw new Error(t('msg.noPasskeySelected'))
   const response = credential.response
   return {
     id: bytesToB64url(credential.rawId),

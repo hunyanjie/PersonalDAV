@@ -96,6 +96,7 @@
 </template>
 
 <script>
+import { t as tr } from '../i18n.js'
 import { 
   Plus, Clock, MapPin, FileText, Share2, Pencil, Trash2, 
   Users, Calendar, X, RotateCw, Tag
@@ -126,7 +127,7 @@ function fmtTime(s) {
   const d = icalDateToObj(s)
   if (!d) return s || ''
   const h = d.getHours(), m = pad(d.getMinutes())
-  const ampm = h < 12 ? '上午' : '下午'
+  const ampm = h < 12 ? tr('schedule.am') : tr('schedule.pm')
   const h12 = h === 0 ? 12 : (h > 12 ? h - 12 : h)
   return `${ampm} ${h12}:${m}`
 }
@@ -277,8 +278,8 @@ export default {
       for (const g of this.grouped) {
         const dt = new Date(g.date + 'T00:00:00')
         const wd = !isNaN(dt.getTime()) ? WEEKDAY_NAMES[dt.getDay()] : ''
-        const label = `${parseInt(g.date.split('-')[1])}月${parseInt(g.date.split('-')[2])}日`
-        items.push({ type: 'header', key: 'h-' + g.date, top, height: HEADER_HEIGHT, dateStr: g.date, label, weekday: '周' + wd, lunar: getLunar(g.date) })
+        const label = tr('schedule.monthDay', { month: parseInt(g.date.split('-')[1]), day: parseInt(g.date.split('-')[2]) })
+        items.push({ type: 'header', key: 'h-' + g.date, top, height: HEADER_HEIGHT, dateStr: g.date, label, weekday: tr('schedule.weekPrefix') + wd, lunar: getLunar(g.date) })
         top += HEADER_HEIGHT
         if (g.date === todayStr && g.events.length > 0) {
           const nowY = top + (secondsPast / daySeconds) * (g.events.length * ITEM_HEIGHT + 4)
@@ -329,7 +330,7 @@ export default {
     },
     currentYearMonth() {
       const d = this.floatingDateItem ? new Date(this.floatingDateItem.dateStr + 'T00:00:00') : this.currentTime
-      return !isNaN(d.getTime()) ? `${d.getFullYear()}年${d.getMonth() + 1}月` : ''
+      return !isNaN(d.getTime()) ? tr('schedule.yearMonth', { year: d.getFullYear(), month: d.getMonth() + 1 }) : ''
     },
     currentWeek() {
       const d = this.floatingDateItem ? new Date(this.floatingDateItem.dateStr + 'T00:00:00') : this.currentTime
@@ -363,7 +364,7 @@ export default {
     fmtTime,
     fmtFullDate(s) {
       const d = icalDateToObj(s)
-      return d ? `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日` : ''
+      return d ? tr('schedule.fullDate', { year: d.getFullYear(), month: d.getMonth()+1, day: d.getDate() }) : ''
     },
     async loadInitial() {
       this.loading = true
@@ -378,7 +379,7 @@ export default {
         const res = await api.listEvents(0, 500, this._loadStart, this._loadEnd)
         this.events = Array.isArray(res) ? res : (res.items || [])
       } catch (e) {
-        console.error('loadInitial 事件加载失败', e)
+        console.error('loadInitial failed', e)
       }
       this._loadingInitial = false
       this.loading = false
@@ -493,7 +494,7 @@ export default {
     },
     startEdit(e) {
       if (!e) return
-      console.log("触发startEdit")
+      console.log('startEdit')
       console.log(e)
       this.editModal = { uid: e.uid, isNew: false }
     },

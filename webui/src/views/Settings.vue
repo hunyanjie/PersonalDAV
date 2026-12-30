@@ -1006,8 +1006,8 @@ export default {
     async restoreBackupFile(f) {
       const ok = await window.showConfirm({
         title: tr('msg.restore_from_backup'),
-        message: `确定从「${f.name}」恢复数据库和附件吗？当前数据会被覆盖，建议先立即备份一次。`,
-        type: 'danger', confirmText: '还原',
+        message: tr('msg.restore_backup_confirm', { name: f.name }),
+        type: 'danger', confirmText: tr('common.restore'),
       })
       if (!ok) return
       try {
@@ -1041,7 +1041,7 @@ export default {
         else await api.enablePlugin(p.id)
         window.showToast(p.enabled ? tr('msg.plugin_disabled') : tr('msg.plugin_enabled'), 'success')
         await this.loadPlugins()
-      } catch (e) { window.showToast((e && e.message) || '操作失败', 'error') }
+      } catch (e) { window.showToast((e && e.message) || tr('msg.operationFailed'), 'error') }
     },
     async reloadPlugin(p) {
       try {
@@ -1205,7 +1205,7 @@ export default {
     },
     copyToken(raw) {
       navigator.clipboard.writeText(raw).then(() => {
-        window.showToast('已复制', 'success')
+        window.showToast(tr('msg.copied_new'), 'success')
       }).catch(() => {
         window.showToast(tr('msg.copy_failed'), 'error')
       })
@@ -1235,8 +1235,8 @@ export default {
       if (def.inputType === 'number') {
         const n = parseInt(val)
         if (isNaN(n)) return window.showToast(tr('msg.enter_a_number'), 'warning')
-        if (def.min !== undefined && n < def.min) return window.showToast(`最小值: ${def.min}`, 'warning')
-        if (def.max !== undefined && n > def.max) return window.showToast(`最大值: ${def.max}`, 'warning')
+        if (def.min !== undefined && n < def.min) return window.showToast(tr('msg.min_value_new', { min: def.min }), 'warning')
+        if (def.max !== undefined && n > def.max) return window.showToast(tr('msg.max_value_new', { max: def.max }), 'warning')
         val = String(n)
       }
       await this.doUpdate(def.key, val)
@@ -1247,7 +1247,7 @@ export default {
         const dbVal = typeof value === 'boolean' ? (value ? 'True' : 'False') : String(value)
         await api.updateSetting(key, dbVal)
         this.settings[key] = value
-      } catch(e) { window.showToast('保存失败', 'error') }
+      } catch(e) { window.showToast(tr('msg.save_failed_short'), 'error') }
     },
 
     // Mounts
@@ -1280,7 +1280,7 @@ export default {
       } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     async doDeleteMount(name) {
-      if (!await window.showConfirm({ message: `确认删除挂载点「${name}」？`, type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.delete_mount_confirm', { name }), type: 'danger' })) return
       try {
         await api.deleteMount(name)
         await this.loadMounts()

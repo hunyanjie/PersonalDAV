@@ -200,20 +200,20 @@ export default {
       try {
         await api.resetUserMfa(u.id)
         showToast(this.$t('msg.resetMfaDone'), 'success')
-      } catch (e) { showToast((e && e.message) || '操作失败', 'error') }
+      } catch (e) { showToast((e && e.message) || this.$t('msg.operationFailed'), 'error') }
     },
     async removeUser(u) {
       const ok = await showConfirm({
         title: this.$t('msg.deleteUserTitle'),
         message: this.$t('msg.deleteUserConfirm', { username: u.username }),
-        type: 'danger', confirmText: '删除',
+        type: 'danger', confirmText: this.$t('common.delete'),
       })
       if (!ok) return
       try {
         await api.deleteUser(u.id)
         showToast(this.$t('msg.userDeleted'), 'success')
         await this.load()
-      } catch (e) { showToast((e && e.message) || '删除失败', 'error') }
+      } catch (e) { showToast((e && e.message) || this.$t('msg.deleteFailed'), 'error') }
     },
   },
 }

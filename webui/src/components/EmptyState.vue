@@ -19,10 +19,11 @@
 </template>
 
 <script>
+import { t } from '../i18n.js'
 import { Plus } from 'lucide-vue-next'
 export default {
   props: {
-    title: { type: String, default: '暂无数据' },
+    title: { type: String, default: () => t('common.noData') },
     description: { type: String, default: '' },
     actionText: { type: String, default: '' },
     actionIcon: { type: [Object, String], default: () => Plus },
