@@ -49,3 +49,17 @@ def test_all_literal_tr_keys_exist_in_both_dictionaries():
                 if key not in i18n._ZH or key not in i18n._EN:
                     missing.append(f"{path.relative_to(ui_root.parent)}:{line_no}:{key}")
     assert not missing, missing
+
+
+def test_dynamic_translation_keys_exist():
+    from ui.dialogs import settings_dialog as sd
+    missing = []
+    for setting in sd.SIMPLE_SETTINGS:
+        if setting.label:
+            key = "setting." + setting.key
+            if key not in i18n._ZH or key not in i18n._EN:
+                missing.append(key)
+    for key in sd.OPTION_KEYS.values():
+        if key not in i18n._ZH or key not in i18n._EN:
+            missing.append(key)
+    assert not missing, missing
