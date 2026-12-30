@@ -1,6 +1,6 @@
 services:
   personaldav:
-    image: personaldav:3.5
+    image: personaldav:4.0
     container_name: personaldav
     build:
       context: .
