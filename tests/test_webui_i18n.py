@@ -39,6 +39,26 @@ def test_referenced_literal_keys_exist():
     assert not missing, "\n".join(missing)
 
 
+def test_templates_have_no_raw_chinese_ui_text():
+    cjk = re.compile("[\u4e00-\u9fff]")
+    hits = []
+    for path in SRC.rglob("*.vue"):
+        text = path.read_text(encoding="utf-8")
+        match = re.search(r"<template>(.*)</template>", text, re.S)
+        if not match:
+            continue
+        tpl = re.sub(r"<!--.*?-->", "", match.group(1), flags=re.S)
+        tpl = re.sub(r"\{\{.*?\}\}", "", tpl, flags=re.S)
+        for m in re.finditer(r">([^<>]+)<", tpl):
+            value = m.group(1).strip()
+            if value and cjk.search(value):
+                hits.append(f"{path.relative_to(ROOT)}: text {value[:60]}")
+        for m in re.finditer(r"\b(placeholder|title|aria-label|label)=\"([^\"]*)\"", tpl):
+            if cjk.search(m.group(2)):
+                hits.append(f"{path.relative_to(ROOT)}: {m.group(1)} {m.group(2)[:60]}")
+    assert not hits, "\n".join(hits)
+
+
 def test_i18n_fallback_chain_documented_in_module():
     source = (SRC / "i18n.js").read_text(encoding="utf-8")
     assert "localeFiles[i18nState.locale]" in source
