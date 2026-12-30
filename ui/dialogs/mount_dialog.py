@@ -25,7 +25,7 @@ class MountDialog(tk.Toplevel):
         self.quota_var = tk.StringVar(value="" if initial_quota in (None, "") else str(initial_quota))
         ttk.Entry(self, textvariable=self.quota_var, width=40).grid(row=2, column=1, columnspan=2, sticky="w", padx=10, pady=2)
         ttk.Label(self, text=tr('mount.quotaHint'),
-                  foreground="gray").grid(row=3, column=0, columnspan=3, sticky="w", padx=10)
+                  foreground="gray", wraplength=460, justify="left").grid(row=3, column=0, columnspan=3, sticky="w", padx=10)
 
         btn_f = ttk.Frame(self)
         btn_f.grid(row=4, column=0, columnspan=3, pady=10)

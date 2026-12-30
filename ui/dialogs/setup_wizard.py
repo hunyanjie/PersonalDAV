@@ -58,7 +58,7 @@ class SetupWizard(tk.Toplevel):
         ttk.Label(self.step_frame, text=tr('wizard.subtitle'),
                   font=("", 10)).pack(pady=(0, 15))
         msg = tr('wizard.intro')
-        ttk.Label(self.step_frame, text=msg, justify=tk.LEFT).pack(pady=(0, 20))
+        ttk.Label(self.step_frame, text=msg, justify=tk.LEFT, wraplength=560).pack(pady=(0, 20))
         self.prev_btn.pack_forget()
         self.skip_btn.pack(side=tk.RIGHT, before=self.next_btn)
         self.next_btn.pack(side=tk.RIGHT)
@@ -66,7 +66,7 @@ class SetupWizard(tk.Toplevel):
     def _step_password(self):
         ttk.Label(self.step_frame, text=tr('wizard.pwTitle'), font=("", 14, "bold")).pack(pady=(0, 15))
         ttk.Label(self.step_frame, text=tr('wizard.pwDesc'),
-                  justify=tk.LEFT).pack(pady=(0, 10))
+                  justify=tk.LEFT, wraplength=560).pack(pady=(0, 10))
 
         ttk.Label(self.step_frame, text=tr('wizard.password')).pack(anchor=tk.W)
         self.pw_var = tk.StringVar()
@@ -108,7 +108,7 @@ class SetupWizard(tk.Toplevel):
     def _step_port(self):
         ttk.Label(self.step_frame, text=tr('wizard.portTitle'), font=("", 14, "bold")).pack(pady=(0, 15))
         ttk.Label(self.step_frame, text=tr('wizard.portDesc'),
-                  justify=tk.LEFT).pack(pady=(0, 10))
+                  justify=tk.LEFT, wraplength=560).pack(pady=(0, 10))
 
         f = ttk.Frame(self.step_frame)
         f.pack(fill=tk.X)

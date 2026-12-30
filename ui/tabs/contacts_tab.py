@@ -68,7 +68,7 @@ class ContactsTab(BaseTreeTab):
         list_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
         # 操作提示
-        hint_label = ttk.Label(list_frame, text=tr('contacts.hint'), foreground="blue")
+        hint_label = ttk.Label(list_frame, text=tr('contacts.hint'), foreground="blue", wraplength=900, justify=tk.LEFT)
         hint_label.pack(fill=tk.X, padx=5, pady=5)
 
         # 初始化 Treeview

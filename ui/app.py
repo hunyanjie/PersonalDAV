@@ -424,7 +424,7 @@ class DAVServerApp:
         btn_f = ttk.Frame(dialog)
         btn_f.pack(fill=tk.X, padx=12, pady=(0, 12))
         ttk.Label(btn_f, text=tr('app.downloadHint'),
-                  foreground="gray").pack(side=tk.LEFT, padx=5)
+                  foreground="gray", wraplength=260, justify="left").pack(side=tk.LEFT, padx=5)
         ttk.Button(btn_f, text=tr('app.download'), command=lambda: self._open_download(r['url'])
                    ).pack(side=tk.RIGHT, padx=3)
         ttk.Button(btn_f, text=tr('audit.close'), command=dialog.destroy).pack(side=tk.RIGHT, padx=3)

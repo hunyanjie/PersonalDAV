@@ -136,7 +136,7 @@ class CompareDialog(tk.Toplevel):
                  font=('', 10, 'bold')).pack(anchor='w')
         ttk.Label(header, text=f"  {uid}", foreground='blue').pack(anchor='w')
         ttk.Label(header, text=tr('ip.compareHint'),
-                 foreground='gray').pack(anchor='w', pady=(2, 0))
+                 foreground='gray', wraplength=760, justify='left').pack(anchor='w', pady=(2, 0))
 
         main_pane = ttk.PanedWindow(self, orient=tk.HORIZONTAL)
         main_pane.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)

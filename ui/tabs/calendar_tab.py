@@ -78,7 +78,7 @@ class CalendarTab(BaseTreeTab):
         self._agenda_frame = ttk.LabelFrame(self, text=tr('calendar.list'))
         self._agenda_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
-        hint_label = ttk.Label(self._agenda_frame, text=tr('contacts.hint'), foreground="blue")
+        hint_label = ttk.Label(self._agenda_frame, text=tr('contacts.hint'), foreground="blue", wraplength=900, justify=tk.LEFT)
         hint_label.pack(fill=tk.X, padx=5, pady=5)
 
         self.setup_treeview(self._agenda_frame, self.edit_event)

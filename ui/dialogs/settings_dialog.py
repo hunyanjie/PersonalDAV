@@ -57,13 +57,13 @@ SIMPLE_SETTINGS = [
     # ========== MCP 设置 ==========
     SettingDef("mcp_enabled", "启用 MCP 服务", "check", "MCP 服务", default=False, db_default="False"),
     SettingDef("mcp_port", "MCP 服务端口:", "entry", "MCP 服务", default="8100", width=10),
-    SettingDef("auto_check_update", "启动时自动检查更新", "check", "基本设置", default=True, db_default="True"),
-    SettingDef("ui_language", "界面语言:", "combo", "基本设置",
+    SettingDef("auto_check_update", "启动时自动检查更新", "check", "通用设置", default=True, db_default="True"),
+    SettingDef("ui_language", "界面语言:", "combo", "通用设置",
                default="简体中文", db_default="zh",
                options=["简体中文", "English"],
                display_map={"简体中文": "zh", "English": "en"}, width=12),
-    SettingDef("file_version_limit", "文件历史版本保留数量:", "entry", "基本设置", default="20", width=8),
-    SettingDef("file_version_total_mb", "文件历史版本总容量上限 (MB):", "entry", "基本设置", default="1024", width=8),
+    SettingDef("file_version_limit", "文件历史版本保留数量:", "entry", "通用设置", default="20", width=8),
+    SettingDef("file_version_total_mb", "文件历史版本总容量上限 (MB):", "entry", "通用设置", default="1024", width=8),
     SettingDef("mcp_readonly", "只读模式（禁止写操作）", "check", "MCP 服务", default=False, db_default="False"),
     SettingDef("mcp_safety_mode", "操作安全模式:", "combo", "MCP 服务",
                default="需要确认", db_default="confirm",
@@ -117,34 +117,34 @@ SIMPLE_SETTINGS = [
     SettingDef("backup_s3_prefix", "S3 备份前缀目录:", "entry", "备份", default="backups", width=24),
 
     # ========== 基本设置 ==========
-    SettingDef("default_status", "默认事件状态:", "combo", "基本设置",
+    SettingDef("default_status", "默认事件状态:", "combo", "日历基本设置",
                default="已确认", db_default="CONFIRMED",
                options=list(STATUS_MAPPING.keys()),
                display_map=STATUS_MAPPING),
-    SettingDef("default_version", "默认日历版本:", "combo", "基本设置",
+    SettingDef("default_version", "默认日历版本:", "combo", "日历基本设置",
                 default="2.0", options=["1.0", "2.0", "2.1", "3.0"], width=10),
-    SettingDef("default_priority", "默认优先级 (0-9):", "scale", "基本设置",
+    SettingDef("default_priority", "默认优先级 (0-9):", "scale", "日历基本设置",
                default=5, db_default="5", spin_from=0, spin_to=9),
-    SettingDef("default_transparency", "默认透明度:", "combo", "基本设置",
+    SettingDef("default_transparency", "默认透明度:", "combo", "日历基本设置",
                default="忙碌", db_default="OPAQUE",
                options=list(TRANSPARENCY_MAPPING.keys()),
                display_map=TRANSPARENCY_MAPPING, width=10),
-    SettingDef("default_sync_timezone", "结束时间使用相同时区", "check", "基本设置",
+    SettingDef("default_sync_timezone", "结束时间使用相同时区", "check", "日历基本设置",
                default=True, db_default="True", columnspan=2),
-    SettingDef("_sep1", "", "sep", "基本设置"),
-    SettingDef("default_repeat", "默认重复规则:", "combo", "基本设置",
+    SettingDef("_sep1", "", "sep", "日历基本设置"),
+    SettingDef("default_repeat", "默认重复规则:", "combo", "日历基本设置",
                default="不重复", options=REPEAT_OPTIONS, width=12),
-    SettingDef("default_end_cond", "默认结束条件:", "combo", "基本设置",
+    SettingDef("default_end_cond", "默认结束条件:", "combo", "日历基本设置",
                default="永不结束", options=END_CONDITIONS, width=12),
-    SettingDef("default_end_count", "默认结束次数:", "spin", "基本设置",
+    SettingDef("default_end_count", "默认结束次数:", "spin", "日历基本设置",
                default="5", spin_from=1, spin_to=999, width=5),
-    SettingDef("default_allday", "默认创建全天事件", "check", "基本设置",
+    SettingDef("default_allday", "默认创建全天事件", "check", "日历基本设置",
                default=False, db_default="False", columnspan=2),
-    SettingDef("default_force_reminder", "默认勾选强制提醒", "check", "基本设置",
+    SettingDef("default_force_reminder", "默认勾选强制提醒", "check", "日历基本设置",
                default=False, db_default="False", columnspan=2),
-    SettingDef("ocr_enabled", "启用名片识别（需安装 OCR 可选依赖）", "check", "基本设置",
+    SettingDef("ocr_enabled", "启用名片识别（需安装 OCR 可选依赖）", "check", "通用设置",
                default=False, db_default="False", columnspan=2),
-    SettingDef("_sep2", "", "sep", "基本设置"),
+    SettingDef("_sep2", "", "sep", "日历基本设置"),
     SettingDef("auto_start_app", "开机时自动启动程序", "check", "服务器控制",
                default=False, db_default="False"),
     SettingDef("ftp_encoding", "FTP 编码:", "combo", "FTP 设置",
@@ -161,7 +161,7 @@ SIMPLE_SETTINGS = [
                display_map={"内联 Base64": "inline", "HTTP 链接": "uri"}, width=12),
     # ========== 安全设置 ==========
     # force_password / rate_limit 手工构建于 create_security_settings
-    SettingDef("start_time_snap", "新建日程默认开始时间:", "combo", "基本设置",
+    SettingDef("start_time_snap", "新建日程默认开始时间:", "combo", "日历基本设置",
                default="当前时间", db_default="current",
                options=["当前时间", "5整数倍", "10整数倍", "15整数倍", "30整数倍"],
                display_map={"当前时间": "current", "5整数倍": "5", "10整数倍": "10",
@@ -227,6 +227,7 @@ class SettingsDialog(tk.Toplevel):
         main_frame = ttk.Frame(self); main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         notebook = ttk.Notebook(main_frame); notebook.pack(fill=tk.BOTH, expand=True)
 
+        general_frame = ttk.Frame(notebook); notebook.add(general_frame, text=tr('settings.tab.general'))
         server_frame = self._scroll_tab(notebook, tr('settings.tab.server'))
         calendar_frame = ttk.Frame(notebook); notebook.add(calendar_frame, text=tr('settings.tab.calendar'))
         log_frame = self._scroll_tab(notebook, tr('settings.tab.log'))
@@ -239,6 +240,7 @@ class SettingsDialog(tk.Toplevel):
         media_frame = self._scroll_tab(notebook, tr('settings.tab.media'))
         plugin_frame = ttk.Frame(notebook); notebook.add(plugin_frame, text=tr('settings.tab.plugins'))
 
+        self.create_general_settings(general_frame)
         self.create_server_settings(server_frame)
         self.create_calendar_settings(calendar_frame)
         self.create_log_settings(log_frame)
@@ -845,16 +847,35 @@ class SettingsDialog(tk.Toplevel):
 
     # ── 日历设置 ────────────────────────────────────────────────
 
+    def create_general_settings(self, parent):
+        nb = ttk.Notebook(parent); nb.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+        g_t = self._scroll_tab(nb, tr('s2.genBasic'))
+        cloud_t = self._scroll_tab(nb, tr('s2.calCloud'))
+        backup_t = self._scroll_tab(nb, tr('s2.calBackup'))
+
+        row = self._build_simple(g_t, "通用设置")
+        self._build_simple(cloud_t, "云存储与通知")
+        self._build_simple(backup_t, "备份")
+
+        # 数据存储目录
+        ttk.Separator(g_t, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=(10, 5))
+        row += 1
+        ttk.Label(g_t, text=tr('s2.dataDir')).grid(row=row, column=0, sticky="w", padx=5, pady=5)
+        dir_f = ttk.Frame(g_t)
+        dir_f.grid(row=row, column=1, sticky="w", padx=5)
+        self.data_dir_var = tk.StringVar()
+        ttk.Entry(dir_f, textvariable=self.data_dir_var, width=40).pack(side=tk.LEFT)
+        ttk.Button(dir_f, text=tr('mount.browse'), command=self._browse_data_dir).pack(side=tk.LEFT, padx=5)
+        row += 1
+
+        self._create_timezone_format_ui(g_t)
+
     def create_calendar_settings(self, parent):
         nb = ttk.Notebook(parent); nb.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         b_t = self._scroll_tab(nb, tr('s2.calBasic'))
-        cloud_t = self._scroll_tab(nb, tr('s2.calCloud'))
-        backup_t = self._scroll_tab(nb, tr('s2.calBackup'))
         p_t = self._scroll_tab(nb, tr('s2.calPresets'))
 
-        row = self._build_simple(b_t, "基本设置")
-        self._build_simple(cloud_t, "云存储与通知")
-        self._build_simple(backup_t, "备份")
+        row = self._build_simple(b_t, "日历基本设置")
 
         # 手动构建持续时间行（小时+分钟 Spinbox + 常用预设按钮）
         ttk.Separator(b_t, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=(10, 5))
@@ -876,18 +897,6 @@ class SettingsDialog(tk.Toplevel):
                        )).pack(side=tk.LEFT, padx=2)
         row += 1
 
-        # 数据存储目录
-        ttk.Separator(b_t, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=(10, 5))
-        row += 1
-        ttk.Label(b_t, text=tr('s2.dataDir')).grid(row=row, column=0, sticky="w", padx=5, pady=5)
-        dir_f = ttk.Frame(b_t)
-        dir_f.grid(row=row, column=1, sticky="w", padx=5)
-        self.data_dir_var = tk.StringVar()
-        ttk.Entry(dir_f, textvariable=self.data_dir_var, width=40).pack(side=tk.LEFT)
-        ttk.Button(dir_f, text=tr('mount.browse'), command=self._browse_data_dir).pack(side=tk.LEFT, padx=5)
-        row += 1
-
-        self._create_timezone_format_ui(b_t)
         self._reminder_section.create_ui(p_t)
 
     def _create_timezone_format_ui(self, parent):
@@ -896,7 +905,7 @@ class SettingsDialog(tk.Toplevel):
 
         ttk.Label(parent, text=tr('s2.timeFormat'), font=('', 9, 'bold')).grid(row=101, column=0, sticky="w", padx=5)
         ttk.Label(parent, text=tr('s2.timeFormatHint'),
-                  foreground="gray").grid(row=102, column=0, columnspan=2, sticky="w", padx=5)
+                  foreground="gray", wraplength=620, justify="left").grid(row=102, column=0, columnspan=2, sticky="w", padx=5)
 
         self.tz_fmt_var = tk.StringVar()
         entry = ttk.Entry(parent, textvariable=self.tz_fmt_var, width=70)

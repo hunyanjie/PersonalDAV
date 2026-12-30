@@ -830,3 +830,5 @@ _ZH.update({'splash.startFailedTitle': '启动失败', 'splash.startFailedMsg': 
 _EN.update({'splash.startFailedTitle': 'Startup Failed', 'splash.startFailedMsg': '{name} failed to start: {error}'})
 _ZH.update({'s2.calCloud': '云存储与通知', 's2.calBackup': '备份'})
 _EN.update({'s2.calCloud': 'Cloud & Notifications', 's2.calBackup': 'Backup'})
+_ZH.update({'settings.tab.general': '通用设置', 's2.genBasic': '基本设置'})
+_EN.update({'settings.tab.general': 'General', 's2.genBasic': 'General'})

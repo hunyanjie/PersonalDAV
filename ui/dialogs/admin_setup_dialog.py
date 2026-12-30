@@ -29,7 +29,7 @@ class AdminSetupDialog(tk.Toplevel):
         ttk.Label(
             f,
             text=tr('admin.desc'),
-            justify=tk.LEFT, foreground="#555555",
+            justify=tk.LEFT, foreground="#555555", wraplength=520,
         ).pack(anchor="w", pady=(6, 14))
 
         form = ttk.Frame(f)

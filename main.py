@@ -273,6 +273,8 @@ def main():
 
     root = TkinterDnD.Tk()
     root.withdraw()
+    root.geometry('960x720')
+    root.minsize(800, 600)
     splash = SplashScreen(root, SOFTWARE_NAME, SOFTWARE_VERSION, tr('splash.starting'))
 
     progress_queue: queue.Queue = queue.Queue()
@@ -306,8 +308,10 @@ def main():
                     root.protocol("WM_DELETE_WINDOW", app.on_closing)
                     from utils.window_utils import center_window
                     # 先完成布局并居中，再显示主窗口、关闭启动画面，避免小窗口闪一下。
+                    root.update_idletasks()
                     center_window(root)
                     root.deiconify()
+                    root.update_idletasks()
                     splash.close()
                     from services.plugin_manager import load_enabled_plugins
                     load_enabled_plugins()

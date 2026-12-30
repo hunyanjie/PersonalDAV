@@ -10,8 +10,8 @@ from ui.i18n import tr
 class SplashScreen:
     """轻量启动画面，使用 Canvas 绘制并带平滑进度条动画。"""
 
-    WIDTH = 420
-    HEIGHT = 250
+    WIDTH = 460
+    HEIGHT = 270
     BRAND = "#2563eb"
     BRAND_LIGHT = "#93c5fd"
     TRACK = "#e8eef8"
@@ -79,22 +79,24 @@ class SplashScreen:
         subtitle = tr('splash.subtitle') + (f' · v{version}' if version else '')
         c.create_text(85, 68, text=subtitle, anchor="w", fill=self.MUTED,
                       font=self._font(10))
-        # 状态文字
-        self._status_id = c.create_text(32, 132, text=self._status, anchor="w",
+        # 状态文字（允许换行，避免长文案被裁切）
+        self._status_id = c.create_text(32, 122, text=self._status, anchor="nw",
+                                        width=self.WIDTH - 64, justify="left",
                                         fill=self.STATUS, font=self._font(11))
         # 进度条轨道
         self._bar_x0 = 32
         self._bar_x1 = self.WIDTH - 32
-        self._bar_y0 = 172
-        self._bar_y1 = 180
+        self._bar_y0 = 186
+        self._bar_y1 = 196
         c.create_rectangle(self._bar_x0, self._bar_y0, self._bar_x1, self._bar_y1,
                            fill=self.TRACK, outline="")
         # 百分比
-        self._percent_id = c.create_text(self._bar_x1, 158, text="0%", anchor="e",
+        self._percent_id = c.create_text(self._bar_x1, 168, text="0%", anchor="e",
                                          fill=self.MUTED, font=self._font(10))
-        # 底部提示
-        c.create_text(32, 212, text=tr('splash.firstRun'),
-                      anchor="w", fill="#94a3b8", font=self._font(9))
+        # 底部提示（自动换行，触发多行排版）
+        c.create_text(32, 214, text=tr('splash.firstRun'),
+                      anchor="nw", width=self.WIDTH - 64, justify="left",
+                      fill="#94a3b8", font=self._font(9))
 
     def _draw_dynamic(self):
         c = self.canvas
