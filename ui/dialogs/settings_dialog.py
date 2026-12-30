@@ -17,6 +17,32 @@ from utils.validators import validate_port
 from ui.dialogs.confirm_dialog import ConfirmDialog
 
 
+OPTION_KEYS = {
+    "允许所有操作": "option.allowAll", "需要确认": "option.confirm", "禁止写操作": "option.safe",
+    "不启用": "option.notEnabled", "待定": "option.tentative", "已确认": "option.confirmed",
+    "已取消": "option.cancelled", "忙碌": "option.busy", "空闲": "option.free",
+    "不重复": "option.neverRepeat", "每天": "option.daily", "每周": "option.weekly",
+    "每两周": "option.biweekly", "每月": "option.monthly", "每年": "option.yearly",
+    "自定义": "option.custom", "永不结束": "option.neverEnds", "按日期结束": "option.endByDate",
+    "按次数结束": "option.endByCount", "内联 Base64": "option.inlineBase64",
+    "HTTP 链接": "option.httpLink", "当前时间": "option.currentTime",
+    "5整数倍": "option.snap5", "10整数倍": "option.snap10", "15整数倍": "option.snap15",
+    "30整数倍": "option.snap30",
+}
+
+
+def _opt_display(option):
+    key = OPTION_KEYS.get(option)
+    return tr(key) if key else option
+
+
+def _opt_raw(display, options):
+    for option in options or []:
+        if _opt_display(option) == display:
+            return option
+    return display
+
+
 SIMPLE_SETTINGS = [
     # 新增设置只需在此列表添加一行 SettingDef。
     # 参数: (key, label, widget_type, section, default, [db_default], [options], [width], [spin_from/to], [columnspan], [display_map])
@@ -221,8 +247,8 @@ class SettingsDialog(tk.Toplevel):
             elif d.widget_type == "combo":
                 ttk.Label(parent, text=tr('setting.' + d.key, default=d.label)).grid(row=row, column=0, sticky="w", padx=5, pady=5)
                 var = tk.StringVar()
-                ttk.Combobox(parent, textvariable=var, values=d.options, state="readonly",
-                             width=d.width or 12).grid(row=row, column=1, sticky="w")
+                ttk.Combobox(parent, textvariable=var, values=[_opt_display(o) for o in (d.options or [])],
+                             state="readonly", width=d.width or 12).grid(row=row, column=1, sticky="w")
                 setattr(self, f"{d.key}_var", var)
             elif d.widget_type == "spin":
                 ttk.Label(parent, text=tr('setting.' + d.key, default=d.label)).grid(row=row, column=0, sticky="w", padx=5, pady=5)
@@ -258,12 +284,14 @@ class SettingsDialog(tk.Toplevel):
                 var.set(s.get_setting(d.key, d.db_default) == "True")
             elif d.display_map:
                 rev = {v: k for k, v in d.display_map.items()}
-                var.set(rev.get(s.get_setting(d.key, d.db_default), d.default))
+                var.set(_opt_display(rev.get(s.get_setting(d.key, d.db_default), d.default)))
             elif d.widget_type == "scale":
                 val = int(s.get_setting(d.key, d.db_default))
                 var.set(val)
                 label = getattr(self, f"{d.key}_label", None)
                 if label: label.config(text=f" {val} ")
+            elif d.widget_type == "combo":
+                var.set(_opt_display(s.get_setting(d.key, d.db_default)))
             else:
                 var.set(s.get_setting(d.key, d.db_default))
 
@@ -276,7 +304,11 @@ class SettingsDialog(tk.Toplevel):
             if d.widget_type == "check":
                 s.set_setting(d.key, str(var.get()))
             elif d.display_map:
-                s.set_setting(d.key, d.display_map.get(var.get(), d.db_default))
+                raw = _opt_raw(var.get(), list(d.display_map.keys()))
+                s.set_setting(d.key, d.display_map.get(raw, d.db_default))
+            elif d.widget_type == "combo":
+                raw = _opt_raw(var.get(), d.options or [])
+                s.set_setting(d.key, str(raw))
             elif d.widget_type == "scale":
                 s.set_setting(d.key, str(var.get()))
             else:
@@ -292,7 +324,7 @@ class SettingsDialog(tk.Toplevel):
                 label = getattr(self, f"{d.key}_label", None)
                 if label: label.config(text=f" {d.default} ")
             else:
-                var.set(d.default)
+                var.set(_opt_display(d.default) if d.widget_type == "combo" else d.default)
 
     # ── 服务器设置 ──────────────────────────────────────────────
 
