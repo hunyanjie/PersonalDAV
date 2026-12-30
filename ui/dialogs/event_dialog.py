@@ -53,6 +53,29 @@ def _opt_raw(display, options):
     return display
 
 
+_PRESET_KEYS = {
+    "日程发生时": "preset.atEvent", "发生时": "preset.atEventShort",
+    "5分钟前": "preset.5m", "15分钟前": "preset.15m", "30分钟前": "preset.30m",
+    "1小时前": "preset.1h", "2小时前": "preset.2h", "1天前": "preset.1d",
+    "2天前": "preset.2d", "7天前": "preset.7d",
+    "当天上午9点": "preset.allday0", "1天前上午9点": "preset.allday1",
+    "2天前上午9点": "preset.allday2", "3天前上午9点": "preset.allday3",
+    "5天前上午9点": "preset.allday5", "7天前上午9点": "preset.allday7",
+}
+
+
+def _preset_display(raw):
+    key = _PRESET_KEYS.get(raw)
+    return tr(key) if key else raw
+
+
+def _preset_raw(display):
+    for raw, key in _PRESET_KEYS.items():
+        if tr(key) == display:
+            return raw
+    return display
+
+
 class EventDialog:
     """日历事件编辑对话框 - 1:1 深度还原，Flawless 架构演进版"""
     STATUS_MAPPING = STATUS_MAPPING
@@ -969,7 +992,7 @@ class EventDialog:
             Toast.warning(self.root, tr('event.selectPreset'))
             return
         p_text = lb.get(s[0])
-        trigger = self.parse_reminder_string(p_text)
+        trigger = self.parse_reminder_string(_preset_raw(p_text))
         if trigger is not None:
             self.alarms.append({'action': 'DISPLAY', 'trigger': trigger, 'description': tr('event.eventReminder', text=p_text)})
             self.update_reminder_listbox()
@@ -985,9 +1008,9 @@ class EventDialog:
             allday_presets = [x for x in a_val.split(';') if x]
             
         self.preset_reminders_listbox.delete(0, tk.END)
-        for p in presets: self.preset_reminders_listbox.insert(tk.END, p)
+        for p in presets: self.preset_reminders_listbox.insert(tk.END, _preset_display(p))
         self.preset_allday_reminders_listbox.delete(0, tk.END)
-        for p in allday_presets: self.preset_allday_reminders_listbox.insert(tk.END, p)
+        for p in allday_presets: self.preset_allday_reminders_listbox.insert(tk.END, _preset_display(p))
 
     def _collect_form_data(self):
         """将 UI 控件值收集为表单字典"""
