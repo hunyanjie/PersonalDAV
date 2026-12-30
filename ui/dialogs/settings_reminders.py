@@ -3,7 +3,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import timedelta
 import json
-from ui.dialogs.detailed_reminder_editor import DetailedReminderEditor, save_alarm_trigger, load_alarm_trigger
+from ui.dialogs.detailed_reminder_editor import DetailedReminderEditor, save_alarm_trigger, load_alarm_trigger, _rem_display
+from ui.preset_i18n import preset_display, preset_raw
 from models.constants import ALARM_ACTION_MAPPING, ALARM_ACTION_REV_MAPPING
 
 
@@ -51,7 +52,7 @@ class ReminderPresetSection:
         d_r_sb.pack(side=tk.RIGHT, fill=tk.Y)
         self.default_reminders_listbox.config(yscrollcommand=d_r_sb.set)
         for opt in ["日程发生时", "5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"]:
-            self.default_reminders_listbox.insert(tk.END, opt)
+            self.default_reminders_listbox.insert(tk.END, preset_display(opt))
 
         ttk.Label(a_c_f, text=tr('rem.allDayAuto')).grid(row=0, column=1, sticky="w", padx=5)
         d_a_f = ttk.Frame(a_c_f); d_a_f.grid(row=1, column=1, padx=5, sticky="nsew")
@@ -61,7 +62,7 @@ class ReminderPresetSection:
         d_a_sb.pack(side=tk.RIGHT, fill=tk.Y)
         self.default_allday_reminders_listbox.config(yscrollcommand=d_a_sb.set)
         for opt in ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"]:
-            self.default_allday_reminders_listbox.insert(tk.END, opt)
+            self.default_allday_reminders_listbox.insert(tk.END, preset_display(opt))
 
         c_d_f = ttk.LabelFrame(parent, text=tr('rem.customFrame'))
         c_d_f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
@@ -101,13 +102,13 @@ class ReminderPresetSection:
         nf = ttk.Frame(qf); nf.pack(fill=tk.X, padx=5, pady=2)
         ttk.Label(nf, text=tr('rem.normal'), font=('', 9)).pack(side=tk.LEFT)
         for t in common:
-            ttk.Button(nf, text=t, width=10,
-                       command=lambda v=t: [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
+            ttk.Button(nf, text=preset_display(t), width=16,
+                       command=lambda v=preset_display(t): [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
         af = ttk.Frame(qf); af.pack(fill=tk.X, padx=5, pady=2)
         ttk.Label(af, text=tr('rem.allDay'), font=('', 9)).pack(side=tk.LEFT)
         for t in allday_common:
-            ttk.Button(af, text=t, width=14,
-                       command=lambda v=t: [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
+            ttk.Button(af, text=preset_display(t), width=20,
+                       command=lambda v=preset_display(t): [entry.delete(0, tk.END), entry.insert(0, v)]).pack(side=tk.LEFT, padx=1)
 
     def _add_preset_reminder(self):
         self._tmp_val = None
@@ -223,22 +224,22 @@ class ReminderPresetSection:
 
     @staticmethod
     def _format_alarm_display(alarm_data):
-        action = ALARM_ACTION_REV_MAPPING.get(alarm_data.get('action', ''), alarm_data.get('action', ''))
+        action = _rem_display(ALARM_ACTION_REV_MAPPING.get(alarm_data.get('action', ''), alarm_data.get('action', '')))
         trigger = alarm_data.get('trigger', {})
         if isinstance(trigger, dict):
             t_type = trigger.get('type')
             if t_type == 'td':
                 seconds = trigger.get('seconds', 0)
-                prefix = "前" if seconds < 0 else ""
+                prefix = "before" if seconds < 0 else ""
                 seconds = abs(seconds)
                 days = int(seconds // 86400)
                 hours = int((seconds % 86400) // 3600)
                 mins = int((seconds % 3600) // 60)
                 parts = []
-                if days: parts.append(f"{days}天")
-                if hours: parts.append(f"{hours}小时")
-                if mins: parts.append(f"{mins}分钟")
-                trigger_str = "".join(parts) + prefix if parts else ("发生时" if prefix else str(seconds))
+                if days: parts.append(tr('event.dayBefore' if prefix else 'event.dayAfter', n=days))
+                if hours: parts.append(tr('event.hourBefore' if prefix else 'event.hourAfter', n=hours))
+                if mins: parts.append(tr('event.minBefore' if prefix else 'event.minAfter', n=mins))
+                trigger_str = " ".join(parts) if parts else (tr('event.triggerAt') if prefix else str(seconds))
             elif t_type == 'dt':
                 trigger_str = trigger.get('iso', '')
             else:
@@ -259,7 +260,7 @@ class ReminderPresetSection:
             val = s.get_setting(key, '')
             if val:
                 for item in val.split(';'):
-                    if item: lb.insert(tk.END, item)
+                    if item: lb.insert(tk.END, preset_display(item))
         self._custom_reminders_data = []
         self._custom_allday_reminders_data = []
         for key, data_list, lb in [
@@ -292,15 +293,15 @@ class ReminderPresetSection:
                         ('default_allday_reminders', self.default_allday_reminders_listbox)]:
             sel_str = s.get_setting(key, '')
             for i in range(lb.size()):
-                if lb.get(i) in sel_str.split(';'): lb.selection_set(i)
+                if preset_raw(lb.get(i)) in sel_str.split(';'): lb.selection_set(i)
 
     def reset(self):
         self.preset_reminders_listbox.delete(0, tk.END)
         for p in ["5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前"]:
-            self.preset_reminders_listbox.insert(tk.END, p)
+            self.preset_reminders_listbox.insert(tk.END, preset_display(p))
         self.preset_allday_reminders_listbox.delete(0, tk.END)
         for p in ["日程发生时", "1天前", "2天前", "7天前"]:
-            self.preset_allday_reminders_listbox.insert(tk.END, p)
+            self.preset_allday_reminders_listbox.insert(tk.END, preset_display(p))
         self.default_reminders_listbox.selection_clear(0, tk.END)
         self.default_allday_reminders_listbox.selection_clear(0, tk.END)
         self._custom_reminders_data.clear()
@@ -310,9 +311,9 @@ class ReminderPresetSection:
 
     def save(self):
         s = self.dialog.db
-        s.set_setting('preset_reminders', ';'.join([self.preset_reminders_listbox.get(i) for i in range(self.preset_reminders_listbox.size())]))
-        s.set_setting('preset_allday_reminders', ';'.join([self.preset_allday_reminders_listbox.get(i) for i in range(self.preset_allday_reminders_listbox.size())]))
-        s.set_setting('default_reminders', ';'.join([self.default_reminders_listbox.get(i) for i in self.default_reminders_listbox.curselection()]))
-        s.set_setting('default_allday_reminders', ';'.join([self.default_allday_reminders_listbox.get(i) for i in self.default_allday_reminders_listbox.curselection()]))
+        s.set_setting('preset_reminders', ';'.join([preset_raw(self.preset_reminders_listbox.get(i)) for i in range(self.preset_reminders_listbox.size())]))
+        s.set_setting('preset_allday_reminders', ';'.join([preset_raw(self.preset_allday_reminders_listbox.get(i)) for i in range(self.preset_allday_reminders_listbox.size())]))
+        s.set_setting('default_reminders', ';'.join([preset_raw(self.default_reminders_listbox.get(i)) for i in self.default_reminders_listbox.curselection()]))
+        s.set_setting('default_allday_reminders', ';'.join([preset_raw(self.default_allday_reminders_listbox.get(i)) for i in self.default_allday_reminders_listbox.curselection()]))
         s.set_setting('custom_default_reminders', ';'.join([json.dumps(item, ensure_ascii=False) for item in self._custom_reminders_data]))
         s.set_setting('custom_default_allday_reminders', ';'.join([json.dumps(item, ensure_ascii=False) for item in self._custom_allday_reminders_data]))

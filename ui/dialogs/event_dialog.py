@@ -1,4 +1,5 @@
 from ui.i18n import tr
+from ui.preset_i18n import preset_display as _preset_display, preset_raw as _preset_raw
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, simpledialog
 import uuid
@@ -49,29 +50,6 @@ def _opt_display(value):
 def _opt_raw(display, options):
     for raw in options or []:
         if _opt_display(raw) == display:
-            return raw
-    return display
-
-
-_PRESET_KEYS = {
-    "日程发生时": "preset.atEvent", "发生时": "preset.atEventShort",
-    "5分钟前": "preset.5m", "15分钟前": "preset.15m", "30分钟前": "preset.30m",
-    "1小时前": "preset.1h", "2小时前": "preset.2h", "1天前": "preset.1d",
-    "2天前": "preset.2d", "7天前": "preset.7d",
-    "当天上午9点": "preset.allday0", "1天前上午9点": "preset.allday1",
-    "2天前上午9点": "preset.allday2", "3天前上午9点": "preset.allday3",
-    "5天前上午9点": "preset.allday5", "7天前上午9点": "preset.allday7",
-}
-
-
-def _preset_display(raw):
-    key = _PRESET_KEYS.get(raw)
-    return tr(key) if key else raw
-
-
-def _preset_raw(display):
-    for raw, key in _PRESET_KEYS.items():
-        if tr(key) == display:
             return raw
     return display
 
