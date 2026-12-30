@@ -105,7 +105,7 @@
               <div class="reminder-card">
                 <h4>{{ $t('set.presetsNormal') }}</h4>
                 <div v-for="(p, i) in reminderPresets" :key="'p'+i" class="reminder-edit-row">
-                  <input v-model="reminderPresets[i]" :placeholder="$t('set.presetPlaceholder')" />
+                  <input :value="presetLabel(p)" @change="reminderPresets[i] = presetRaw($event.target.value)" :placeholder="$t('set.presetPlaceholder')" />
                   <button class="btn-icon-danger" @click="reminderPresets.splice(i, 1)" :title="$t('set.delete')">×</button>
                 </div>
                 <button class="btn-sm" @click="reminderPresets.push('15分钟前')"><Plus :size="14" /> {{ $t('set.addPreset') }}</button>
@@ -114,7 +114,7 @@
               <div class="reminder-card">
                 <h4>{{ $t('set.presetsAllDay') }}</h4>
                 <div v-for="(p, i) in reminderAlldayPresets" :key="'ap'+i" class="reminder-edit-row">
-                  <input v-model="reminderAlldayPresets[i]" :placeholder="$t('set.presetAllDayPlaceholder')" />
+                  <input :value="presetLabel(p)" @change="reminderAlldayPresets[i] = presetRaw($event.target.value)" :placeholder="$t('set.presetAllDayPlaceholder')" />
                   <button class="btn-icon-danger" @click="reminderAlldayPresets.splice(i, 1)" :title="$t('set.delete')">×</button>
                 </div>
                 <button class="btn-sm" @click="reminderAlldayPresets.push('当天上午9点')"><Plus :size="14" /> {{ $t('set.addPreset') }}</button>
@@ -709,6 +709,7 @@ import {
 } from 'lucide-vue-next'
 import api from '../api.js'
 import { t as tr, getLocale, setLocale, setFallback, i18nState } from '../i18n.js'
+import { presetLabel, presetRaw } from '../utils/reminderPresets.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [
@@ -922,6 +923,8 @@ export default {
     },
   },
   methods: {
+    presetLabel(raw) { return presetLabel(raw) },
+    presetRaw(label) { return presetRaw(label) },
     async load() {
       this.loading = true
       try { this.serverConfig = await api.serverConfig() } catch(e) {}

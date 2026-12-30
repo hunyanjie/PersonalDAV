@@ -23,3 +23,10 @@ export function presetLabel(raw) {
   const key = PRESET_KEYS[raw]
   return key ? tr(key) : raw
 }
+
+export function presetRaw(label) {
+  for (const [raw, key] of Object.entries(PRESET_KEYS)) {
+    if (tr(key) === label) return raw
+  }
+  return label
+}
