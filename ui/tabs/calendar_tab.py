@@ -5,6 +5,7 @@ from ui.dialogs.webdav_import_dialog import WebDAVImportDialog
 from ui.dialogs.import_preview_dialog import ImportPreviewDialog
 from ui.widgets.right_click_menu import RightClickMenu
 from ui.tabs.base_tab import BaseTreeTab
+from ui.i18n import tr
 from tkinterdnd2 import DND_FILES
 
 from utils.event_bus import event_bus, EVENT_EVENTS_CHANGED
@@ -26,12 +27,12 @@ class CalendarTab(BaseTreeTab):
     COLUMNS = ("uid", "summary", "start", "end", "categories", "created_at", "updated_at")
     HEADINGS = {
         "uid": "ID",
-        "summary": "事件",
-        "start": "开始时间",
-        "end": "结束时间",
-        "categories": "分类",
-        "created_at": "添加时间",
-        "updated_at": "修改时间"
+        "summary": tr('calendar.col.summary'),
+        "start": tr('calendar.col.start'),
+        "end": tr('calendar.col.end'),
+        "categories": tr('calendar.col.categories'),
+        "created_at": tr('calendar.col.created'),
+        "updated_at": tr('calendar.col.updated')
     }
     DEFAULT_SORT_COL = ""
     DEFAULT_SORT_REV = False
@@ -60,30 +61,32 @@ class CalendarTab(BaseTreeTab):
         # 分类筛选
         filter_frame = ttk.Frame(self)
         filter_frame.pack(fill=tk.X, padx=10, pady=(0, 5))
-        ttk.Label(filter_frame, text="分类筛选:").pack(side=tk.LEFT, padx=(0, 5))
-        self._cat_filter_var = tk.StringVar(value="全部")
+        ttk.Label(filter_frame, text=tr('calendar.filter')).pack(side=tk.LEFT, padx=(0, 5))
+        self._cat_filter_var = tk.StringVar(value=tr('calendar.all'))
         self._cat_filter_combo = ttk.Combobox(filter_frame, textvariable=self._cat_filter_var,
-                                               values=["全部"], state="readonly", width=18)
+                                               values=[tr('calendar.all')], state="readonly", width=18)
         self._cat_filter_combo.pack(side=tk.LEFT)
         self._cat_filter_var.trace("w", lambda *a: self._apply_cat_filter())
 
-        ttk.Label(filter_frame, text="  视图:").pack(side=tk.LEFT, padx=(10, 5))
-        self._view_var = tk.StringVar(value="议程")
+        ttk.Label(filter_frame, text=tr('calendar.view')).pack(side=tk.LEFT, padx=(10, 5))
+        self._view_var = tk.StringVar(value=tr('calendar.viewAgenda'))
         self._view_combo = ttk.Combobox(filter_frame, textvariable=self._view_var,
-                                          values=["议程", "月视图"], state="readonly", width=10)
+                                          values=[tr('calendar.viewAgenda'), tr('calendar.viewMonth')], state="readonly", width=10)
         self._view_combo.pack(side=tk.LEFT)
         self._view_var.trace("w", self._on_view_changed)
 
-        self._agenda_frame = ttk.LabelFrame(self, text="日历事件列表")
+        self._agenda_frame = ttk.LabelFrame(self, text=tr('calendar.list'))
         self._agenda_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
-        hint_label = ttk.Label(self._agenda_frame, text="操作提示: 1) 点击复选框选择/取消 2) 表头复选框全选 3) 鼠标拖拽多选 4) 双击行编辑", foreground="blue")
+        hint_label = ttk.Label(self._agenda_frame, text=tr('contacts.hint'), foreground="blue")
         hint_label.pack(fill=tk.X, padx=5, pady=5)
 
         self.setup_treeview(self._agenda_frame, self.edit_event)
+        for _col, _key in (("summary", "calendar.col.summary"), ("start", "calendar.col.start"), ("end", "calendar.col.end"), ("categories", "calendar.col.categories"), ("created_at", "calendar.col.created"), ("updated_at", "calendar.col.updated")):
+            self.tree.heading(_col, text=tr(_key))
         RightClickMenu(self.tree)
 
-        self._month_frame = ttk.LabelFrame(self, text="月视图")
+        self._month_frame = ttk.LabelFrame(self, text=tr('calendar.viewMonth'))
         cal_top = ttk.Frame(self._month_frame); cal_top.pack(fill=tk.X, padx=5, pady=5)
         nav_f = ttk.Frame(cal_top); nav_f.pack(side=tk.LEFT)
         ttk.Button(nav_f, text="◀", width=3, command=self._month_prev).pack(side=tk.LEFT, padx=1)
@@ -93,13 +96,13 @@ class CalendarTab(BaseTreeTab):
         years = [str(y) for y in range(current_year - 50, current_year + 51)]
         self._year_combo = ttk.Combobox(nav_f, textvariable=self._year_var, values=years, width=6, state="readonly")
         self._year_combo.pack(side=tk.LEFT, padx=2)
-        self._month_names = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+        self._month_names = [tr(f'calendar.month{i}') for i in range(1, 13)]
         self._month_combo = ttk.Combobox(nav_f, textvariable=self._month_var, values=self._month_names, width=5, state="readonly")
         self._month_combo.pack(side=tk.LEFT, padx=2)
         self._year_combo.bind("<<ComboboxSelected>>", self._month_combo_changed)
         self._month_combo.bind("<<ComboboxSelected>>", self._month_combo_changed)
         ttk.Button(nav_f, text="▶", width=3, command=self._month_next).pack(side=tk.LEFT, padx=1)
-        ttk.Button(cal_top, text="今天", command=self._month_today).pack(side=tk.RIGHT)
+        ttk.Button(cal_top, text=tr('calendar.today'), command=self._month_today).pack(side=tk.RIGHT)
 
         from tkcalendar import Calendar
         self._month_cal = Calendar(self._month_frame, selectmode='day', locale='zh_CN',
@@ -112,7 +115,7 @@ class CalendarTab(BaseTreeTab):
                 return lambda: [m(), self._sync_month_combos(), self._refresh_month_view()]
             setattr(self._month_cal, meth, _wrap())
 
-        ev_f = ttk.LabelFrame(self._month_frame, text="选定日事件")
+        ev_f = ttk.LabelFrame(self._month_frame, text=tr('calendar.selectedDay'))
         ev_f.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         ev_scroll = ttk.Scrollbar(ev_f, orient=tk.VERTICAL)
         self._month_events_listbox = tk.Listbox(ev_f, exportselection=False, yscrollcommand=ev_scroll.set)
@@ -125,41 +128,41 @@ class CalendarTab(BaseTreeTab):
         self._btn_frame = ttk.Frame(self)
         self._btn_frame.pack(fill=tk.X, padx=10, pady=5)
 
-        ttk.Button(self._btn_frame, text="添加事件", command=self.add_event).pack(side=tk.LEFT, padx=2)
-        ttk.Button(self._btn_frame, text="编辑事件", command=self.edit_event).pack(side=tk.LEFT, padx=2)
-        ttk.Button(self._btn_frame, text="删除事件", command=self.delete_event).pack(side=tk.LEFT, padx=2)
-        ttk.Button(self._btn_frame, text="查看原始数据", command=self.show_raw).pack(side=tk.LEFT, padx=2)
+        ttk.Button(self._btn_frame, text=tr('calendar.add'), command=self.add_event).pack(side=tk.LEFT, padx=2)
+        ttk.Button(self._btn_frame, text=tr('calendar.edit'), command=self.edit_event).pack(side=tk.LEFT, padx=2)
+        ttk.Button(self._btn_frame, text=tr('calendar.delete'), command=self.delete_event).pack(side=tk.LEFT, padx=2)
+        ttk.Button(self._btn_frame, text=tr('event.raw'), command=self.show_raw).pack(side=tk.LEFT, padx=2)
 
-        import_btn = ttk.Menubutton(self._btn_frame, text="导入数据")
+        import_btn = ttk.Menubutton(self._btn_frame, text=tr('contacts.import'))
         import_menu = tk.Menu(import_btn, tearoff=0)
-        import_menu.add_command(label="从文件导入...", command=self._import_file)
-        import_menu.add_command(label="从 URL 导入...", command=self._import_url)
-        import_menu.add_command(label="从剪切板导入", command=self._import_clipboard)
-        import_menu.add_command(label="粘贴文本导入...", command=self.show_text_import)
-        import_menu.add_command(label="WebDAV 导入...", command=self.import_webdav)
+        import_menu.add_command(label=tr('contacts.importFile'), command=self._import_file)
+        import_menu.add_command(label=tr('contacts.importUrl'), command=self._import_url)
+        import_menu.add_command(label=tr('contacts.importClipboard'), command=self._import_clipboard)
+        import_menu.add_command(label=tr('contacts.importText'), command=self.show_text_import)
+        import_menu.add_command(label=tr('contacts.importWebdav'), command=self.import_webdav)
         import_menu.add_separator()
-        import_menu.add_command(label="预览导入...", command=self.show_import_preview)
+        import_menu.add_command(label=tr('contacts.importPreview'), command=self.show_import_preview)
         import_btn.config(menu=import_menu)
         import_btn.pack(side=tk.LEFT, padx=2)
 
-        ttk.Button(self._btn_frame, text="导出选中", command=self.export_selected).pack(side=tk.LEFT, padx=2)
-        ttk.Button(self._btn_frame, text="同步", command=self._sync_events).pack(side=tk.LEFT, padx=2)
-        ttk.Button(self._btn_frame, text="刷新列表", command=self.refresh_events).pack(side=tk.RIGHT, padx=10)
+        ttk.Button(self._btn_frame, text=tr('contacts.export'), command=self.export_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(self._btn_frame, text=tr('contacts.sync'), command=self._sync_events).pack(side=tk.LEFT, padx=2)
+        ttk.Button(self._btn_frame, text=tr('contacts.refresh'), command=self.refresh_events).pack(side=tk.RIGHT, padx=10)
 
     def _sync_events(self):
         from services.sync_service import SyncService
         svc = SyncService()
         if not svc.is_configured():
-            messagebox.showinfo("提示", "请先在设置中配置 Nextcloud 同步", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.syncConfig'), parent=self)
             return
         from ui.widgets.toast import Toast
-        Toast.show(self, "事件同步开始...")
+        Toast.show(self, tr('calendar.syncStart'))
         try:
             pulled, pushed = svc.sync_events()
             self.refresh_events()
-            Toast.show(self, f"同步完成: 拉取 {pulled}, 推送 {pushed}")
+            Toast.show(self, tr('calendar.syncDone', pulled=pulled, pushed=pushed))
         except Exception as e:
-            messagebox.showerror("同步失败", str(e), parent=self)
+            messagebox.showerror(tr('calendar.syncFailed'), str(e), parent=self)
 
     def _month_boundary(self, dt: date = None) -> tuple[str, str]:
         if dt is None:
@@ -170,7 +173,7 @@ class CalendarTab(BaseTreeTab):
 
     def _on_view_changed(self, *args):
         view = self._view_var.get()
-        if view == "月视图":
+        if view == tr('calendar.viewMonth'):
             self._agenda_frame.pack_forget()
             self._month_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
             self._refresh_month_view()
@@ -202,7 +205,7 @@ class CalendarTab(BaseTreeTab):
                 clean_start = start.replace('Z', '').replace('-', '').replace(':', '')
                 d_obj = datetime.strptime(clean_start[:8], '%Y%m%d').date()
                 
-                disp_summary = decode_ical_value(summary or "(无标题)")
+                disp_summary = decode_ical_value(summary or tr('calendar.noTitle'))
                 self._month_cal.calevent_create(d_obj, disp_summary[:20], 'event')
             except Exception:
                 pass
@@ -256,15 +259,15 @@ class CalendarTab(BaseTreeTab):
         # Ensure sorting by time
         day_events.sort(key=lambda x: x[0])
         for dt, uid, summary in day_events:
-            disp = decode_ical_value(summary or "(无标题)")
-            time_str = dt.strftime('%H:%M') if dt.hour or dt.minute else "全天"
+            disp = decode_ical_value(summary or tr('calendar.noTitle'))
+            time_str = dt.strftime('%H:%M') if dt.hour or dt.minute else tr('calendar.allDay')
             self._month_events_listbox.insert(tk.END, f"{time_str} {disp}")
             self._month_event_uids.append(uid)
 
     def _month_edit_event(self, event=None):
         sel = self._month_events_listbox.curselection()
         if not sel:
-            messagebox.showinfo("提示", "请先选择当天的事件", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('calendar.selectDayEvent'), parent=self)
             return
         idx = sel[0]
         if idx < len(self._month_event_uids):
@@ -283,7 +286,7 @@ class CalendarTab(BaseTreeTab):
     def refresh_events(self):
         self.cancel_pending()
         token = self._cancel_token
-        if self._view_var.get() == "月视图":
+        if self._view_var.get() == tr('calendar.viewMonth'):
             self._refresh_month_view()
             self._all_raw = self.db.get_list_data()
             self._after_refresh()
@@ -326,10 +329,10 @@ class CalendarTab(BaseTreeTab):
             
             def _done():
                 if self._cancel_token != token: return
-                all_vals = ["全部"] + sorted(cats)
+                all_vals = [tr('calendar.all')] + sorted(cats)
                 self._cat_filter_combo['values'] = all_vals
                 if self._cat_filter_var.get() not in all_vals:
-                    self._cat_filter_var.set("全部")
+                    self._cat_filter_var.set(tr('calendar.all'))
                 self.apply_filter(getattr(self, 'search_var', None) and self.search_var.get().lower() or "")
                 self._after_refresh()
             
@@ -350,11 +353,11 @@ class CalendarTab(BaseTreeTab):
             if match:
                 ical = self._raw_by_uid.get(uid, "")
                 raw_cat = _extract_categories(ical)
-                if selected_cat == "全部" or selected_cat in raw_cat.split(","):
+                if selected_cat == tr('calendar.all') or selected_cat in raw_cat.split(","):
                     disp_summary = decode_ical_value(summary) if summary else summary
                     self._all_data.append((" ", uid, disp_summary, start, end, raw_cat, created_at, updated_at))
         self._rerender()
-        if self._view_var.get() == "月视图":
+        if self._view_var.get() == tr('calendar.viewMonth'):
             self._refresh_month_view()
 
     def add_event(self):
@@ -366,12 +369,12 @@ class CalendarTab(BaseTreeTab):
     def edit_event(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选择要编辑的事件", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('calendar.selectEdit'), parent=self)
             return
         uid = uids[0]
         data = self.db.get_by_uid(uid)
         if not data:
-            messagebox.showinfo("提示", "未找到该事件的数据，请刷新列表后重试", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('calendar.dataMissing'), parent=self)
             return
         if data:
             init = {'uid': uid, 'ical': data}
@@ -383,10 +386,10 @@ class CalendarTab(BaseTreeTab):
     def delete_event(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选择要删除的事件", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('calendar.selectDelete'), parent=self)
             return
         from ui.dialogs.confirm_dialog import ConfirmDialog
-        if ConfirmDialog.ask(self, "确认", f"确定删除选中的 {len(uids)} 个事件吗？"):
+        if ConfirmDialog.ask(self, tr('common.confirm'), tr('calendar.deleteConfirm', n=len(uids))):
             for uid in uids:
                 self.db.delete(uid)
             self.refresh_events()
@@ -397,7 +400,7 @@ class CalendarTab(BaseTreeTab):
     def show_raw(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选中要查看原始数据的事件", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('calendar.selectRaw'), parent=self)
             return
         events = self.db.get_selected_raw(uids)
         if len(uids) == 1:
@@ -405,10 +408,10 @@ class CalendarTab(BaseTreeTab):
         else:
             data = self.db.combine_raw_events(events)
         if not data:
-            messagebox.showinfo("提示", "未找到所选事件的原始数据", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('calendar.rawMissing'), parent=self)
             return
         if data:
-            win = tk.Toplevel(self); win.title("原始数据")
+            win = tk.Toplevel(self); win.title(tr('event.rawData'))
             from utils.window_utils import center_window; center_window(win, self)
             sb_v = ttk.Scrollbar(win, orient=tk.VERTICAL)
             txt = tk.Text(win, wrap=tk.CHAR, yscrollcommand=sb_v.set)
@@ -419,7 +422,7 @@ class CalendarTab(BaseTreeTab):
             txt.insert(tk.END, data); txt.config(state=tk.DISABLED)
 
     def import_webdav(self):
-        dialog = WebDAVImportDialog(self, "从 WebDAV 导入日历", self.db.add_event)
+        dialog = WebDAVImportDialog(self, tr('calendar.webdavTitle'), self.db.add_event)
         self.wait_window(dialog)
 
     def _import_add_item(self, raw, force=False, publish=True):
@@ -437,7 +440,7 @@ class CalendarTab(BaseTreeTab):
             if "BEGIN:VEVENT" in data and "BEGIN:VCALENDAR" not in data:
                 cal = vobject.readOne(data)
                 uid = cal.uid.value if hasattr(cal, 'uid') else ""
-                title = cal.summary.value if hasattr(cal, 'summary') else "(无标题)"
+                title = cal.summary.value if hasattr(cal, 'summary') else tr('calendar.noTitle')
                 existing = self.db.get_by_uid(uid) is not None
                 items.append({"uid": uid, "title": title, "raw": data, "is_new": not existing, "has_dup": False})
             else:
@@ -446,7 +449,7 @@ class CalendarTab(BaseTreeTab):
                     if comp.name == 'VEVENT':
                         raw = comp.serialize()
                         uid = comp.uid.value if hasattr(comp, 'uid') else ""
-                        title = comp.summary.value if hasattr(comp, 'summary') else "(无标题)"
+                        title = comp.summary.value if hasattr(comp, 'summary') else tr('calendar.noTitle')
                         existing = self.db.get_by_uid(uid) is not None
                         items.append({"uid": uid, "title": title, "raw": raw, "is_new": not existing, "has_dup": False})
         except Exception:
@@ -456,7 +459,7 @@ class CalendarTab(BaseTreeTab):
     def export_selected(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选择要导出的事件", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('calendar.selectExport'), parent=self)
             return
         events = self.db.get_selected_full_raw(uids)
 
@@ -475,7 +478,7 @@ class CalendarTab(BaseTreeTab):
 
         path = filedialog.asksaveasfilename(
             defaultextension=".ics",
-            filetypes=[("iCalendar", "*.ics"), ("所有文件", "*.*")],
+            filetypes=[("iCalendar", "*.ics"), (tr('contacts.allFiles'), '*.*')],
             initialfile=initial
         )
         if path:
@@ -484,4 +487,4 @@ class CalendarTab(BaseTreeTab):
             data = self.db.combine_raw_events(events)
             with open(path, 'w', encoding='utf-8') as f: f.write(data)
             from ui.widgets.toast import Toast
-            Toast.show(self, f"成功导出 {len(events)} 个事件")
+            Toast.show(self, tr('calendar.exported', n=len(events)))
