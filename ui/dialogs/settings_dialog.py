@@ -71,50 +71,50 @@ SIMPLE_SETTINGS = [
                display_map={"允许所有操作": "allow", "需要确认": "confirm", "禁止写操作": "safe"}, width=14),
 
     # ========== MQTT / S3 插件 ==========
-    SettingDef("mqtt_broker", "MQTT Broker 地址（插件）:", "entry", "基本设置", default="", width=28),
-    SettingDef("mqtt_port", "MQTT 端口:", "entry", "基本设置", default="1883", width=8),
-    SettingDef("mqtt_topic", "MQTT 主题:", "entry", "基本设置", default="personaldav/events", width=26),
-    SettingDef("mqtt_username", "MQTT 用户名:", "entry", "基本设置", default="", width=18),
-    SettingDef("mqtt_password", "MQTT 密码:", "entry", "基本设置", default="", width=18),
-    SettingDef("mqtt_tls", "MQTT 使用 TLS", "check", "基本设置", default=False, db_default="False"),
-    SettingDef("s3_endpoint", "S3 Endpoint（留空为 AWS）:", "entry", "基本设置", default="", width=34),
-    SettingDef("s3_region", "S3 区域:", "entry", "基本设置", default="", width=16),
-    SettingDef("s3_access_key", "S3 Access Key:", "entry", "基本设置", default="", width=26),
-    SettingDef("s3_secret_key", "S3 Secret Key:", "entry", "基本设置", default="", width=26),
-    SettingDef("s3_bucket", "S3 存储桶:", "entry", "基本设置", default="", width=20),
-    SettingDef("s3_prefix", "S3 前缀目录:", "entry", "基本设置", default="", width=24),
-    SettingDef("onedrive_client_id", "OneDrive Client ID:", "entry", "基本设置", default="", width=28),
-    SettingDef("onedrive_client_secret", "OneDrive Client Secret:", "entry", "基本设置", default="", width=28),
-    SettingDef("onedrive_refresh_token", "OneDrive Refresh Token:", "entry", "基本设置", default="", width=36),
-    SettingDef("onedrive_tenant_id", "OneDrive 租户 ID（默认 common）:", "entry", "基本设置", default="common", width=20),
-    SettingDef("gdrive_client_id", "Google Drive Client ID:", "entry", "基本设置", default="", width=28),
-    SettingDef("gdrive_client_secret", "Google Drive Client Secret:", "entry", "基本设置", default="", width=28),
-    SettingDef("gdrive_refresh_token", "Google Drive Refresh Token:", "entry", "基本设置", default="", width=36),
+    SettingDef("mqtt_broker", "MQTT Broker 地址（插件）:", "entry", "云存储与通知", default="", width=28),
+    SettingDef("mqtt_port", "MQTT 端口:", "entry", "云存储与通知", default="1883", width=8),
+    SettingDef("mqtt_topic", "MQTT 主题:", "entry", "云存储与通知", default="personaldav/events", width=26),
+    SettingDef("mqtt_username", "MQTT 用户名:", "entry", "云存储与通知", default="", width=18),
+    SettingDef("mqtt_password", "MQTT 密码:", "entry", "云存储与通知", default="", width=18),
+    SettingDef("mqtt_tls", "MQTT 使用 TLS", "check", "云存储与通知", default=False, db_default="False"),
+    SettingDef("s3_endpoint", "S3 Endpoint（留空为 AWS）:", "entry", "云存储与通知", default="", width=34),
+    SettingDef("s3_region", "S3 区域:", "entry", "云存储与通知", default="", width=16),
+    SettingDef("s3_access_key", "S3 Access Key:", "entry", "云存储与通知", default="", width=26),
+    SettingDef("s3_secret_key", "S3 Secret Key:", "entry", "云存储与通知", default="", width=26),
+    SettingDef("s3_bucket", "S3 存储桶:", "entry", "云存储与通知", default="", width=20),
+    SettingDef("s3_prefix", "S3 前缀目录:", "entry", "云存储与通知", default="", width=24),
+    SettingDef("onedrive_client_id", "OneDrive Client ID:", "entry", "云存储与通知", default="", width=28),
+    SettingDef("onedrive_client_secret", "OneDrive Client Secret:", "entry", "云存储与通知", default="", width=28),
+    SettingDef("onedrive_refresh_token", "OneDrive Refresh Token:", "entry", "云存储与通知", default="", width=36),
+    SettingDef("onedrive_tenant_id", "OneDrive 租户 ID（默认 common）:", "entry", "云存储与通知", default="common", width=20),
+    SettingDef("gdrive_client_id", "Google Drive Client ID:", "entry", "云存储与通知", default="", width=28),
+    SettingDef("gdrive_client_secret", "Google Drive Client Secret:", "entry", "云存储与通知", default="", width=28),
+    SettingDef("gdrive_refresh_token", "Google Drive Refresh Token:", "entry", "云存储与通知", default="", width=36),
 
     # ========== 自动备份 ==========
-    SettingDef("backup_enabled", "启用定时备份", "check", "基本设置", default=False, db_default="False"),
-    SettingDef("backup_interval_hours", "备份间隔（小时）:", "entry", "基本设置", default="24", width=6),
-    SettingDef("backup_keep_count", "保留备份数量:", "entry", "基本设置", default="5", width=6),
-    SettingDef("backup_dir", "备份保存目录（留空为数据目录/backups）:", "entry", "基本设置", default="", width=36),
-    SettingDef("backup_password", "加密密码（留空不加密）:", "entry", "基本设置", default="", width=24),
-    SettingDef("backup_remote_type", "远程备份类型:", "combo", "基本设置", default="不启用", db_default="",
+    SettingDef("backup_enabled", "启用定时备份", "check", "备份", default=False, db_default="False"),
+    SettingDef("backup_interval_hours", "备份间隔（小时）:", "entry", "备份", default="24", width=6),
+    SettingDef("backup_keep_count", "保留备份数量:", "entry", "备份", default="5", width=6),
+    SettingDef("backup_dir", "备份保存目录（留空为数据目录/backups）:", "entry", "备份", default="", width=36),
+    SettingDef("backup_password", "加密密码（留空不加密）:", "entry", "备份", default="", width=24),
+    SettingDef("backup_remote_type", "远程备份类型:", "combo", "备份", default="不启用", db_default="",
                options=["不启用", "WebDAV", "FTP/FTPS", "SFTP", "S3"],
                display_map={"不启用": "", "WebDAV": "webdav", "FTP/FTPS": "ftp", "SFTP": "sftp", "S3": "s3"}, width=12),
-    SettingDef("backup_webdav_url", "WebDAV 目录地址（可选）:", "entry", "基本设置", default="", width=44),
-    SettingDef("backup_webdav_username", "WebDAV 用户名:", "entry", "基本设置", default="", width=20),
-    SettingDef("backup_webdav_password", "WebDAV 密码:", "entry", "基本设置", default="", width=20),
-    SettingDef("backup_ftp_host", "FTP 服务器:", "entry", "基本设置", default="", width=24),
-    SettingDef("backup_ftp_port", "FTP 端口:", "entry", "基本设置", default="21", width=8),
-    SettingDef("backup_ftp_username", "FTP 用户名:", "entry", "基本设置", default="", width=20),
-    SettingDef("backup_ftp_password", "FTP 密码:", "entry", "基本设置", default="", width=20),
-    SettingDef("backup_ftp_path", "FTP 远程目录:", "entry", "基本设置", default="backups", width=24),
-    SettingDef("backup_ftp_tls", "FTP 使用 TLS/FTPS", "check", "基本设置", default=False, db_default="False"),
-    SettingDef("backup_sftp_host", "SFTP 服务器:", "entry", "基本设置", default="", width=24),
-    SettingDef("backup_sftp_port", "SFTP 端口:", "entry", "基本设置", default="22", width=8),
-    SettingDef("backup_sftp_username", "SFTP 用户名:", "entry", "基本设置", default="", width=20),
-    SettingDef("backup_sftp_password", "SFTP 密码:", "entry", "基本设置", default="", width=20),
-    SettingDef("backup_sftp_path", "SFTP 远程目录:", "entry", "基本设置", default="backups", width=24),
-    SettingDef("backup_s3_prefix", "S3 备份前缀目录:", "entry", "基本设置", default="backups", width=24),
+    SettingDef("backup_webdav_url", "WebDAV 目录地址（可选）:", "entry", "备份", default="", width=44),
+    SettingDef("backup_webdav_username", "WebDAV 用户名:", "entry", "备份", default="", width=20),
+    SettingDef("backup_webdav_password", "WebDAV 密码:", "entry", "备份", default="", width=20),
+    SettingDef("backup_ftp_host", "FTP 服务器:", "entry", "备份", default="", width=24),
+    SettingDef("backup_ftp_port", "FTP 端口:", "entry", "备份", default="21", width=8),
+    SettingDef("backup_ftp_username", "FTP 用户名:", "entry", "备份", default="", width=20),
+    SettingDef("backup_ftp_password", "FTP 密码:", "entry", "备份", default="", width=20),
+    SettingDef("backup_ftp_path", "FTP 远程目录:", "entry", "备份", default="backups", width=24),
+    SettingDef("backup_ftp_tls", "FTP 使用 TLS/FTPS", "check", "备份", default=False, db_default="False"),
+    SettingDef("backup_sftp_host", "SFTP 服务器:", "entry", "备份", default="", width=24),
+    SettingDef("backup_sftp_port", "SFTP 端口:", "entry", "备份", default="22", width=8),
+    SettingDef("backup_sftp_username", "SFTP 用户名:", "entry", "备份", default="", width=20),
+    SettingDef("backup_sftp_password", "SFTP 密码:", "entry", "备份", default="", width=20),
+    SettingDef("backup_sftp_path", "SFTP 远程目录:", "entry", "备份", default="backups", width=24),
+    SettingDef("backup_s3_prefix", "S3 备份前缀目录:", "entry", "备份", default="backups", width=24),
 
     # ========== 基本设置 ==========
     SettingDef("default_status", "默认事件状态:", "combo", "基本设置",
@@ -210,6 +210,11 @@ class SettingsDialog(tk.Toplevel):
     def __init__(self, parent, db_service, on_save_callback):
         super().__init__(parent)
         self.title(tr('settings.title'))
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        win_w = min(1020, max(760, sw - 80))
+        win_h = min(840, max(560, sh - 120))
+        self.geometry(f"{win_w}x{win_h}")
+        self.minsize(720, 520)
         # self.geometry("800x750")
         self.transient(parent)
         self.grab_set()
@@ -222,16 +227,16 @@ class SettingsDialog(tk.Toplevel):
         main_frame = ttk.Frame(self); main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         notebook = ttk.Notebook(main_frame); notebook.pack(fill=tk.BOTH, expand=True)
 
-        server_frame = ttk.Frame(notebook); notebook.add(server_frame, text=tr('settings.tab.server'))
+        server_frame = self._scroll_tab(notebook, tr('settings.tab.server'))
         calendar_frame = ttk.Frame(notebook); notebook.add(calendar_frame, text=tr('settings.tab.calendar'))
-        log_frame = ttk.Frame(notebook); notebook.add(log_frame, text=tr('settings.tab.log'))
-        security_frame = ttk.Frame(notebook); notebook.add(security_frame, text=tr('settings.tab.security'))
-        sync_frame = ttk.Frame(notebook); notebook.add(sync_frame, text=tr('settings.tab.sync'))
+        log_frame = self._scroll_tab(notebook, tr('settings.tab.log'))
+        security_frame = self._scroll_tab(notebook, tr('settings.tab.security'))
+        sync_frame = self._scroll_tab(notebook, tr('settings.tab.sync'))
         audit_frame = ttk.Frame(notebook); notebook.add(audit_frame, text=tr('settings.tab.audit'))
-        mcp_frame = ttk.Frame(notebook); notebook.add(mcp_frame, text=tr('settings.tab.mcp'))
-        search_frame = ttk.Frame(notebook); notebook.add(search_frame, text=tr('settings.tab.search'))
+        mcp_frame = self._scroll_tab(notebook, tr('settings.tab.mcp'))
+        search_frame = self._scroll_tab(notebook, tr('settings.tab.search'))
         mount_frame = ttk.Frame(notebook); notebook.add(mount_frame, text=tr('settings.tab.mount'))
-        media_frame = ttk.Frame(notebook); notebook.add(media_frame, text=tr('settings.tab.media'))
+        media_frame = self._scroll_tab(notebook, tr('settings.tab.media'))
         plugin_frame = ttk.Frame(notebook); notebook.add(plugin_frame, text=tr('settings.tab.plugins'))
 
         self.create_server_settings(server_frame)
@@ -256,7 +261,46 @@ class SettingsDialog(tk.Toplevel):
         from utils.window_utils import center_window
         center_window(self, parent)
 
+    def destroy(self):
+        try:
+            self.unbind_all('<MouseWheel>')
+        except Exception:
+            pass
+        super().destroy()
+
     # ── 声明式引擎 ──────────────────────────────────────────────
+
+    def _make_scrollable(self, page):
+        canvas = tk.Canvas(page, highlightthickness=0, bd=0)
+        vbar = ttk.Scrollbar(page, orient='vertical', command=canvas.yview)
+        canvas.configure(yscrollcommand=vbar.set)
+        vbar.pack(side=tk.RIGHT, fill=tk.Y)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        inner = ttk.Frame(canvas)
+        win = canvas.create_window((0, 0), window=inner, anchor='nw')
+        inner.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
+        canvas.bind('<Configure>', lambda e: canvas.itemconfigure(win, width=e.width))
+
+        def _on_wheel(event):
+            canvas.yview_scroll(int(-event.delta / 120), 'units')
+
+        def _bind_wheel(_e):
+            canvas.bind_all('<MouseWheel>', _on_wheel)
+
+        def _unbind_wheel(_e):
+            canvas.unbind_all('<MouseWheel>')
+
+        canvas.bind('<Enter>', _bind_wheel)
+        canvas.bind('<Leave>', _unbind_wheel)
+        canvas.bind('<Destroy>', _unbind_wheel)
+        inner.bind('<Enter>', _bind_wheel)
+        inner.bind('<Leave>', _unbind_wheel)
+        return inner
+
+    def _scroll_tab(self, notebook, text):
+        page = ttk.Frame(notebook)
+        notebook.add(page, text=text)
+        return self._make_scrollable(page)
 
     def _build_simple(self, parent, section, start_row=0):
         row = start_row
@@ -803,10 +847,14 @@ class SettingsDialog(tk.Toplevel):
 
     def create_calendar_settings(self, parent):
         nb = ttk.Notebook(parent); nb.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-        b_t = ttk.Frame(nb); nb.add(b_t, text=tr('s2.calBasic'))
-        p_t = ttk.Frame(nb); nb.add(p_t, text=tr('s2.calPresets'))
+        b_t = self._scroll_tab(nb, tr('s2.calBasic'))
+        cloud_t = self._scroll_tab(nb, tr('s2.calCloud'))
+        backup_t = self._scroll_tab(nb, tr('s2.calBackup'))
+        p_t = self._scroll_tab(nb, tr('s2.calPresets'))
 
         row = self._build_simple(b_t, "基本设置")
+        self._build_simple(cloud_t, "云存储与通知")
+        self._build_simple(backup_t, "备份")
 
         # 手动构建持续时间行（小时+分钟 Spinbox + 常用预设按钮）
         ttk.Separator(b_t, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=(10, 5))

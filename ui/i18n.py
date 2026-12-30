@@ -828,3 +828,5 @@ _ZH.update({'splash.openingDb': '正在打开数据库...', 'splash.readingSetti
 _EN.update({'splash.openingDb': 'Opening database...', 'splash.readingSettings': 'Reading settings...', 'splash.checkingDataDir': 'Checking data directory...', 'splash.migratingData': 'Migrating data...', 'splash.preparingServices': 'Preparing services...', 'splash.loadingUi': 'Loading interface components...', 'splash.buildingUi': 'Building main window...', 'setting.ui_language': 'Interface language:', 'option.langZh': 'Chinese (Simplified)', 'option.langEn': 'English', 'shell.languageRestartMessage': 'Language saved. Restart the application now?', 'shell.restartTitle': 'Restart Application', 'shell.restartNow': 'Restart now', 'shell.restartLater': 'Later'})
 _ZH.update({'splash.startFailedTitle': '启动失败', 'splash.startFailedMsg': '{name} 启动失败：{error}'})
 _EN.update({'splash.startFailedTitle': 'Startup Failed', 'splash.startFailedMsg': '{name} failed to start: {error}'})
+_ZH.update({'s2.calCloud': '云存储与通知', 's2.calBackup': '备份'})
+_EN.update({'s2.calCloud': 'Cloud & Notifications', 's2.calBackup': 'Backup'})
