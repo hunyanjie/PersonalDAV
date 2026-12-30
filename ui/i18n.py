@@ -813,3 +813,6 @@ _ZH.update({'option.display': '显示', 'option.sound': '声音', 'option.email'
 _EN.update({'option.display': 'Display', 'option.sound': 'Sound', 'option.email': 'Email'})
 _ZH.update({'se.refresh': '刷新'})
 _EN.update({'se.refresh': 'Refresh'})
+
+_ZH.update({'event.triggerAt': '发生时', 'event.minBefore': '{n}分钟前', 'event.hourBefore': '{n}小时前', 'event.dayBefore': '{n}天前', 'event.customDuration': '自定义: {text}', 'event.hours': '{n}小时', 'event.minutes': '{n}分钟', 'event.zeroMin': '0分钟', 'option.halfDay': '半天', 'option.allDay': '全天', 'option.30m': '30分钟', 'option.1h': '1小时', 'option.2h': '2小时'})
+_EN.update({'event.triggerAt': 'At event time', 'event.minBefore': '{n} min before', 'event.hourBefore': '{n} hr before', 'event.dayBefore': '{n} days before', 'event.customDuration': 'Custom: {text}', 'event.hours': '{n}h', 'event.minutes': '{n}m', 'event.zeroMin': '0m', 'option.halfDay': 'Half day', 'option.allDay': 'All day', 'option.30m': '30 min', 'option.1h': '1 hour', 'option.2h': '2 hours'})

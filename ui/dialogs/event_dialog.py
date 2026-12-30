@@ -36,6 +36,8 @@ _OPTION_KEY_MAP = {
     "自定义": "option.custom", "永不结束": "option.neverEnds", "按日期结束": "option.endByDate",
     "按次数结束": "option.endByCount", "待定": "option.tentative", "已确认": "option.confirmed",
     "已取消": "option.cancelled", "忙碌": "option.busy", "空闲": "option.free",
+    "半天": "option.halfDay", "全天": "option.allDay", "30分钟": "option.30m",
+    "1小时": "option.1h", "2小时": "option.2h",
 }
 
 
@@ -368,14 +370,14 @@ class EventDialog:
         self.duration_frame.grid(row=6, column=0, columnspan=3, sticky='w', padx=5, pady=10)
         ttk.Label(self.duration_frame, text=tr('event.quickDuration')).pack(side='left')
         for opt in DURATION_QUICK_OPTIONS:
-            ttk.Button(self.duration_frame, text=opt, command=lambda o=opt: self.apply_duration(o)).pack(side='left', padx=2)
+            ttk.Button(self.duration_frame, text=_opt_display(opt), command=lambda o=opt: self.apply_duration(o)).pack(side='left', padx=2)
 
         dur_min = self._get_default_duration_minutes()
         h, m = dur_min // 60, dur_min % 60
         parts = []
-        if h: parts.append(f"{h}小时")
-        if m: parts.append(f"{m}分钟")
-        custom_text = "自定义: " + ("".join(parts) or "0分钟")
+        if h: parts.append(tr('event.hours', n=h))
+        if m: parts.append(tr('event.minutes', n=m))
+        custom_text = tr('event.customDuration', text="".join(parts) or tr('event.zeroMin'))
         ttk.Button(self.duration_frame, text=custom_text, width=16,
                    command=self.apply_default_duration).pack(side='left', padx=2)
 
@@ -928,11 +930,11 @@ class EventDialog:
             trigger_str = str(trigger)
             if isinstance(trigger, timedelta):
                 total_min = int(abs(trigger.total_seconds()) / 60)
-                if total_min == 0: trigger_str = "发生时"
-                elif total_min < 60: trigger_str = f"{total_min}分钟前"
-                elif total_min < 1440: trigger_str = f"{total_min//60}小时前"
-                else: trigger_str = f"{total_min//1440}天前"
-            act_display = ALARM_ACTION_REV_MAPPING.get(a.get('action', 'DISPLAY'))
+                if total_min == 0: trigger_str = tr('event.triggerAt')
+                elif total_min < 60: trigger_str = tr('event.minBefore', n=total_min)
+                elif total_min < 1440: trigger_str = tr('event.hourBefore', n=total_min // 60)
+                else: trigger_str = tr('event.dayBefore', n=total_min // 1440)
+            act_display = _opt_display(ALARM_ACTION_REV_MAPPING.get(a.get('action', 'DISPLAY')))
             self.reminder_listbox.insert(tk.END, f"{act_display} - {trigger_str}")
 
     def delete_reminder(self):
