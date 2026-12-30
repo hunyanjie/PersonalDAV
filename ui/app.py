@@ -210,7 +210,7 @@ class DAVServerApp:
             dlg = AdminSetupDialog(self.root)
             self.root.wait_window(dlg)
         except Exception:
-            logger.exception("引导创建管理员账户失败")
+            logger.exception(tr('app.adminGuideFailed'))
 
     def _deferred_startup(self):
         self._show_setup_wizard()
@@ -239,7 +239,7 @@ class DAVServerApp:
         svc = SyncService()
         if svc.is_configured():
             svc.start_periodic_sync(interval)
-            logger.info(f"定时同步已启动，间隔 {interval} 分钟")
+            logger.info(tr('app.syncStarted', n=interval))
 
     def _check_cert_renew(self):
         # 只有启用 HTTPS 时才需要处理证书；避免 HTTPS 关闭时因历史相对路径报错。
@@ -264,9 +264,9 @@ class DAVServerApp:
             return
         try:
             generate_self_signed_cert(cert_path, key_path)
-            logger.info("SSL证书已自动续期")
+            logger.info(tr('app.certRenewed'))
         except Exception as e:
-            logger.error(f"SSL证书自动续期失败: {e}")
+            logger.error(tr('app.certRenewFailed', error=e))
 
     def show_settings(self):
         from ui.dialogs.settings_dialog import SettingsDialog
@@ -278,14 +278,13 @@ class DAVServerApp:
     def _after_import_backup(self):
         from ui.dialogs.confirm_dialog import ConfirmDialog
         if self.server_tab.server_instance is not None:
-            if ConfirmDialog.ask(self.root, "重启服务器",
-                                  "设置已恢复。\n是否立即重启服务器使更改生效？"):
+            if ConfirmDialog.ask(self.root, tr('app.restartServer'), tr('app.settingsRestored')):
                 self.server_tab.stop_server()
                 self.server_tab.start_server()
                 from ui.widgets.toast import Toast
-                Toast.success(self.root, "服务器已重启")
+                Toast.success(self.root, tr('app.serverRestarted'))
             else:
-                messagebox.showinfo("提示", "部分更改将在下次启动服务器时生效。")
+                messagebox.showinfo(tr('common.prompt'), tr('app.partialRestart'))
         from utils.auto_start import set_auto_start
         auto_start = self.settings_service.get_setting("auto_start_app", "False") == "True"
         set_auto_start(auto_start)
@@ -293,16 +292,16 @@ class DAVServerApp:
     def on_settings_saved(self, ssl_toggled=False):
         if ssl_toggled and self.server_tab.server_instance is not None:
             from ui.dialogs.confirm_dialog import ConfirmDialog
-            if ConfirmDialog.ask(self.root, "重启服务器", "HTTPS 设置已更改，是否立即重启服务器以生效？"):
+            if ConfirmDialog.ask(self.root, tr('app.restartServer'), tr('app.httpsChanged')):
                 self.server_tab.stop_server()
                 self.server_tab.start_server()
             else:
-                messagebox.showinfo("提示", "HTTPS 设置将在下次启动服务器时生效。")
+                messagebox.showinfo(tr('common.prompt'), tr('app.httpsNext'))
         from utils.auto_start import set_auto_start
         auto_start = self.settings_service.get_setting("auto_start_app", "False") == "True"
         set_auto_start(auto_start)
         from ui.widgets.toast import Toast
-        Toast.success(self.root, "设置已保存")
+        Toast.success(self.root, tr('app.settingsSaved'))
 
     def _sync_mcp_server(self):
         enabled = self.settings_service.get_setting("mcp_enabled", "False") == "True"
@@ -337,15 +336,15 @@ class DAVServerApp:
 
     def _show_close_dialog(self):
         from utils.window_utils import center_window
-        dialog = tk.Toplevel(self.root); dialog.title("退出确认")
+        dialog = tk.Toplevel(self.root); dialog.title(tr('app.exitConfirm'))
         dialog.transient(self.root); dialog.grab_set(); dialog.resizable(False, False)
         center_window(dialog, self.root)
-        ttk.Label(dialog, text="关闭窗口时执行的操作：", font=('', 11)).pack(pady=(15, 5))
+        ttk.Label(dialog, text=tr('app.closeAction'), font=('', 11)).pack(pady=(15, 5))
         var = tk.StringVar(value="tray")
-        ttk.Radiobutton(dialog, text="退出程序", variable=var, value="exit").pack(anchor="w", padx=40, pady=2)
-        ttk.Radiobutton(dialog, text="隐藏到系统托盘", variable=var, value="tray").pack(anchor="w", padx=40, pady=2)
+        ttk.Radiobutton(dialog, text=tr('srv.exit'), variable=var, value="exit").pack(anchor="w", padx=40, pady=2)
+        ttk.Radiobutton(dialog, text=tr('srv.tray'), variable=var, value="tray").pack(anchor="w", padx=40, pady=2)
         remember_var = tk.BooleanVar()
-        ttk.Checkbutton(dialog, text="记住选择，不再询问", variable=remember_var).pack(anchor="w", padx=40, pady=5)
+        ttk.Checkbutton(dialog, text=tr('app.remember'), variable=remember_var).pack(anchor="w", padx=40, pady=5)
         btn_f = ttk.Frame(dialog); btn_f.pack(pady=10)
         def confirm():
             chosen = var.get()
@@ -356,12 +355,12 @@ class DAVServerApp:
                 self._do_quit()
             else:
                 self._hide_to_tray()
-        ttk.Button(btn_f, text="确定", command=confirm).pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_f, text="取消", command=lambda: dialog.destroy() or None).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('common.ok'), command=confirm).pack(side=tk.LEFT, padx=5)
+        ttk.Button(btn_f, text=tr('common.cancel'), command=lambda: dialog.destroy() or None).pack(side=tk.LEFT, padx=5)
 
     def _hide_to_tray(self):
         self.root.withdraw()
-        self._tray_notify("仍在后台运行，点击托盘图标可恢复窗口")
+        self._tray_notify(tr('app.trayNotify'))
 
     def _do_quit(self):
         self.server_tab.stop_server()
@@ -389,7 +388,7 @@ class DAVServerApp:
 
     def check_update_now(self):
         from utils.update_checker import check_update_async
-        self.status_bar.config(text="正在检查更新…")
+        self.status_bar.config(text=tr('app.checkingUpdate'))
         def _on_result(r):
             self.root.after(0, lambda: self._show_update_result(r))
         check_update_async(_on_result)
@@ -398,14 +397,14 @@ class DAVServerApp:
         from tkinter import Toplevel, scrolledtext
         self.status_bar_mgr.tick(self.root)
         if not r.get("has_update"):
-            messagebox.showinfo("检查更新", f"已是最新版本（v{r['current']}）", parent=self.root)
+            messagebox.showinfo(tr('app.checkUpdate'), tr('app.latest', version=r['current']), parent=self.root)
             return
 
         releases = r["releases"]
         latest = r["latest"]
 
         dialog = Toplevel(self.root)
-        dialog.title(f"发现新版本 v{latest}")
+        dialog.title(tr('app.newVersion', version=latest))
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.geometry("520x440")
@@ -413,10 +412,10 @@ class DAVServerApp:
         from utils.window_utils import center_window
         center_window(dialog, self.root)
 
-        ttk.Label(dialog, text=f"当前版本: v{r['current']}  →  最新版本: v{latest}",
+        ttk.Label(dialog, text=tr('app.versionCompare', current=r['current'], latest=latest),
                   font=('', 11)).pack(anchor="w", padx=12, pady=(10, 5))
 
-        ttk.Label(dialog, text="以下版本更新内容:", foreground="gray").pack(
+        ttk.Label(dialog, text=tr('app.releaseNotes'), foreground="gray").pack(
             anchor="w", padx=12, pady=(0, 5))
 
         txt = scrolledtext.ScrolledText(dialog, wrap="word", state="normal",
@@ -427,7 +426,7 @@ class DAVServerApp:
             ver = rel["version"]
             body = rel["body"]
             is_latest = (ver == latest)
-            tag = f"  ★ v{ver}（最新）" if is_latest else f"  v{ver}"
+            tag = tr('app.latestTag', version=ver) if is_latest else f'  v{ver}'
             txt.insert(tk.END, tag + "\n", "header")
             txt.insert(tk.END, body.rstrip() + "\n\n", "body")
 
@@ -437,11 +436,11 @@ class DAVServerApp:
 
         btn_f = ttk.Frame(dialog)
         btn_f.pack(fill=tk.X, padx=12, pady=(0, 12))
-        ttk.Label(btn_f, text="下载按钮将下载最新版本。",
+        ttk.Label(btn_f, text=tr('app.downloadHint'),
                   foreground="gray").pack(side=tk.LEFT, padx=5)
-        ttk.Button(btn_f, text="下载", command=lambda: self._open_download(r["url"])
+        ttk.Button(btn_f, text=tr('app.download'), command=lambda: self._open_download(r['url'])
                    ).pack(side=tk.RIGHT, padx=3)
-        ttk.Button(btn_f, text="关闭", command=dialog.destroy).pack(side=tk.RIGHT, padx=3)
+        ttk.Button(btn_f, text=tr('audit.close'), command=dialog.destroy).pack(side=tk.RIGHT, padx=3)
 
     @staticmethod
     def _open_download(url):

@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import logging
 from logging.handlers import RotatingFileHandler
 from utils.logger import GUIHandler, logger
@@ -31,9 +32,9 @@ class LoggingManager:
                 self.file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
                 self.file_handler.setLevel(getattr(logging, log_level, logging.INFO))
                 logger.addHandler(self.file_handler)
-                logger.info(f"日志文件已启用，路径: {log_file}，级别: {log_level}")
+                logger.info(tr('log.enabled', path=log_file, level=log_level))
             except Exception as e:
-                logger.warning(f"无法创建日志文件: {e}")
+                logger.warning(tr('log.createFailed', error=e))
 
     def reconfigure(self):
         self._setup_file_logging()

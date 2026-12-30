@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import os
 from tkinter import messagebox
 from tkinterdnd2 import DND_FILES
@@ -18,38 +19,41 @@ class DragDropHandler:
             self.root.drop_target_register(DND_FILES)
             self.root.dnd_bind('<<Drop>>', self._handle_drop)
         except Exception as e:
-            logger.warning(f"无法注册全局拖拽: {e}")
+            logger.warning(tr('drop.unregistered', error=e))
 
     def _handle_drop(self, event):
         files = self._parse_drop_data(event.data)
         if not files:
             return
 
-        tab_text = self.notebook.tab(self.notebook.select(), "text")
-        if tab_text not in ("联系人", "日历"):
-            messagebox.showinfo("提示", "请切换到联系人或日历标签页进行导入")
+        selected = self.notebook.nametowidget(self.notebook.select())
+        if selected is self.contacts_tab:
+            tab = self.contacts_tab
+            label = "vCard"
+        elif selected is self.calendar_tab:
+            tab = self.calendar_tab
+            label = "iCalendar"
+        else:
+            messagebox.showinfo(tr('common.prompt'), tr('drop.wrongTab'))
             return
-
-        tab = self.contacts_tab if tab_text == "联系人" else self.calendar_tab
         all_data = []
         for f in files:
             try:
                 with open(f, 'r', encoding='utf-8') as fh:
                     all_data.append(fh.read())
             except Exception as e:
-                messagebox.showerror("错误", f"读取文件失败 {f}: {e}")
+                messagebox.showerror(tr('common.error'), tr('drop.readFailed', file=f, error=e))
                 return
 
         data = "\n".join(all_data)
         items = tab._parse_data_to_items(data)
         if not items:
-            label = "vCard" if tab_text == "联系人" else "iCalendar"
-            messagebox.showinfo("提示", f"未识别到有效 {label} 数据", parent=tab)
+            messagebox.showinfo(tr('common.prompt'), tr('base.noValidData', label=label), parent=tab)
             return
 
         from ui.dialogs.import_preview_dialog import ImportPreviewDialog
         dialog = ImportPreviewDialog(tab, tab._import_type,
-            on_import_callback=lambda sel: tab._import_selected(sel, "拖拽文件"),
+            on_import_callback=lambda sel: tab._import_selected(sel, tr('drop.source')),
             items=items)
         self.root.wait_window(dialog)
 
