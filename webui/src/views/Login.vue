@@ -131,14 +131,14 @@ export default {
     async doSetup() {
       this.error = ''
       const username = this.setupUsername.trim()
-      if (!username) { this.error = '请填写管理员用户名'; return }
-      if (this.setupPassword !== this.setupConfirm) { this.error = '两次输入的密码不一致'; return }
+      if (!username) { this.error = this.$t('msg.usernameRequired'); return }
+      if (this.setupPassword !== this.setupConfirm) { this.error = this.$t('msg.passwordMismatch'); return }
       this.setupLoading = true
       try {
         await api.setupAdmin({
           username,
           password: this.setupPassword,
-          display_name: this.setupDisplay.trim() || '管理员',
+          display_name: this.setupDisplay.trim() || this.$t('role.admin'),
         })
         const res = await api.login(this.setupPassword, this.browserFingerprint(), username, '')
         localStorage.setItem('token', res.token)
@@ -146,7 +146,7 @@ export default {
         localStorage.setItem('username', res.username || username)
         this.$router.push(this.$route.query.redirect || '/')
       } catch (e) {
-        this.error = (e && e.message) || '创建管理员账户失败'
+        this.error = (e && e.message) || this.$t('msg.adminCreateFailed')
       } finally { this.setupLoading = false }
     },
     async skipSetup() {
@@ -154,7 +154,7 @@ export default {
       try {
         await api.skipSetup()
         this.setupMode = false
-      } catch (e) { this.error = (e && e.message) || '操作失败' }
+      } catch (e) { this.error = (e && e.message) || this.$t('msg.operationFailed') }
     },
     browserFingerprint() {
       const parts = [
@@ -181,12 +181,12 @@ export default {
         localStorage.setItem('username', res.username || this.username.trim() || '')
         this.$router.push(this.$route.query.redirect || '/')
       } catch (e) {
-        this.error = e.message || '登录失败，请检查密码'
+        this.error = e.message || this.$t('msg.loginFailed')
       } finally { this.loading = false }
     },
     async doPasskeyLogin() {
       const name = this.username.trim()
-      if (!name) { this.error = '请先填写用户名'; return }
+      if (!name) { this.error = this.$t('msg.usernameFirst'); return }
       this.passkeyLoading = true; this.error = ''
       try {
         const options = await api.passkeyLoginOptions(name)
@@ -197,7 +197,7 @@ export default {
         localStorage.setItem('username', res.username || name || '')
         this.$router.push(this.$route.query.redirect || '/')
       } catch (e) {
-        this.error = (e && e.message) || '通行密钥登录失败'
+        this.error = (e && e.message) || this.$t('msg.passkeyLoginFailed')
       } finally { this.passkeyLoading = false }
     },
   },

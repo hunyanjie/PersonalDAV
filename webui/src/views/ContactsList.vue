@@ -237,7 +237,7 @@ export default {
         const text = await file.text()
         await api.importContactVcf(text)
         this.load()
-      } catch(e) { window.showToast('导入失败', 'error') }
+      } catch(e) { window.showToast(this.$t('msg.importFailed'), 'error') }
       e.target.value = ''
     },
     async doOcr(e) {
@@ -250,17 +250,17 @@ export default {
           ...(result.fields || {}),
           note: result.fields?.note || result.text || '',
         }))
-        window.showToast('名片已识别，请核对后保存', 'success')
+        window.showToast(this.$t('msg.cardRecognized'), 'success')
         this.$router.push('/contacts/new')
       } catch (err) {
-        window.showToast(err.message || '名片识别失败', 'error')
+        window.showToast(err.message || this.$t('msg.cardRecognizeFailed'), 'error')
       } finally {
         this.ocrLoading = false
         e.target.value = ''
       }
     },
     async doDelete(uid) {
-      if (!await window.showConfirm({ message: '确认删除该联系人？', type: 'danger' })) return
+      if (!await window.showConfirm({ message: this.$t('msg.confirmDeleteContact'), type: 'danger' })) return
       this.items = this.items.filter(i => i.uid !== uid)
       this.total = Math.max(0, this.total - 1)
       try { await api.deleteContact(uid) } catch(e) { this.load() }
@@ -272,9 +272,9 @@ export default {
         const blob = new Blob([vcard], { type: 'text/vcard;charset=utf-8' })
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
-        a.href = url; a.download = `${c.full_name || '联系人'}.vcf`
+        a.href = url; a.download = `${c.full_name || this.$t('contacts.name')}.vcf`
         a.click(); URL.revokeObjectURL(url)
-      } catch(e) { window.showToast('导出失败', 'error') }
+      } catch(e) { window.showToast(this.$t('msg.exportFailed'), 'error') }
     },
   },
 }

@@ -145,7 +145,7 @@ export default {
       try {
         this.users = await api.listUsers()
       } catch (e) {
-        this.error = (e && e.message) || '无法加载用户列表'
+        this.error = (e && e.message) || this.$t('msg.usersLoadFailed')
       } finally { this.loading = false }
     },
     openCreate() {
@@ -174,44 +174,44 @@ export default {
       } else {
         payload.is_active = this.form.is_active
       }
-      if (!this.editing && !payload.username) { this.formError = '请填写用户名'; return }
-      if (!this.editing && !payload.password) { this.formError = '请填写密码'; return }
+      if (!this.editing && !payload.username) { this.formError = this.$t('msg.usersNameRequired'); return }
+      if (!this.editing && !payload.password) { this.formError = this.$t('msg.usersPasswordRequired'); return }
       if (payload.quota_mb !== null && (isNaN(payload.quota_mb) || payload.quota_mb < 0)) {
-        this.formError = '文件配额必须是非负数字'; return
+        this.formError = this.$t('msg.usersQuotaNegative'); return
       }
       this.saving = true
       try {
         if (this.editing) await api.updateUser(this.editing.id, payload)
         else await api.createUser(payload)
         this.showModal = false
-        showToast(this.editing ? '用户已更新' : '用户已创建', 'success')
+        showToast(this.editing ? this.$t('msg.userUpdated') : this.$t('msg.userCreated'), 'success')
         await this.load()
       } catch (e) {
-        this.formError = (e && e.message) || '保存失败'
+        this.formError = (e && e.message) || this.$t('msg.saveFailedPrefix')
       } finally { this.saving = false }
     },
     async resetMfa(u) {
       const ok = await showConfirm({
-        title: '解除双重验证',
-        message: `确定解除用户「${u.username}」的双重验证并删除其所有通行密钥吗？解除后该用户可只用密码登录。`,
-        type: 'danger', confirmText: '解除',
+        title: this.$t('msg.resetMfaTitle'),
+        message: this.$t('msg.resetMfaConfirm', { username: u.username }),
+        type: 'danger', confirmText: this.$t('msg.resetMfaConfirmText'),
       })
       if (!ok) return
       try {
         await api.resetUserMfa(u.id)
-        showToast('已解除双重验证和通行密钥', 'success')
+        showToast(this.$t('msg.resetMfaDone'), 'success')
       } catch (e) { showToast((e && e.message) || '操作失败', 'error') }
     },
     async removeUser(u) {
       const ok = await showConfirm({
-        title: '删除用户',
-        message: `确定删除用户「${u.username}」吗？该用户的 API 令牌会失效，已保存的文件不会自动删除。`,
+        title: this.$t('msg.deleteUserTitle'),
+        message: this.$t('msg.deleteUserConfirm', { username: u.username }),
         type: 'danger', confirmText: '删除',
       })
       if (!ok) return
       try {
         await api.deleteUser(u.id)
-        showToast('用户已删除', 'success')
+        showToast(this.$t('msg.userDeleted'), 'success')
         await this.load()
       } catch (e) { showToast((e && e.message) || '删除失败', 'error') }
     },

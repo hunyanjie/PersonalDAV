@@ -1,3 +1,5 @@
+import { t as _t } from './i18n.js'
+
 const BASE = '/api'
 
 function token() {
@@ -16,11 +18,11 @@ async function request(method, path, options = {}) {
   if (!res.ok && (res.status === 401 || res.status === 403) && !options.noAuthRedirect) {
     localStorage.removeItem('token')
     window.location.hash = '#/login'
-    throw new Error('密码错误或未登录')
+    throw new Error(_t('msg.notLoggedIn'))
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    const error = new Error(body.detail || `请求失败 (${res.status})`)
+    const error = new Error(body.detail || _t('msg.requestFailedStatus', { status: res.status }))
     error.status = res.status
     throw error
   }
@@ -66,7 +68,7 @@ export default {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      const err = new Error(body.detail || '名片识别失败')
+      const err = new Error(body.detail || _t('msg.cardRecognizeFailed'))
       err.status = res.status
       throw err
     }
@@ -87,7 +89,7 @@ export default {
     const url = `${BASE}/events/export${qs ? '?' + qs : ''}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('导出失败')
+    if (!res.ok) throw new Error(_t('msg.exportFailed'))
     const blob = await res.blob()
     const dlUrl = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -200,12 +202,12 @@ export default {
           try {
             resolve(JSON.parse(xhr.responseText))
           } catch(e) {
-            reject(new Error("服务器响应格式错误"))
+            reject(new Error(_t('msg.responseFormatError')))
           }
         }
-        else reject(new Error(`上传失败 (${xhr.status})`))
+        else reject(new Error(_t('msg.uploadFailedStatus', { status: xhr.status })))
       }
-      xhr.onerror = () => reject(new Error('网络错误'))
+      xhr.onerror = () => reject(new Error(_t('msg.networkError')))
       xhr.send(form)
     })
   },
@@ -259,7 +261,7 @@ export default {
     const url = `${BASE}/files/preview?path=${encodeURIComponent(path)}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('预览请求失败')
+    if (!res.ok) throw new Error(_t('msg.previewRequestFailed'))
     const blob = await res.blob()
     return URL.createObjectURL(blob)
   },
@@ -293,7 +295,7 @@ export default {
     const url = `${BASE}/apple/config?host=${encodeURIComponent(host)}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('下载失败')
+    if (!res.ok) throw new Error(_t('msg.downloadFailed'))
     const blob = await res.blob()
     const dlUrl = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -305,7 +307,7 @@ export default {
     const url = `${BASE}/apple/qr?host=${encodeURIComponent(host)}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('二维码生成失败')
+    if (!res.ok) throw new Error(_t('msg.qrGenerateFailed'))
     return URL.createObjectURL(await res.blob())
   },
   get(path) { return request('GET', path) },

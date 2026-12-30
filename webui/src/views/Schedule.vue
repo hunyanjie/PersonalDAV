@@ -498,16 +498,16 @@ export default {
       this.editModal = { uid: e.uid, isNew: false }
     },
     async deleteSingle(e) {
-      if (!await window.showConfirm({ message: '确认删除此日程？', type: 'danger' })) return
-      try { await api.deleteEvent(e.uid); this.events = this.events.filter(x => x.uid !== e.uid); this.selectedUids = [] } catch (e) { window.showToast('删除失败', 'error') }
+      if (!await window.showConfirm({ message: this.$t('msg.confirmDeleteEvent'), type: 'danger' })) return
+      try { await api.deleteEvent(e.uid); this.events = this.events.filter(x => x.uid !== e.uid); this.selectedUids = [] } catch (e) { window.showToast(this.$t('msg.deleteFailed'), 'error') }
     },
     async deleteSelected() {
-      if (!await window.showConfirm({ message: `确认删除选中的 ${this.selectedUids.length} 个日程？`, type: 'danger' })) return
+      if (!await window.showConfirm({ message: this.$t('msg.confirmDeleteSelectedEvents', { n: this.selectedUids.length }), type: 'danger' })) return
       try {
         await Promise.all(this.selectedUids.map(uid => api.deleteEvent(uid)))
         this.events = this.events.filter(e => !this.selectedUids.includes(e.uid))
         this.selectedUids = []
-      } catch (e) { window.showToast('部分删除失败', 'error') }
+      } catch (e) { window.showToast(this.$t('msg.partialDeleteFailed'), 'error') }
     },
     async exportSingle(e) {
       await api.exportEventsIcs({ uids: e.uid })

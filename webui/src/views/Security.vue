@@ -133,15 +133,15 @@ export default {
     async load() {
       try {
         this.status = await api.mfaStatus()
-      } catch (e) { this.error = (e && e.message) || '无法读取双重验证状态' }
+      } catch (e) { this.error = (e && e.message) || this.$t('msg.mfaLoadFailed') }
     },
     async setup() {
       this.loading = true; this.error = ''
       try {
         this.setupData = await api.setupMfa()
         this.recoveryCodes = []
-        showToast('密钥已生成，请添加到验证器', 'info')
-      } catch (e) { this.error = (e && e.message) || '生成密钥失败' }
+        showToast(this.$t('msg.secretGenerated'), 'info')
+      } catch (e) { this.error = (e && e.message) || this.$t('msg.secretGenFailed') }
       finally { this.loading = false }
     },
     async enable() {
@@ -151,8 +151,8 @@ export default {
         this.recoveryCodes = res.recovery_codes || []
         this.status = { enabled: true, configured: true }
         this.setupData = null; this.code = ''
-        showToast('双重验证已开启', 'success')
-      } catch (e) { this.error = (e && e.message) || '验证码错误' }
+        showToast(this.$t('msg.mfaEnabled'), 'success')
+      } catch (e) { this.error = (e && e.message) || this.$t('msg.codeWrong') }
       finally { this.loading = false }
     },
     async disable() {
@@ -161,17 +161,17 @@ export default {
         await api.disableMfa(this.password)
         this.status = { enabled: false, configured: false }
         this.password = ''; this.recoveryCodes = []
-        showToast('双重验证已关闭', 'success')
-      } catch (e) { this.error = (e && e.message) || '关闭失败' }
+        showToast(this.$t('msg.mfaDisabled'), 'success')
+      } catch (e) { this.error = (e && e.message) || this.$t('msg.disableFailed') }
       finally { this.loading = false }
     },
     async copySecret() {
-      try { await navigator.clipboard.writeText(this.setupData.secret); showToast('已复制密钥', 'success') }
-      catch { showToast('复制失败，请手动选择', 'error') }
+      try { await navigator.clipboard.writeText(this.setupData.secret); showToast(this.$t('msg.secretCopied'), 'success') }
+      catch { showToast(this.$t('msg.copyFailedSelect'), 'error') }
     },
     async copyRecovery() {
-      try { await navigator.clipboard.writeText(this.recoveryCodes.join('\n')); showToast('已复制恢复码', 'success') }
-      catch { showToast('复制失败，请手动选择', 'error') }
+      try { await navigator.clipboard.writeText(this.recoveryCodes.join('\n')); showToast(this.$t('msg.recoveryCopied'), 'success') }
+      catch { showToast(this.$t('msg.copyFailedSelect'), 'error') }
     },
     formatTime(value) {
       if (!value) return '-'
@@ -190,31 +190,31 @@ export default {
       try {
         const options = await api.passkeyRegisterOptions()
         const credential = await createPasskeyCredential(options)
-        const name = (this.passkeyName || '').trim() || '通行密钥'
+        const name = (this.passkeyName || '').trim() || this.$t('msg.passkeyDefaultName')
         await api.verifyPasskeyRegistration(credential, name)
         this.passkeyName = ''
-        showToast('通行密钥已添加', 'success')
+        showToast(this.$t('msg.passkeyAdded'), 'success')
         await this.loadPasskeys()
       } catch (e) {
-        this.passkeyError = (e && e.message) || '添加通行密钥失败'
+        this.passkeyError = (e && e.message) || this.$t('msg.passkeyAddFailed')
       } finally { this.passkeyBusy = false }
     },
     async removePasskey(p) {
       try {
         await api.deletePasskey(p.id)
         this.passkeys = this.passkeys.filter(x => x.id !== p.id)
-        showToast('通行密钥已删除', 'success')
-      } catch (e) { this.passkeyError = (e && e.message) || '删除失败' }
+        showToast(this.$t('msg.passkeyDeleted'), 'success')
+      } catch (e) { this.passkeyError = (e && e.message) || this.$t('msg.deleteFailed') }
     },
     async changeOwnPassword() {
       this.passwordError = ''
-      if (this.newPassword !== this.confirmPassword) { this.passwordError = '两次输入的新密码不一致'; return }
+      if (this.newPassword !== this.confirmPassword) { this.passwordError = this.$t('msg.newPasswordMismatch'); return }
       this.passwordBusy = true
       try {
         await api.changePassword(this.oldPassword, this.newPassword)
         this.oldPassword = ''; this.newPassword = ''; this.confirmPassword = ''
-        showToast('密码已修改', 'success')
-      } catch (e) { this.passwordError = (e && e.message) || '修改密码失败' }
+        showToast(this.$t('msg.passwordChanged'), 'success')
+      } catch (e) { this.passwordError = (e && e.message) || this.$t('msg.passwordChangeFailed') }
       finally { this.passwordBusy = false }
     },
   },

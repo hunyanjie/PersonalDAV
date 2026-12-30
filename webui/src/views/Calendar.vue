@@ -306,7 +306,7 @@ export default {
         this.allEvents = Array.isArray(res) ? res : (res.items || [])
       } catch (e) {
         this.allEvents = []
-        this.errorMsg = '加载日程失败'
+        this.errorMsg = this.$t('msg.loadEventsFailed')
       }
       this.selectToday()
     },
@@ -352,7 +352,7 @@ export default {
           api.searchEvents(this.searchQuery, '', '', 0, 500).then(results => {
             this.allEvents = Array.isArray(results) ? results : (results.items || [])
             this.selectedDay = null
-          }).catch(() => { this.errorMsg = '搜索失败' })
+          }).catch(() => { this.errorMsg = this.$t('msg.searchFailed') })
         } else {
           this.load()
         }
@@ -460,18 +460,18 @@ export default {
       console.log('Calendar: editModal set to:', this.editModal);
     },
     async deleteSelected() {
-      if (!await window.showConfirm({ message: `确认删除选中的 ${this.ctxMenu.uids.length} 个日程？`, type: 'danger' })) return
+      if (!await window.showConfirm({ message: this.$t('msg.confirmDeleteSelectedEvents', { n: this.ctxMenu.uids.length }), type: 'danger' })) return
       try {
         await Promise.all(this.ctxMenu.uids.map(uid => api.deleteEvent(uid)))
         this.ctxMenu.show = false; this.load()
-      } catch(e) { window.showToast('删除失败', 'error') }
+      } catch(e) { window.showToast(this.$t('msg.deleteFailed'), 'error') }
     },
     async deleteSingle(e) {
-      if (!await window.showConfirm({ message: '确认删除此日程？', type: 'danger' })) return
+      if (!await window.showConfirm({ message: this.$t('msg.confirmDeleteEvent'), type: 'danger' })) return
       try {
         await api.deleteEvent(e.uid)
         this.detailEvent = null; this.load()
-      } catch(e) { window.showToast('删除失败', 'error') }
+      } catch(e) { window.showToast(this.$t('msg.deleteFailed'), 'error') }
     },
     async doImportICS(e) {
       const file = e.target.files[0]; if (!file) return
@@ -479,7 +479,7 @@ export default {
         const text = await file.text()
         await api.importEventIcs(text)
         this.load()
-      } catch(e) { window.showToast('导入失败', 'error') }
+      } catch(e) { window.showToast(this.$t('msg.importFailed'), 'error') }
       e.target.value = ''
     },
   },

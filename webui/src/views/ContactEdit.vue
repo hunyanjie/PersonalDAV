@@ -121,7 +121,7 @@ export default {
             address: prefilled.address || '',
             note: prefilled.note || '',
           }
-          this.$nextTick(() => window.showToast('已填入名片识别结果，请核对后保存', 'success'))
+          this.$nextTick(() => window.showToast(this.$t('msg.ocrPrefill'), 'success'))
         } catch (e) {}
         sessionStorage.removeItem('pdav-contact-prefill')
       }
@@ -129,7 +129,7 @@ export default {
   },
   methods: {
     async save() {
-      if (!this.form.full_name) return window.showToast('姓名不能为空', 'warning')
+      if (!this.form.full_name) return window.showToast(this.$t('msg.nameRequired'), 'warning')
       this.saving = true
       try {
         const data = {
@@ -148,7 +148,7 @@ export default {
           await api.updateContact(this.$route.params.uid, data)
         }
         this.$router.push('/contacts')
-      } catch(e) { window.showToast('保存失败: ' + (e.message || e), 'error') } finally { this.saving = false }
+      } catch(e) { window.showToast(this.$t('msg.saveFailedPrefix') + (e.message || e), 'error') } finally { this.saving = false }
     },
     uploadAvatar() {
       const input = document.createElement('input')
