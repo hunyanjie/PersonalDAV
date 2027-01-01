@@ -191,8 +191,27 @@ class TestPluginSystem(unittest.TestCase):
         self.assertTrue(record.loaded)
         self.assertIn("missing config", record.warning)
         self.assertEqual(record.to_dict()["warning"], record.warning)
+        self.assertEqual(record.unread_count(), 1)
+        self.assertEqual(record.to_dict()["unread"], 1)
+        self.assertEqual(record.to_dict()["issues"][0]["message"], "missing config")
+        manager.mark_read("needsconfig")
+        self.assertEqual(record.unread_count(), 0)
         manager.unload_plugin("needsconfig")
         self.assertEqual(manager._records["needsconfig"].warning, "")
+
+    def test_rescan_keeps_loaded_state_and_unread_issues(self):
+        _write_plugin(
+            self.tmp,
+            "sticky",
+            body="def on_load(ctx):\n    ctx.log('need config', 'warning')\n",
+        )
+        manager = self._manager()
+        manager.load_plugin("sticky")
+        manager.scan()
+        record = manager._records["sticky"]
+        self.assertTrue(record.loaded)
+        self.assertEqual(record.unread_count(), 1)
+        self.assertIn("need config", record.issues[0]["message"])
 
     def test_context_unsubscribe_function(self):
         _write_plugin(

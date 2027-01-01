@@ -20,6 +20,7 @@ import shutil
 import sys
 import threading
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -75,6 +76,10 @@ class PluginRecord:
     error: str = ""
     warning: str = ""
     module: Any = None
+    issues: list[dict[str, Any]] = field(default_factory=list)
+
+    def unread_count(self) -> int:
+        return sum(1 for item in self.issues if not item.get("read"))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -89,6 +94,8 @@ class PluginRecord:
             "loaded": self.loaded,
             "error": self.error,
             "warning": self.warning,
+            "issues": [dict(item) for item in self.issues],
+            "unread": self.unread_count(),
         }
 
 
@@ -133,7 +140,7 @@ class PluginContext:
         log(f"[plugin:{self.plugin_id}] {message}")
         if level in ("warning", "error"):
             try:
-                self._manager._set_warning(self.plugin_id, str(message))
+                self._manager._record_issue(self.plugin_id, level, str(message))
             except Exception:
                 pass
 
@@ -178,7 +185,7 @@ class PluginManager:
                     entry_path = (directory / entry_name).resolve()
                     if directory.resolve() not in entry_path.parents or not entry_path.is_file():
                         raise PluginError(f"插件入口不存在或越界: {entry_name}")
-                    records[plugin_id] = PluginRecord(
+                    record = PluginRecord(
                         plugin_id=plugin_id,
                         name=str(manifest.get("name") or plugin_id),
                         version=str(manifest.get("version") or "0.0.0"),
@@ -188,6 +195,15 @@ class PluginManager:
                         manifest=manifest,
                         enabled_by_default=bool(manifest.get("enabled_by_default", False)),
                     )
+                    # 保留已加载插件的运行状态与未读提示，避免重新扫描后“掉回未加载”
+                    previous = self._records.get(plugin_id)
+                    if previous is not None:
+                        record.loaded = previous.loaded
+                        record.module = previous.module
+                        record.error = previous.error
+                        record.warning = previous.warning
+                        record.issues = previous.issues
+                    records[plugin_id] = record
                 except Exception as exc:
                     logger.warning(f"跳过无效插件 {directory.name}: {exc}")
             self._records = records
@@ -225,6 +241,7 @@ class PluginManager:
             if record.loaded:
                 return record
             record.warning = ""
+            record.issues = []
             module_name = f"personaldav_plugin_{plugin_id}"
             module = None
             try:
@@ -256,14 +273,33 @@ class PluginManager:
                 record.loaded = False
                 record.module = None
                 record.error = str(exc)
+                self._append_issue(record, "error", str(exc))
                 logger.exception(f"插件加载失败: {plugin_id}: {exc}")
             return record
 
-    def _set_warning(self, plugin_id: str, message: str) -> None:
+    @staticmethod
+    def _append_issue(record: PluginRecord, level: str, message: str) -> None:
+        record.issues.append({
+            "level": level,
+            "message": message,
+            "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "read": False,
+        })
+        record.warning = message
+
+    def _record_issue(self, plugin_id: str, level: str, message: str) -> None:
         with self._lock:
             record = self._records.get(plugin_id)
             if record is not None:
-                record.warning = str(message)
+                self._append_issue(record, level, message)
+
+    def mark_read(self, plugin_id: str) -> None:
+        """把该插件的错误/警告全部标记为已读（打开详情窗口时调用）。"""
+        with self._lock:
+            record = self._records.get(plugin_id)
+            if record is not None:
+                for item in record.issues:
+                    item["read"] = True
 
     def unload_plugin(self, plugin_id: str) -> bool:
         with self._lock:
@@ -318,6 +354,7 @@ class PluginManager:
             self.unload_plugin(plugin_id)
             record.error = ""
             record.warning = ""
+            record.issues = []
             return record
 
     # ── EventBus bridge ──

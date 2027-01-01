@@ -1805,16 +1805,17 @@ class SettingsDialog(tk.Toplevel):
             text=tr('plugin.desc'),
             foreground="gray",
         ).pack(anchor="w", padx=8, pady=(6, 4))
-        cols = ("id", "name", "version", "status", "error")
+        cols = ("id", "name", "version", "status", "unread")
         self._plugin_tree = ttk.Treeview(frame, columns=cols, show="headings", selectmode="browse", height=10)
         for col, text, width in (
-            ('id', tr('plugin.colId'), 140), ('name', tr('plugin.colName'), 140), ('version', tr('plugin.colVersion'), 70),
-            ('status', tr('plugin.colStatus'), 120), ('error', tr('plugin.colMessage'), 240),
+            ('id', tr('plugin.colId'), 140), ('name', tr('plugin.colName'), 150), ('version', tr('plugin.colVersion'), 70),
+            ('status', tr('plugin.colStatus'), 140), ('unread', tr('plugin.colUnread'), 70),
         ):
             self._plugin_tree.heading(col, text=text)
             self._plugin_tree.column(col, width=width, anchor="w")
         self._plugin_tree.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
         self._plugin_tree.bind('<<TreeviewSelect>>', self._update_plugin_detail)
+        self._plugin_tree.bind('<Double-1>', self._open_plugin_detail)
         self._plugin_detail_var = tk.StringVar(value=tr('plugin.selectHint'))
         ttk.Label(
             frame, textvariable=self._plugin_detail_var, wraplength=760,
@@ -1853,9 +1854,10 @@ class SettingsDialog(tk.Toplevel):
             else:
                 status = tr('plugin.disabled')
             plugin_name = p.get('name_en') if get_language() == 'en' and p.get('name_en') else p.get('name', '')
-            message = p.get('error') or p.get('warning') or ''
+            unread = int(p.get('unread') or 0)
             self._plugin_tree.insert('', tk.END, iid=p['id'], values=(
-                p['id'], plugin_name, p.get('version', ''), status, message,
+                p['id'], plugin_name, p.get('version', ''), status,
+                str(unread) if unread else '',
             ))
         if records:
             target = previous[0] if previous and previous[0] in self._plugin_records else records[0]['id']
@@ -1876,11 +1878,67 @@ class SettingsDialog(tk.Toplevel):
         name = p.get('name_en') if en and p.get('name_en') else p.get('name', '')
         desc = p.get('description_en') if en and p.get('description_en') else p.get('description', '')
         lines = [f"{name} v{p.get('version', '')}", desc or tr('plugin.noDesc')]
-        if p.get('warning'):
-            lines.append(f"{tr('plugin.warningLabel')}: {p['warning']}")
-        if p.get('error'):
-            lines.append(f"{tr('plugin.colError')}: {p['error']}")
         self._plugin_detail_var.set("\n".join(lines))
+
+    def _open_plugin_detail(self, event=None):
+        """双击插件条目：打开插件详情窗口并列出所有错误/警告，同时标记为已读。"""
+        sel = self._plugin_tree.selection()
+        if not sel:
+            return None
+        plugin_id = sel[0]
+        from services.plugin_manager import get_plugin_manager
+        mgr = get_plugin_manager()
+        record = mgr._records.get(plugin_id)
+        if record is None:
+            return None
+        issues = [
+            {"level": str(i.get("level", "")), "message": str(i.get("message", "")),
+             "time": str(i.get("time", ""))}
+            for i in record.issues
+        ]
+        if record.error and not any(i["message"] == record.error for i in issues):
+            issues.append({"level": "error", "message": record.error, "time": ""})
+        mgr.mark_read(plugin_id)
+        if self._plugin_records.get(plugin_id) is not None:
+            self._plugin_records[plugin_id]["unread"] = 0
+        try:
+            self._plugin_tree.set(plugin_id, 'unread', '')
+        except Exception:
+            pass
+
+        en = get_language() == 'en'
+        manifest = record.manifest
+        name = str(manifest.get("name_en") or "") if en and manifest.get("name_en") else record.name
+        desc = str(manifest.get("description_en") or "") if en and manifest.get("description_en") else record.description
+        win = tk.Toplevel(self)
+        win.title(tr('plugin.detailTitle'))
+        win.geometry("700x420")
+        win.transient(self)
+        header = f"{name} ({plugin_id}) v{record.version}\n{desc or tr('plugin.noDesc')}"
+        ttk.Label(win, text=header, wraplength=660, justify=tk.LEFT).pack(anchor="w", padx=12, pady=(12, 6))
+        cols = ("level", "time", "message")
+        tree = ttk.Treeview(win, columns=cols, show="headings")
+        for col, text, width in (
+            ('level', tr('plugin.colLevel'), 80),
+            ('time', tr('plugin.colTime'), 150),
+            ('message', tr('plugin.colMessage'), 400),
+        ):
+            tree.heading(col, text=text)
+            tree.column(col, width=width, anchor="w")
+        scroll = ttk.Scrollbar(win, orient=tk.VERTICAL, command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side=tk.RIGHT, fill=tk.Y, padx=(0, 8), pady=6)
+        tree.pack(fill=tk.BOTH, expand=True, padx=(12, 0), pady=6)
+        for item in issues:
+            level = item["level"]
+            level_text = tr('plugin.levelError') if level == "error" else (
+                tr('plugin.levelWarning') if level == "warning" else level)
+            tree.insert('', tk.END, values=(level_text, item["time"], item["message"]))
+        if not issues:
+            ttk.Label(win, text=tr('plugin.noIssues'), foreground="gray").pack(anchor="w", padx=12)
+        ttk.Button(win, text=tr('plugin.close'), command=win.destroy).pack(pady=8)
+        self._plugin_detail_window = win
+        return win
 
     def _selected_plugin(self):
         sel = self._plugin_tree.selection()
