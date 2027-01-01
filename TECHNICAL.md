@@ -286,7 +286,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（187 项）
+1. pytest 单元测试（189 项）
 2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -596,7 +596,7 @@ API Path           Resolution
 /MountName/sub      → mount_entry["path"]/sub
 ```
 
-挂载点持久化到 `settings` 表的 `file_mounts` 键（JSON 数组）。
+挂载点持久化到 `settings` 表：单用户模式使用 `file_mounts`（JSON 数组）；多用户模式按用户存储为 `file_mounts:<user_id>`，每位用户拥有独立挂载列表，新用户自动获得 `data/users/<id>/files` 私有主挂载，首位管理员继承升级前的旧全局挂载。无归属用户（已删除或空 owner_id）的联系人/日程/远程连接等数据在启动时自动归还首位管理员。
 
 兼容性：旧配置的 `dav_root` 在首次启动时自动迁移为单个挂载点。
 
@@ -2017,7 +2017,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 187 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 189 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2038,7 +2038,7 @@ pytest tests/ -v -q
 | `test_plugin_integrations.py` | MQTT 负载格式、S3 只读 Provider 列表/读取与 VFS 自定义 Provider 根入口/注销 (v4.0) |
 | `test_backup_service.py` | 加密备份往返、未加密备份、指纹跳过未变化数据和保留数量清理 (v4.0) |
 | `test_vfs.py` | VFS 路径标准化、本地/远程 Provider、只读保护、根目录合并与自定义 Provider 注册 (v4.0) |
-| `test_users.py` | 多用户角色作用域、旧数据归属、同 UID 跨用户隔离、文件目录/配额、旧表结构迁移和末位管理员保护 (v4.0) |
+| `test_users.py` | 多用户角色作用域、旧数据归属、同 UID 跨用户隔离、文件目录/配额、文件挂载按用户隔离、无归属数据归还管理员、旧表结构迁移和末位管理员保护 (v4.0) |
 | `test_mcp_user_tools.py` | MCP 用户创建/列表/更新/删除工具 (v4.0) |
 | `test_totp.py` | RFC 6238 向量、时间窗口、验证码/恢复码和双重验证开关 (v4.0) |
 | `test_file_versions.py` | 文件历史版本快照、读取、还原、删除、用户隔离和数量上限 (v4.0) |

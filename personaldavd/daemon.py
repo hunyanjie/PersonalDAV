@@ -111,6 +111,13 @@ def _init_environment(cfg: "DaemonConfig"):
                 getLogger("personaldavd").info(f"已根据环境变量创建管理员账户: {admin_username}")
         except Exception as exc:
             getLogger("personaldavd").warning(f"自动创建管理员账户失败: {exc}")
+    # 兜底恢复：旧数据挂在已删除/空的 owner_id 上时归还给首位管理员
+    try:
+        from services.user_service import UserService
+        if UserService().has_users():
+            UserService().adopt_orphan_data()
+    except Exception as exc:
+        getLogger("personaldavd").warning(f"接管无归属用户数据失败: {exc}")
     force_password = os.environ.get("PDAV_FORCE_PASSWORD", "").strip()
     if force_password:
         SettingsService().set_setting(

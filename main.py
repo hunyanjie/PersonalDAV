@@ -202,6 +202,8 @@ def _prepare_gui_backend(args, report):
             from services.user_service import UserService
             from services.user_context import set_default_user_id
             admin = UserService().get_admin()
+            if admin:
+                UserService().adopt_orphan_data()
             set_default_user_id(admin["id"] if admin else None)
         except Exception:
             pass

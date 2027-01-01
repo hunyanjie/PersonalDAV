@@ -219,6 +219,41 @@ class TestUsers(unittest.TestCase):
             Database.reset()
             init_temp_db("pdav-users-restore-")
 
+    def test_file_mounts_are_isolated_per_user(self):
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        editor = us.create_user("editor", "secret123", "editor")
+        FileMountService._instance = None
+        d1 = os.path.join(self.tmp, "admin_mount")
+        d2 = os.path.join(self.tmp, "editor_mount")
+        os.makedirs(d1, exist_ok=True)
+        os.makedirs(d2, exist_ok=True)
+        with user_context(admin["id"]):
+            FileMountService().add_mount("admin_mnt", d1)
+            self.assertIn("admin_mnt", [m["name"] for m in FileMountService().get_mounts()])
+        with user_context(editor["id"]):
+            self.assertNotIn("admin_mnt", [m["name"] for m in FileMountService().get_mounts()])
+            FileMountService().add_mount("editor_mnt", d2)
+        with user_context(admin["id"]):
+            self.assertNotIn("editor_mnt", [m["name"] for m in FileMountService().get_mounts()])
+        with user_context(editor["id"]):
+            self.assertIn("editor_mnt", [m["name"] for m in FileMountService().get_mounts()])
+
+    def test_orphan_owned_data_is_adopted_by_first_admin(self):
+        us = UserService()
+        admin = us.create_user("admin", "secret123", "admin")
+        with user_context("ghost-user-id"):
+            ContactService().add_contact(_vcard("orphan-c", "Orphan Contact"))
+            EventService().add_event(_ical("orphan-e", "Orphan Event"))
+        with user_context(admin["id"]):
+            self.assertEqual(ContactService().count(), 0)
+            self.assertEqual(EventService().count(), 0)
+        adopted = us.adopt_orphan_data()
+        self.assertGreaterEqual(adopted, 2)
+        with user_context(admin["id"]):
+            self.assertEqual(ContactService().count(), 1)
+            self.assertEqual(EventService().count(), 1)
+
     def test_remote_connections_are_isolated_by_user(self):
         from services.remote_browse_service import RemoteBrowseService
         us = UserService()

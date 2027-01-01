@@ -248,6 +248,20 @@ class UserService:
             if int(admins[0] or 0) <= 1:
                 raise ValueError("不能删除最后一个管理员")
         self._db().execute("DELETE FROM api_tokens WHERE user_id=?", (user_id,))
+        # 删除账户时同步清理该用户的数据，避免留下不可见的孤儿数据
+        for table in ("contacts", "events", "remote_connections", "file_versions", "share_links"):
+            try:
+                self._db().execute(f"DELETE FROM {table} WHERE owner_id=?", (user_id,))
+            except Exception:
+                pass
+        try:
+            key = f"file_mounts:{user_id}"
+            self._db().execute("DELETE FROM settings WHERE key=?", (key,))
+            from services.settings_service import SettingsService
+            with SettingsService._cache_lock:
+                SettingsService._cache.pop(key, None)
+        except Exception:
+            pass
         self._db().execute("DELETE FROM users WHERE id=?", (user_id,))
         self._refresh_default_user_if(user_id)
         return True
@@ -272,6 +286,58 @@ class UserService:
             if self.has_users():
                 raise ValueError("管理员账户已创建，请直接登录")
             return self.create_user(username, password, role="admin", display_name=display_name)
+
+    def adopt_orphan_data(self) -> int:
+        """把没有归属用户（已删除/空 owner）的数据归还给首位管理员。
+
+        升级或重建账户后，旧数据如果还挂在已经不存在或为空的 owner_id 上，
+        桌面端和管理员账户会看不到任何联系人/日程，这里统一兜底恢复。
+        """
+        admin = self.get_admin()
+        if not admin:
+            return 0
+        admin_id = admin["id"]
+        try:
+            ids = [r[0] for r in self._db().query("SELECT id FROM users")]
+        except Exception:
+            return 0
+        placeholders = ",".join("?" for _ in ids) or "''"
+        total = 0
+        for table in ("contacts", "events", "remote_connections", "file_versions", "share_links"):
+            try:
+                cur = self._db().execute(
+                    f"UPDATE {table} SET owner_id=? "
+                    f"WHERE owner_id IS NULL OR owner_id='' OR owner_id NOT IN ({placeholders})",
+                    (admin_id, *ids),
+                )
+                total += int(getattr(cur, "rowcount", 0) or 0)
+            except Exception as exc:
+                logger.warning("adopt orphan data failed for %s: %s", table, exc)
+        # 已删除用户残留的独立挂载设置：仅在管理员尚未有独立挂载时继承
+        try:
+            admin_key = f"file_mounts:{admin_id}"
+            has_admin = self._db().query_one("SELECT 1 FROM settings WHERE key=?", (admin_key,))
+            rows = self._db().query("SELECT key, value FROM settings WHERE key LIKE 'file_mounts:%'")
+            from services.settings_service import SettingsService
+            for key, value in rows:
+                uid = str(key).split(":", 1)[1]
+                if uid in ids:
+                    continue
+                if not has_admin:
+                    self._db().execute(
+                        "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (admin_key, value))
+                    with SettingsService._cache_lock:
+                        SettingsService._cache.pop(admin_key, None)
+                    has_admin = True
+                self._db().execute("DELETE FROM settings WHERE key=?", (key,))
+                with SettingsService._cache_lock:
+                    SettingsService._cache.pop(key, None)
+                total += 1
+        except Exception as exc:
+            logger.warning("adopt orphan mount settings failed: %s", exc)
+        if total:
+            logger.info(f"已接管无归属用户数据 {total} 项 -> {admin_id}")
+        return total
 
     # ── TOTP 双重验证 ──
     @staticmethod

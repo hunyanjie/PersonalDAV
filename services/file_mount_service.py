@@ -1,4 +1,10 @@
-"""Multi-mount file service — manages virtual mount points above dav_root."""
+"""Multi-mount file service — manages virtual mount points above dav_root.
+
+v4.0 multi-user: mounts are stored per owner (``file_mounts:<user_id>`` in
+settings).  Single-user mode (no current user) keeps the legacy global
+``file_mounts`` behaviour.  Each multi-user account gets an auto-provisioned
+private home mount backed by ``data/users/<id>/files``.
+"""
 
 import json
 import os
@@ -35,12 +41,29 @@ class FileMountService:
                     cls._instance = super().__new__(cls)
                     cls._instance._mounts = []
                     cls._instance._migrated = False
+                    # Per-user mount lists (owner_id -> mounts)
+                    cls._instance._user_mounts = {}
+                    cls._instance._user_migrated = set()
                     # RLock: get_root_entries()/resolve() 在持锁时会调用
                     # is_single_mount（再次取同一把锁），普通 Lock 会自锁死。
                     cls._instance._instance_lock = threading.RLock()
         return cls._instance
 
-    # ── persistence ──
+    # ── owner helpers ──
+
+    @staticmethod
+    def _current_owner() -> str | None:
+        try:
+            from services.user_context import current_user_id
+            return current_user_id() or None
+        except Exception:
+            return None
+
+    @staticmethod
+    def _setting_key(owner: str | None) -> str:
+        return f"file_mounts:{owner}" if owner else "file_mounts"
+
+    # ── persistence (legacy single-user) ──
 
     def _load(self) -> list[dict[str, Any]]:
         from services.settings_service import SettingsService
@@ -54,6 +77,14 @@ class FileMountService:
     def _save(self) -> None:
         from services.settings_service import SettingsService
         SettingsService().set_setting("file_mounts", json.dumps(self._mounts, ensure_ascii=False))
+
+    def _save_for_owner(self, owner: str | None, mounts: list[dict[str, Any]]) -> None:
+        if owner is None:
+            self._save()
+            return
+        from services.settings_service import SettingsService
+        SettingsService().set_setting(
+            self._setting_key(owner), json.dumps(mounts, ensure_ascii=False))
 
     def _ensure_migrated(self) -> None:
         if self._migrated:
@@ -77,7 +108,10 @@ class FileMountService:
             return
         root = os.path.abspath(dav_root)
         if not os.path.isdir(root):
-            os.makedirs(root, exist_ok=True)
+            try:
+                os.makedirs(root, exist_ok=True)
+            except OSError:
+                return
         name = os.path.basename(root) or "DAVStorage"
         with self._instance_lock:
             if not self._mounts:
@@ -85,44 +119,106 @@ class FileMountService:
                 self._save()
                 logger.info(f"Migrated dav_root -> mount '{name}' ({root})")
 
-    def get_mounts(self) -> list[dict[str, Any]]:
-        self._ensure_migrated()
+    def _ensure_owner(self, owner: str | None) -> list[dict[str, Any]]:
+        """Return the mount list for the given owner, provisioning it if needed."""
+        if owner is None:
+            self._ensure_migrated()
+            return self._mounts
+        if owner in self._user_migrated:
+            return self._user_mounts.setdefault(owner, [])
         with self._instance_lock:
-            return [dict(m) for m in self._mounts]
+            if owner in self._user_migrated:
+                return self._user_mounts.setdefault(owner, [])
+            from services.settings_service import SettingsService
+            s = SettingsService()
+            key = self._setting_key(owner)
+            raw = s.get_setting(key, "")
+            mounts: list[dict[str, Any]] = []
+            explicit = False
+            if raw not in ("", None):
+                explicit = True
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, list):
+                        mounts = parsed
+                except (json.JSONDecodeError, TypeError):
+                    mounts = []
+            if not explicit:
+                # First admin inherits legacy global mounts (upgrade path).
+                inherited = False
+                try:
+                    from services.user_service import UserService
+                    admin = UserService().get_admin()
+                    if admin and admin["id"] == owner:
+                        legacy_raw = s.get_setting("file_mounts", "")
+                        if legacy_raw:
+                            parsed = json.loads(legacy_raw)
+                            if isinstance(parsed, list) and parsed:
+                                mounts = parsed
+                                inherited = True
+                except Exception:
+                    inherited = False
+                if not inherited:
+                    # New user: private home mount under data/users/<id>/files
+                    try:
+                        from services.user_service import UserService
+                        home = UserService().files_root(owner)
+                        mounts = [{"name": "files", "path": home}]
+                    except Exception:
+                        mounts = []
+                try:
+                    s.set_setting(key, json.dumps(mounts, ensure_ascii=False))
+                except Exception:
+                    pass
+            self._user_mounts[owner] = mounts
+            self._user_migrated.add(owner)
+            return mounts
+
+    # ── public API ──
+
+    def get_mounts(self) -> list[dict[str, Any]]:
+        owner = self._current_owner()
+        self._ensure_owner(owner)
+        with self._instance_lock:
+            mounts = self._ensure_owner(owner)
+            return [dict(m) for m in mounts]
 
     def get_mount(self, name: str) -> dict[str, Any] | None:
-        self._ensure_migrated()
+        owner = self._current_owner()
         with self._instance_lock:
-            for m in self._mounts:
+            mounts = self._ensure_owner(owner)
+            for m in mounts:
                 if m["name"] == name:
                     return dict(m)
             return None
 
     def add_mount(self, name: str, path: str, quota_mb: Any = None) -> dict[str, Any]:
-        self._ensure_migrated()
+        owner = self._current_owner()
         abspath = os.path.abspath(path)
         if not os.path.isdir(abspath):
             os.makedirs(abspath, exist_ok=True)
         quota = _clean_quota(quota_mb)
         with self._instance_lock:
-            for m in self._mounts:
+            mounts = self._ensure_owner(owner)
+            for m in mounts:
                 if m["name"] == name:
                     raise ValueError(f"Mount name '{name}' already exists")
             entry: dict[str, Any] = {"name": name, "path": abspath}
             if quota is not None:
                 entry["quota_mb"] = quota
-            self._mounts.append(entry)
-            self._save()
+            mounts.append(entry)
+            self._save_for_owner(owner, mounts)
         logger.info(f"Mount added: {name} -> {abspath}" + (f" (quota {quota} MB)" if quota else ""))
         return dict(entry)
 
     def remove_mount(self, name: str) -> bool:
-        self._ensure_migrated()
+        owner = self._current_owner()
         with self._instance_lock:
-            for i, m in enumerate(self._mounts):
+            mounts = self._ensure_owner(owner)
+            for i, m in enumerate(mounts):
                 if m["name"] == name:
-                    self._mounts.pop(i)
-                    self._save()
+                    mounts.pop(i)
+                    self._save_for_owner(owner, mounts)
                     logger.info(f"Mount removed: {name}")
                     return True
         return False
@@ -134,20 +230,21 @@ class FileMountService:
         new_path: str,
         quota_mb: Any = _QUOTA_UNSET,
     ) -> dict[str, Any]:
-        self._ensure_migrated()
+        owner = self._current_owner()
         abspath = os.path.abspath(new_path)
         if not os.path.isdir(abspath):
             os.makedirs(abspath, exist_ok=True)
         with self._instance_lock:
+            mounts = self._ensure_owner(owner)
             idx = -1
-            for i, m in enumerate(self._mounts):
+            for i, m in enumerate(mounts):
                 if m["name"] == old_name:
                     idx = i
                 elif m["name"] == new_name and new_name != old_name:
                     raise ValueError(f"Mount name '{new_name}' already exists")
             if idx < 0:
                 raise ValueError(f"Mount '{old_name}' not found")
-            old = self._mounts[idx]
+            old = mounts[idx]
             entry: dict[str, Any] = {"name": new_name, "path": abspath}
             if quota_mb is _QUOTA_UNSET:
                 if old.get("quota_mb") is not None:
@@ -156,85 +253,54 @@ class FileMountService:
                 quota = _clean_quota(quota_mb)
                 if quota is not None:
                     entry["quota_mb"] = quota
-            self._mounts[idx] = entry
-            self._save()
+            mounts[idx] = entry
+            self._save_for_owner(owner, mounts)
+            result = dict(mounts[idx])
         logger.info(f"Mount updated: {old_name} -> {new_name} ({abspath})")
-        return dict(self._mounts[idx])
+        return result
 
     # ── properties ──
 
     @property
     def is_single_mount(self) -> bool:
-        self._ensure_migrated()
+        owner = self._current_owner()
         with self._instance_lock:
-            return len(self._mounts) == 1
+            return len(self._ensure_owner(owner)) == 1
 
     # ── path resolution ──
 
-    @staticmethod
-    def _user_file_root() -> str | None:
-        """多用户请求返回该用户的独立文件根目录；单用户返回 None。"""
-        try:
-            from services.user_context import current_user_id
-            user_id = current_user_id()
-            if not user_id:
-                return None
-            from services.user_service import UserService
-            user_svc = UserService()
-            if user_svc.uses_legacy_file_mounts(user_id):
-                # 首位管理员继承升级前的挂载目录（可能包含多个挂载点）。
-                return None
-            return user_svc.files_root(user_id)
-        except Exception:
-            return None
-
     def resolve(self, api_path: str) -> tuple[str, str]:
-        """Resolve an API path to (mount_name, absolute_filesystem_path).
-
-        Single-mount mode:
-          "/file.txt" → ("mount_name", "mount_path/file.txt")
-
-        Multi-mount mode:
-          "/MountName/file.txt" → ("MountName", "mount_path/file.txt")
-          "/" → raises ValueError (caller should use get_root_entries)
-
-        Raises ValueError on mount-not-found or path traversal.
-        """
-        user_root = self._user_file_root()
-        if user_root is not None:
-            root = os.path.normpath(user_root)
-            rel = str(api_path or "/").lstrip("/")
-            abs_path = os.path.normpath(os.path.join(root, rel))
-            if abs_path != root and not abs_path.startswith(root + os.sep):
-                raise ValueError("Path traversal")
-            return ("user", abs_path)
-        self._ensure_migrated()
+        """Resolve an API path to (mount_name, absolute_filesystem_path)."""
+        owner = self._current_owner()
         with self._instance_lock:
-            if not self._mounts:
+            mounts = self._ensure_owner(owner)
+            if not mounts:
                 raise ValueError("No mounts configured")
 
-            if self.is_single_mount:
-                m = self._mounts[0]
-                rel = api_path.lstrip("/")
+            if len(mounts) == 1:
+                m = mounts[0]
+                rel = str(api_path or "").lstrip("/")
                 if rel.startswith(m["name"] + "/"):
                     rel = rel[len(m["name"]) + 1:]
                 elif rel == m["name"]:
                     rel = ""
                 abs_path = os.path.normpath(os.path.join(m["path"], rel))
-                if not abs_path.startswith(os.path.normpath(m["path"])):
+                root = os.path.normpath(m["path"])
+                if abs_path != root and not abs_path.startswith(root + os.sep):
                     raise ValueError("Path traversal")
                 return (m["name"], abs_path)
             else:
-                parts = api_path.strip("/").split("/", 1)
+                parts = str(api_path or "").strip("/").split("/", 1)
                 if not parts or not parts[0]:
                     raise ValueError("Root path")
                 mount_name = parts[0]
-                m = self._get_mount_entry(mount_name)
+                m = self._get_mount_entry(mounts, mount_name)
                 if not m:
                     raise ValueError(f"Mount '{mount_name}' not found")
                 rel = parts[1] if len(parts) > 1 else ""
                 abs_path = os.path.normpath(os.path.join(m["path"], rel))
-                if not abs_path.startswith(os.path.normpath(m["path"])):
+                root = os.path.normpath(m["path"])
+                if abs_path != root and not abs_path.startswith(root + os.sep):
                     raise ValueError("Path traversal")
                 return (m["name"], abs_path)
 
@@ -244,26 +310,25 @@ class FileMountService:
         Single mount  → list actual files from mount root
         Multiple mounts → list mount point entries
         """
-        user_root = self._user_file_root()
-        if user_root is not None:
-            return self._list_fs(user_root, "")
-        self._ensure_migrated()
+        owner = self._current_owner()
         with self._instance_lock:
-            if not self._mounts:
+            mounts = self._ensure_owner(owner)
+            if not mounts:
                 return []
-            if self.is_single_mount:
-                m = dict(self._mounts[0])
+            if len(mounts) == 1:
+                m = dict(mounts[0])
                 virtual_base = "/" + m["name"]
                 mount_path = m["path"]
             else:
-                return self._list_mounts()
+                return self._list_mounts(mounts)
         return self._list_fs(mount_path, virtual_base)
 
     def list_directory(self, mount_name: str, rel_path: str) -> list[dict[str, Any]]:
         """List files in a specific mount's subdirectory."""
-        self._ensure_migrated()
+        owner = self._current_owner()
         with self._instance_lock:
-            m = self._get_mount_entry(mount_name)
+            mounts = self._ensure_owner(owner)
+            m = self._get_mount_entry(mounts, mount_name)
             if not m:
                 raise ValueError(f"Mount '{mount_name}' not found")
             dir_path = os.path.normpath(os.path.join(m["path"], rel_path))
@@ -274,13 +339,16 @@ class FileMountService:
 
     # ── helpers ──
 
-    def _get_mount_entry(self, name: str) -> dict[str, Any] | None:
-        for m in self._mounts:
+    @staticmethod
+    def _get_mount_entry(mounts: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
+        for m in mounts:
             if m["name"] == name:
                 return m
         return None
 
-    def _list_mounts(self) -> list[dict[str, Any]]:
+    def _list_mounts(self, mounts: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+        if mounts is None:
+            mounts = self._mounts
         return [{
             "name": m["name"],
             "path": "/" + m["name"],
@@ -288,7 +356,7 @@ class FileMountService:
             "is_mount": True,
             "size": 0,
             "modified_at": "",
-        } for m in self._mounts]
+        } for m in mounts]
 
     def _list_fs(self, dir_path: str, virtual_base: str) -> list[dict[str, Any]]:
         items = []

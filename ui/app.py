@@ -135,6 +135,9 @@ class DAVServerApp:
         from ui.dialogs.about_dialog import AboutDialog
         help_menu.add_command(label=tr("shell.about"), command=lambda: AboutDialog(self.root))
 
+        self.status_bar = ttk.Label(self.root, text=tr("shell.ready"), relief=tk.SUNKEN, anchor=tk.W)
+        self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill=tk.BOTH, expand=True)
 
@@ -149,9 +152,6 @@ class DAVServerApp:
         self.notebook.add(self.calendar_tab, text=tr("shell.tab.calendar"))
         self.notebook.add(self.files_tab, text=tr("shell.tab.files"))
         self.notebook.add(self.smb_tab, text=tr("shell.tab.remote"))
-
-        self.status_bar = ttk.Label(self.root, text=tr("shell.ready"), relief=tk.SUNKEN, anchor=tk.W)
-        self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
 
         self.status_bar_mgr = StatusBarManager(
             self.status_bar, self.contact_service, self.event_service,
