@@ -116,8 +116,8 @@ class LocalVFSProvider(VFSProvider):
             if os.path.isfile(abs_path):
                 from services.file_version_service import FileVersionService
                 FileVersionService().snapshot(abs_path, path, note="VFS 写入前自动备份")
-            from services.user_context import current_user_id
-            user_id = current_user_id()
+            from services.user_context import effective_owner_id
+            user_id = effective_owner_id()
             if user_id:
                 from services.user_service import UserService
                 try:

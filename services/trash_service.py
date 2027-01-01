@@ -39,8 +39,8 @@ class TrashService:
     @staticmethod
     def _current_owner() -> str | None:
         try:
-            from services.user_context import current_user_id
-            return current_user_id()
+            from services.user_context import effective_owner_id
+            return effective_owner_id()
         except Exception:
             return None
 
@@ -48,6 +48,12 @@ class TrashService:
     def _visible(cls, entry: dict, owner: str | None) -> bool:
         if owner is None:
             return True
+        try:
+            from services.user_context import is_admin_user, current_view_user
+            if is_admin_user(owner) and not current_view_user():
+                return True
+        except Exception:
+            pass
         entry_owner = entry.get("owner_id", "")
         if entry_owner == owner:
             return True

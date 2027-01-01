@@ -11,7 +11,7 @@ from services.contact_service import ContactService
 from services.event_service import EventService
 from services.file_mount_service import FileMountService
 from services.settings_service import SettingsService
-from services.user_context import user_context
+from services.user_context import user_context, view_context
 from services.user_service import UserService
 from tests._test_db import init_temp_db
 
@@ -83,10 +83,23 @@ class TestUsers(unittest.TestCase):
             ContactService().add_contact(_vcard("shared-uid", "Editor Contact"))
             EventService().add_event(_ical("shared-event", "Editor Event"))
 
+        # 管理员默认可以看到所有用户的数据
         with user_context(admin["id"]):
+            all_contacts = ContactService().get_all_raw()
+            all_events = EventService().get_all_raw()
+            self.assertEqual(len(all_contacts), 2)
+            self.assertTrue(any("Admin Contact" in c for c in all_contacts))
+            self.assertTrue(any("Editor Contact" in c for c in all_contacts))
+            self.assertEqual(len(all_events), 2)
+        # 管理员切换到指定用户视角时只看该用户的数据
+        with user_context(admin["id"]), view_context(admin["id"]):
             self.assertEqual(len(ContactService().get_all_raw()), 1)
             self.assertIn("Admin Contact", ContactService().get_all_raw()[0])
             self.assertIn("Admin Event", EventService().get_all_raw()[0])
+        with user_context(admin["id"]), view_context(editor["id"]):
+            self.assertEqual(len(ContactService().get_all_raw()), 1)
+            self.assertIn("Editor Contact", ContactService().get_all_raw()[0])
+        # 普通用户只能看到自己的数据
         with user_context(editor["id"]):
             self.assertEqual(len(ContactService().get_all_raw()), 1)
             self.assertIn("Editor Contact", ContactService().get_all_raw()[0])
@@ -119,7 +132,14 @@ class TestUsers(unittest.TestCase):
             _write_text_file(target, "small")
             names = [item["name"] for item in FileMountService().get_root_entries()]
             self.assertEqual(names, ["note.txt"])
+        # 管理员默认能看到所有用户文件（其他用户挂载以 username@mount 暴露）
         with user_context(admin["id"]):
+            entries = FileMountService().get_mounts()
+            self.assertIn("editor@files", [m["name"] for m in entries])
+            _, shared_target = FileMountService().resolve("/editor@files/note.txt")
+            self.assertTrue(os.path.isfile(shared_target))
+        # 管理员切换到自己的视角时只看自己的目录（为空）
+        with user_context(admin["id"]), view_context(admin["id"]):
             self.assertEqual(FileMountService().get_root_entries(), [])
 
     def test_first_admin_only_once_and_password_mfa_reset(self):
@@ -176,8 +196,15 @@ class TestUsers(unittest.TestCase):
         editor = us.create_user("editor", "secret123", "editor")
         FileMountService._instance = None
         set_default_user_id(admin["id"])
-        names = [item["name"] for item in FileMountService().get_root_entries()]
-        self.assertIn("old.txt", names)
+        # 管理员默认视角：可以看到旧挂载以及其他用户挂载
+        mount_names = [m["name"] for m in FileMountService().get_mounts()]
+        self.assertIn("legacy", mount_names)
+        _, old_path = FileMountService().resolve("/legacy/old.txt")
+        self.assertTrue(os.path.isfile(old_path))
+        # 管理员切换到自己的视角：仍沿用旧挂载，直接列出旧文件
+        with user_context(admin["id"]), view_context(admin["id"]):
+            names = [item["name"] for item in FileMountService().get_root_entries()]
+            self.assertIn("old.txt", names)
         with user_context(editor["id"]):
             self.assertEqual(FileMountService().get_root_entries(), [])
 
@@ -195,6 +222,10 @@ class TestUsers(unittest.TestCase):
             self.assertGreaterEqual(us.usage_bytes(editor["id"]), 5)
         with user_context(admin["id"]):
             self.assertNotIn(os.path.join("users", editor["id"]), attachment_store.get_attachments_dir())
+            # 管理员默认可以查看所有用户的数据
+            self.assertEqual(attachment_store.read({"filepath": rec["filepath"]}), b"small")
+        viewer = us.create_user("viewer", "secret123", "viewer")
+        with user_context(viewer["id"]):
             self.assertIsNone(attachment_store.read({"filepath": rec["filepath"]}))
 
     def test_legacy_schema_migration_supports_same_uid_per_user(self):
@@ -245,12 +276,13 @@ class TestUsers(unittest.TestCase):
         with user_context("ghost-user-id"):
             ContactService().add_contact(_vcard("orphan-c", "Orphan Contact"))
             EventService().add_event(_ical("orphan-e", "Orphan Event"))
-        with user_context(admin["id"]):
+        # 管理员自己的视角里还看不到幽灵用户的数据
+        with user_context(admin["id"]), view_context(admin["id"]):
             self.assertEqual(ContactService().count(), 0)
             self.assertEqual(EventService().count(), 0)
         adopted = us.adopt_orphan_data()
         self.assertGreaterEqual(adopted, 2)
-        with user_context(admin["id"]):
+        with user_context(admin["id"]), view_context(admin["id"]):
             self.assertEqual(ContactService().count(), 1)
             self.assertEqual(EventService().count(), 1)
 
@@ -272,6 +304,9 @@ class TestUsers(unittest.TestCase):
         )
         RemoteBrowseService._instance = None
         with user_context(admin["id"]):
+            names = [c["name"] for c in RemoteBrowseService().connections()]
+            self.assertEqual(sorted(names), ["Admin FTP", "Editor FTP"])
+        with user_context(admin["id"]), view_context(admin["id"]):
             names = [c["name"] for c in RemoteBrowseService().connections()]
             self.assertEqual(names, ["Admin FTP"])
         with user_context(editor["id"]):

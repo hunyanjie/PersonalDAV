@@ -36,8 +36,8 @@ class StatsService:
     def collect(self, force: bool = False) -> dict:
         now = time.monotonic()
         cls = type(self)
-        from services.user_context import current_user_id
-        user_key = current_user_id()
+        from services.user_context import current_user_id, current_view_user
+        user_key = (current_user_id(), current_view_user())
         with cls._cache_lock:
             if (
                 not force
@@ -61,17 +61,27 @@ class StatsService:
         contacts_count = ContactService().count()
         events_count = EventService().count()
 
-        from services.user_context import current_user_id
+        from services.user_context import (
+            current_user_id, current_view_user, is_admin_user,
+        )
         user_id = current_user_id()
-        if user_id:
+        view_user = current_view_user()
+        admin_all = bool(user_id and not view_user and is_admin_user(user_id))
+        if user_id and not admin_all:
+            target = view_user or user_id
             from services.user_service import UserService
-            user = UserService().get_user(user_id)
-            user_root = UserService().files_root(user_id)
-            mounts = [{
-                "name": "user",
-                "path": user_root,
-                "quota_mb": user.get("quota_mb") if user else None,
-            }]
+            user = UserService().get_user(target)
+            mounts = FileMountService().get_mounts()
+            if not mounts:
+                user_root = UserService().files_root(target)
+                mounts = [{
+                    "name": "user",
+                    "path": user_root,
+                    "quota_mb": user.get("quota_mb") if user else None,
+                }]
+            elif user and user.get("quota_mb") is not None:
+                home = next((m for m in mounts if m.get("name") == "files"), mounts[0])
+                home["quota_mb"] = user.get("quota_mb")
         else:
             mounts = FileMountService().get_mounts()
             if not mounts:
@@ -237,8 +247,16 @@ class StatsService:
     def _trend(db: Database, table: str, today: date, yesterday: date) -> str:
         """按创建日期比较今天与昨天新增数量。多用户时只统计当前用户。"""
         try:
-            from services.user_context import current_user_id
-            owner = current_user_id() if table in ("contacts", "events") else None
+            from services.user_context import current_user_id, current_view_user, is_admin_user
+            owner = None
+            if table in ("contacts", "events"):
+                uid = current_user_id()
+                if uid:
+                    view = current_view_user()
+                    if view:
+                        owner = view
+                    elif not is_admin_user(uid):
+                        owner = uid
             owner_sql = " AND owner_id=?" if owner is not None else ""
             owner_params = (owner,) if owner is not None else ()
             row = db.query_one(

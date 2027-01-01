@@ -64,8 +64,8 @@ def _resolve_read_abs(path: str, want_file: bool = False) -> str:
 
 
 def _check_user_quota(abs_path: str, additional_bytes: int) -> None:
-    from services.user_context import current_user_id
-    user_id = current_user_id()
+    from services.user_context import effective_owner_id
+    user_id = effective_owner_id()
     if not user_id:
         return
     from services.user_service import UserService

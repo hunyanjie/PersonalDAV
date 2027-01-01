@@ -26,7 +26,8 @@ class FileVersionService:
     def _owner(owner_id: str | None = None) -> str:
         if owner_id is not None:
             return owner_id
-        return current_user_id() or ""
+        from services.user_context import effective_owner_id
+        return effective_owner_id() or ""
 
     @staticmethod
     def _root() -> str:

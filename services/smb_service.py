@@ -100,8 +100,8 @@ class SMBService:
             except OSError as e:
                 return {"success": False, "error": f"创建挂载点目录失败: {e}"}
             try:
-                from services.user_context import current_user_id
-                owner_id = current_user_id() or ""
+                from services.user_context import effective_owner_id
+                owner_id = effective_owner_id() or ""
             except Exception:
                 owner_id = ""
             self._mounts[mount_point] = {

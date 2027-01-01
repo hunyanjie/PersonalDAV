@@ -138,6 +138,16 @@ class DAVServerApp:
         self.status_bar = ttk.Label(self.root, text=tr("shell.ready"), relief=tk.SUNKEN, anchor=tk.W)
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
 
+        self.view_bar = ttk.Frame(self.root)
+        ttk.Label(self.view_bar, text=tr('view.userLabel')).pack(side=tk.LEFT, padx=(8, 2))
+        self._view_user_var = tk.StringVar()
+        self._view_combo = ttk.Combobox(self.view_bar, textvariable=self._view_user_var,
+                                        state='readonly', width=32)
+        self._view_combo.pack(side=tk.LEFT, padx=2, pady=3)
+        self._view_combo.bind('<<ComboboxSelected>>', self._on_view_user_selected)
+        self._view_combo.bind('<ButtonPress-1>', lambda e: self._refresh_view_user_combo(), add='+')
+        self._view_user_map = {}
+
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill=tk.BOTH, expand=True)
 
@@ -165,6 +175,73 @@ class DAVServerApp:
         event_bus.subscribe(EVENT_SERVER_STATE_CHANGED, self.status_bar_mgr.refresh)
         event_bus.subscribe(EVENT_SETTINGS_CHANGED, self.status_bar_mgr.refresh)
 
+        self._refresh_view_user_combo()
+
+    def _refresh_view_user_combo(self):
+        """刷新管理员“查看用户”选择器；无多用户账户时隐藏。"""
+        from services.user_service import UserService
+        from services.user_context import get_default_view_user, set_default_view_user, clear_default_view
+        try:
+            users = UserService().list_users()
+        except Exception:
+            users = []
+        self._view_user_map = {}
+        if not users:
+            try:
+                self.view_bar.pack_forget()
+            except Exception:
+                pass
+            clear_default_view()
+            try:
+                self._view_combo['values'] = ()
+            except Exception:
+                pass
+            return
+        all_label = tr('view.allUsers')
+        role_keys = {'admin': 'um.roleAdmin', 'editor': 'um.roleEditor', 'viewer': 'um.roleViewer'}
+        self._view_user_map[all_label] = None
+        for user in users:
+            label = f"{user.get('username', '')} ({tr(role_keys.get(user.get('role', ''), 'um.roleViewer'))})"
+            self._view_user_map[label] = user.get('id')
+        self._view_combo['values'] = list(self._view_user_map.keys())
+        current_view = get_default_view_user()
+        if current_view is not None and current_view not in self._view_user_map.values():
+            set_default_view_user(None)
+            current_view = None
+        current_label = next(
+            (label for label, uid in self._view_user_map.items() if uid == current_view), all_label)
+        self._view_user_var.set(current_label)
+        try:
+            if not self.view_bar.winfo_manager():
+                self.view_bar.pack(fill=tk.X, before=self.notebook)
+                self.view_bar.pack_configure(fill=tk.X)
+        except Exception:
+            pass
+
+    def _on_view_user_selected(self, event=None):
+        from services.user_context import set_default_view_user
+        label = self._view_user_var.get()
+        target = self._view_user_map.get(label)
+        set_default_view_user(target)
+        self._refresh_data_views()
+
+    def _refresh_data_views(self):
+        for fn in (
+            getattr(self.contacts_tab, 'refresh_contacts', None),
+            getattr(self.calendar_tab, 'refresh_events', None),
+            getattr(self.files_tab, 'refresh', None),
+            getattr(self.smb_tab, 'refresh', None),
+        ):
+            if callable(fn):
+                try:
+                    fn()
+                except Exception:
+                    logger.exception(tr('app.refreshFailed'))
+        try:
+            self.status_bar_mgr.refresh()
+        except Exception:
+            pass
+
     def _show_setup_wizard(self):
         completed = self.settings_service.get_setting("setup_wizard_completed", "False")
         if completed == "True":
@@ -177,6 +254,7 @@ class DAVServerApp:
     def show_user_manager(self):
         from ui.dialogs.user_manager_dialog import UserManagerDialog
         UserManagerDialog(self.root)
+        self._refresh_view_user_combo()
 
     def show_admin_setup(self):
         from ui.dialogs.admin_setup_dialog import AdminSetupDialog
@@ -202,6 +280,7 @@ class DAVServerApp:
     def _deferred_startup(self):
         self._show_setup_wizard()
         self._ensure_admin_account()
+        self._refresh_view_user_combo()
         self._sync_mcp_server()
         if self.settings_service.get_setting("auto_start_server", "False") == "True":
             self.server_tab.start_server()

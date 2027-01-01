@@ -52,8 +52,18 @@ class RemoteBrowseService:
     def connections(self) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = []
         try:
-            from services.user_context import current_user_id
-            owner_id = current_user_id()
+            from services.user_context import (
+                current_user_id, current_view_user, is_admin_user, effective_owner_id,
+            )
+            uid = current_user_id()
+            if not uid:
+                owner_id = None
+            elif current_view_user():
+                owner_id = effective_owner_id()
+            elif is_admin_user(uid):
+                owner_id = None  # 管理员默认查看所有用户连接
+            else:
+                owner_id = uid
         except Exception:
             owner_id = None
         try:

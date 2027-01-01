@@ -32,7 +32,8 @@ class ShareService:
 
     @staticmethod
     def _owner() -> str:
-        return current_user_id() or ""
+        from services.user_context import effective_owner_id
+        return effective_owner_id() or ""
 
     @staticmethod
     def _normalize_path(path: str) -> str:

@@ -4,6 +4,11 @@ v4.0 multi-user: mounts are stored per owner (``file_mounts:<user_id>`` in
 settings).  Single-user mode (no current user) keeps the legacy global
 ``file_mounts`` behaviour.  Each multi-user account gets an auto-provisioned
 private home mount backed by ``data/users/<id>/files``.
+
+权限：
+- 管理员默认查看所有用户的挂载与文件（其他用户挂载以 ``username@mount`` 命名）；
+- 通过视角过滤到某个用户时只看到该用户的挂载；
+- 普通用户只能看到自己的挂载。
 """
 
 import json
@@ -52,12 +57,21 @@ class FileMountService:
     # ── owner helpers ──
 
     @staticmethod
-    def _current_owner() -> str | None:
+    def _context() -> tuple[str | None, bool]:
+        """Return (data_owner, admin_merge_all)."""
         try:
-            from services.user_context import current_user_id
-            return current_user_id() or None
+            from services.user_context import current_user_id, current_view_user, is_admin_user
+            uid = current_user_id()
+            if not uid:
+                return None, False
+            view = current_view_user()
+            if view:
+                return view, False
+            if is_admin_user(uid):
+                return uid, True
+            return uid, False
         except Exception:
-            return None
+            return None, False
 
     @staticmethod
     def _setting_key(owner: str | None) -> str:
@@ -174,51 +188,105 @@ class FileMountService:
             self._user_migrated.add(owner)
             return mounts
 
+    def _merged_admin_mounts(self, admin_id: str, own: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Admin view: own mounts plus other users' mounts namespaced by username."""
+        result = [dict(m) for m in own]
+        names = {m["name"] for m in result}
+        try:
+            from services.user_service import UserService
+            users = UserService().list_users()
+        except Exception:
+            users = []
+        for user in users:
+            uid = user.get("id")
+            if not uid or uid == admin_id:
+                continue
+            username = user.get("username") or str(uid)[:8]
+            with self._instance_lock:
+                other = self._ensure_owner(uid)
+                for m in other:
+                    base = f"{username}@{m['name']}"
+                    name = base
+                    n = 2
+                    while name in names:
+                        name = f"{base}#{n}"
+                        n += 1
+                    names.add(name)
+                    entry = dict(m)
+                    entry["name"] = name
+                    entry["owner_id"] = uid
+                    result.append(entry)
+        return result
+
+    def _read_mounts(self) -> list[dict[str, Any]]:
+        owner, merge_all = self._context()
+        if owner is None:
+            self._ensure_migrated()
+            return self._mounts
+        with self._instance_lock:
+            own = self._ensure_owner(owner)
+            if not merge_all:
+                return own
+            return self._merged_admin_mounts(owner, own)
+
+    def _write_target(self, owner: str | None, merge_all: bool, name: str) -> tuple[str | None, str]:
+        """Resolve namespaced ``username@mount`` names for admin-all edits."""
+        if merge_all and isinstance(name, str) and "@" in name:
+            prefix, local = name.split("@", 1)
+            try:
+                from services.user_service import UserService
+                for user in UserService().list_users():
+                    if str(user.get("username", "")).lower() == prefix.lower():
+                        return user["id"], local
+            except Exception:
+                pass
+        return owner, name
+
     # ── public API ──
 
     def get_mounts(self) -> list[dict[str, Any]]:
-        owner = self._current_owner()
-        self._ensure_owner(owner)
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
-            return [dict(m) for m in mounts]
+            return [dict(m) for m in self._read_mounts()]
 
     def get_mount(self, name: str) -> dict[str, Any] | None:
-        owner = self._current_owner()
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
-            for m in mounts:
+            for m in self._read_mounts():
                 if m["name"] == name:
                     return dict(m)
             return None
 
     def add_mount(self, name: str, path: str, quota_mb: Any = None) -> dict[str, Any]:
-        owner = self._current_owner()
+        owner, merge_all = self._context()
+        target_owner, local_name = self._write_target(owner, merge_all, name)
         abspath = os.path.abspath(path)
         if not os.path.isdir(abspath):
             os.makedirs(abspath, exist_ok=True)
         quota = _clean_quota(quota_mb)
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
+            mounts = self._ensure_owner(target_owner)
             for m in mounts:
-                if m["name"] == name:
-                    raise ValueError(f"Mount name '{name}' already exists")
-            entry: dict[str, Any] = {"name": name, "path": abspath}
+                if m["name"] == local_name:
+                    raise ValueError(f"Mount name '{local_name}' already exists")
+            entry: dict[str, Any] = {"name": local_name, "path": abspath}
             if quota is not None:
                 entry["quota_mb"] = quota
             mounts.append(entry)
-            self._save_for_owner(owner, mounts)
+            self._save_for_owner(target_owner, mounts)
         logger.info(f"Mount added: {name} -> {abspath}" + (f" (quota {quota} MB)" if quota else ""))
-        return dict(entry)
+        result = dict(entry)
+        if merge_all and name != local_name:
+            result["name"] = name
+        return result
 
     def remove_mount(self, name: str) -> bool:
-        owner = self._current_owner()
+        owner, merge_all = self._context()
+        target_owner, local_name = self._write_target(owner, merge_all, name)
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
+            mounts = self._ensure_owner(target_owner)
             for i, m in enumerate(mounts):
-                if m["name"] == name:
+                if m["name"] == local_name:
                     mounts.pop(i)
-                    self._save_for_owner(owner, mounts)
+                    self._save_for_owner(target_owner, mounts)
                     logger.info(f"Mount removed: {name}")
                     return True
         return False
@@ -230,22 +298,24 @@ class FileMountService:
         new_path: str,
         quota_mb: Any = _QUOTA_UNSET,
     ) -> dict[str, Any]:
-        owner = self._current_owner()
+        owner, merge_all = self._context()
+        target_owner, local_old = self._write_target(owner, merge_all, old_name)
+        local_new = new_name.split("@", 1)[1] if (merge_all and "@" in new_name) else new_name
         abspath = os.path.abspath(new_path)
         if not os.path.isdir(abspath):
             os.makedirs(abspath, exist_ok=True)
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
+            mounts = self._ensure_owner(target_owner)
             idx = -1
             for i, m in enumerate(mounts):
-                if m["name"] == old_name:
+                if m["name"] == local_old:
                     idx = i
-                elif m["name"] == new_name and new_name != old_name:
-                    raise ValueError(f"Mount name '{new_name}' already exists")
+                elif m["name"] == local_new and local_new != local_old:
+                    raise ValueError(f"Mount name '{local_new}' already exists")
             if idx < 0:
                 raise ValueError(f"Mount '{old_name}' not found")
             old = mounts[idx]
-            entry: dict[str, Any] = {"name": new_name, "path": abspath}
+            entry: dict[str, Any] = {"name": local_new, "path": abspath}
             if quota_mb is _QUOTA_UNSET:
                 if old.get("quota_mb") is not None:
                     entry["quota_mb"] = old["quota_mb"]
@@ -254,8 +324,10 @@ class FileMountService:
                 if quota is not None:
                     entry["quota_mb"] = quota
             mounts[idx] = entry
-            self._save_for_owner(owner, mounts)
+            self._save_for_owner(target_owner, mounts)
             result = dict(mounts[idx])
+        if merge_all and new_name != local_new:
+            result["name"] = new_name
         logger.info(f"Mount updated: {old_name} -> {new_name} ({abspath})")
         return result
 
@@ -263,17 +335,15 @@ class FileMountService:
 
     @property
     def is_single_mount(self) -> bool:
-        owner = self._current_owner()
         with self._instance_lock:
-            return len(self._ensure_owner(owner)) == 1
+            return len(self._read_mounts()) == 1
 
     # ── path resolution ──
 
     def resolve(self, api_path: str) -> tuple[str, str]:
         """Resolve an API path to (mount_name, absolute_filesystem_path)."""
-        owner = self._current_owner()
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
+            mounts = self._read_mounts()
             if not mounts:
                 raise ValueError("No mounts configured")
 
@@ -310,9 +380,8 @@ class FileMountService:
         Single mount  → list actual files from mount root
         Multiple mounts → list mount point entries
         """
-        owner = self._current_owner()
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
+            mounts = self._read_mounts()
             if not mounts:
                 return []
             if len(mounts) == 1:
@@ -325,9 +394,8 @@ class FileMountService:
 
     def list_directory(self, mount_name: str, rel_path: str) -> list[dict[str, Any]]:
         """List files in a specific mount's subdirectory."""
-        owner = self._current_owner()
         with self._instance_lock:
-            mounts = self._ensure_owner(owner)
+            mounts = self._read_mounts()
             m = self._get_mount_entry(mounts, mount_name)
             if not m:
                 raise ValueError(f"Mount '{mount_name}' not found")

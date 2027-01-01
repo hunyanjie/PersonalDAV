@@ -15,8 +15,8 @@ def get_attachments_dir() -> str:
     """返回当前数据目录下的日历附件目录（随 data_dir 设置变化，按用户隔离）。"""
     base = _legacy_attachments_dir()
     try:
-        from services.user_context import current_user_id
-        owner = current_user_id()
+        from services.user_context import effective_owner_id
+        owner = effective_owner_id()
         if owner:
             base = os.path.join(base, "users", owner)
             os.makedirs(base, exist_ok=True)
@@ -29,8 +29,23 @@ def _allowed_dirs() -> list[str]:
     """返回当前用户允许访问的附件目录，防止通过已知路径跨用户读取。"""
     legacy = _legacy_attachments_dir()
     try:
-        from services.user_context import current_user_id
+        from services.user_context import (
+            current_user_id, current_view_user, is_admin_user,
+        )
         owner = current_user_id()
+        view = current_view_user()
+        if owner and not view and is_admin_user(owner):
+            # 管理员默认可以访问所有用户的附件
+            dirs = [legacy]
+            users_dir = os.path.join(legacy, "users")
+            if os.path.isdir(users_dir):
+                for entry in os.listdir(users_dir):
+                    path = os.path.join(users_dir, entry)
+                    if os.path.isdir(path):
+                        dirs.append(path)
+            return [os.path.abspath(d) for d in dirs]
+        if view and is_admin_user(owner):
+            owner = view
     except Exception:
         owner = None
     if not owner:
@@ -82,8 +97,8 @@ def _ext(ext: str) -> str:
 
 def save(data: bytes, filename: str, fmttype: str = "application/octet-stream") -> dict:
     try:
-        from services.user_context import current_user_id
-        owner = current_user_id()
+        from services.user_context import effective_owner_id
+        owner = effective_owner_id()
     except Exception:
         owner = None
     if owner:

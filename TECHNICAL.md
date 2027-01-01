@@ -598,6 +598,8 @@ API Path           Resolution
 
 挂载点持久化到 `settings` 表：单用户模式使用 `file_mounts`（JSON 数组）；多用户模式按用户存储为 `file_mounts:<user_id>`，每位用户拥有独立挂载列表，新用户自动获得 `data/users/<id>/files` 私有主挂载，首位管理员继承升级前的旧全局挂载。无归属用户（已删除或空 owner_id）的联系人/日程/远程连接等数据在启动时自动归还首位管理员。
 
+数据可见性（v4.0）：管理员（admin）默认不受 owner_id 过滤，可查看所有用户的联系人、日程、文件挂载（其他用户挂载以 `username@mount` 暴露）、回收站与远程连接；普通用户（editor/viewer）始终只看到并写入自己的数据。桌面端通过顶部「查看用户」选择器在「全部用户」和指定用户视角间切换（`services/user_context.py` 的 `default_view_user`），选定具体用户后读写均归属该用户。
+
 兼容性：旧配置的 `dav_root` 在首次启动时自动迁移为单个挂载点。
 
 #### 新增文件
@@ -2038,7 +2040,7 @@ pytest tests/ -v -q
 | `test_plugin_integrations.py` | MQTT 负载格式、S3 只读 Provider 列表/读取与 VFS 自定义 Provider 根入口/注销 (v4.0) |
 | `test_backup_service.py` | 加密备份往返、未加密备份、指纹跳过未变化数据和保留数量清理 (v4.0) |
 | `test_vfs.py` | VFS 路径标准化、本地/远程 Provider、只读保护、根目录合并与自定义 Provider 注册 (v4.0) |
-| `test_users.py` | 多用户角色作用域、旧数据归属、同 UID 跨用户隔离、文件目录/配额、文件挂载按用户隔离、无归属数据归还管理员、旧表结构迁移和末位管理员保护 (v4.0) |
+| `test_users.py` | 多用户角色作用域、旧数据归属、同 UID 跨用户隔离、管理员全量可见与视角过滤、文件目录/配额、文件挂载按用户隔离、无归属数据归还管理员、旧表结构迁移和末位管理员保护 (v4.0) |
 | `test_mcp_user_tools.py` | MCP 用户创建/列表/更新/删除工具 (v4.0) |
 | `test_totp.py` | RFC 6238 向量、时间窗口、验证码/恢复码和双重验证开关 (v4.0) |
 | `test_file_versions.py` | 文件历史版本快照、读取、还原、删除、用户隔离和数量上限 (v4.0) |

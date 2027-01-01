@@ -1,6 +1,8 @@
 from typing import Any, Generic, List, Optional, Type, TypeVar
 from database.db_manager import Database
-from services.user_context import current_user_id
+from services.user_context import (
+    current_user_id, current_view_user, is_admin_user, effective_owner_id,
+)
 
 T = TypeVar('T')
 
@@ -21,7 +23,16 @@ class BaseRepository(Generic[T]):
     def _owner(self) -> str | None:
         if not self._owner_scoped:
             return None
-        return current_user_id()
+        uid = current_user_id()
+        if not uid:
+            return None
+        # 管理员默认查看所有用户数据；选中某个用户视角时只过滤到该用户。
+        view = current_view_user()
+        if view:
+            return view
+        if is_admin_user(uid):
+            return None
+        return uid
 
     def _scope(self, where: str = "", params: tuple = ()) -> tuple[str, tuple]:
         owner = self._owner()
@@ -38,7 +49,7 @@ class BaseRepository(Generic[T]):
         columns = list(self.insert_columns)
         values = [getattr(entity, col) for col in columns]
         if self._owner_scoped:
-            owner = current_user_id() or ""
+            owner = effective_owner_id() or ""
             if hasattr(entity, 'owner_id'):
                 setattr(entity, 'owner_id', owner)
             columns.append('owner_id')
