@@ -180,6 +180,20 @@ class TestPluginSystem(unittest.TestCase):
         self.assertFalse(mgr.is_enabled("demo"))
         self.assertFalse(mgr._records["demo"].loaded)
 
+    def test_plugin_warning_is_recorded(self):
+        _write_plugin(
+            self.tmp,
+            "needsconfig",
+            body="def on_load(ctx):\n    ctx.log('missing config', 'warning')\n",
+        )
+        manager = self._manager()
+        record = manager.load_plugin("needsconfig")
+        self.assertTrue(record.loaded)
+        self.assertIn("missing config", record.warning)
+        self.assertEqual(record.to_dict()["warning"], record.warning)
+        manager.unload_plugin("needsconfig")
+        self.assertEqual(manager._records["needsconfig"].warning, "")
+
     def test_context_unsubscribe_function(self):
         _write_plugin(
             self.tmp,

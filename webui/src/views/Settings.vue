@@ -372,10 +372,11 @@
             <div v-else class="plugin-list">
               <div v-for="p in plugins" :key="p.id" class="plugin-row glass">
                 <div class="plugin-info">
-                  <b>{{ p.name || p.id }} <small>v{{ p.version || '0.0.0' }}</small></b>
-                  <span class="plugin-desc">{{ p.description || $t('set.noDesc') }}</span>
+                  <b>{{ (i18n.locale === 'en' ? (p.name_en || p.name) : p.name) || p.id }} <small>v{{ p.version || '0.0.0' }}</small></b>
+                  <span class="plugin-desc">{{ (i18n.locale === 'en' ? (p.description_en || p.description) : p.description) || $t('set.noDesc') }}</span>
                   <span class="plugin-meta">ID: {{ p.id }} · {{ $t('set.pluginPath') }}{{ p.directory }}</span>
                   <span v-if="p.error" class="plugin-error">{{ $t('set.loadFailed') }}{{ p.error }}</span>
+                  <span v-else-if="p.warning" class="plugin-warning">{{ p.warning }}</span>
                 </div>
                 <div class="plugin-actions">
                   <span class="status-tag" :class="{ off: !p.loaded }">
@@ -1554,6 +1555,7 @@ export default {
 .plugin-desc { font-size: 12px; color: var(--text-secondary); }
 .plugin-meta { font-size: 11px; color: var(--text-tertiary); word-break: break-all; }
 .plugin-error { font-size: 12px; color: var(--danger); word-break: break-all; }
+.plugin-warning { font-size: 12px; color: #b45309; word-break: break-all; }
 .plugin-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 @media (max-width: 700px) { .plugin-row { flex-direction: column; align-items: flex-start; } }
 

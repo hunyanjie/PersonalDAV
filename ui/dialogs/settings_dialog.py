@@ -1809,11 +1809,17 @@ class SettingsDialog(tk.Toplevel):
         self._plugin_tree = ttk.Treeview(frame, columns=cols, show="headings", selectmode="browse", height=10)
         for col, text, width in (
             ('id', tr('plugin.colId'), 140), ('name', tr('plugin.colName'), 140), ('version', tr('plugin.colVersion'), 70),
-            ('status', tr('plugin.colStatus'), 90), ('error', tr('plugin.colError'), 240),
+            ('status', tr('plugin.colStatus'), 120), ('error', tr('plugin.colMessage'), 240),
         ):
             self._plugin_tree.heading(col, text=text)
             self._plugin_tree.column(col, width=width, anchor="w")
         self._plugin_tree.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
+        self._plugin_tree.bind('<<TreeviewSelect>>', self._update_plugin_detail)
+        self._plugin_detail_var = tk.StringVar(value=tr('plugin.selectHint'))
+        ttk.Label(
+            frame, textvariable=self._plugin_detail_var, wraplength=760,
+            justify=tk.LEFT, foreground="#333",
+        ).pack(anchor="w", fill=tk.X, padx=8, pady=(0, 4))
         btn_f = ttk.Frame(frame)
         btn_f.pack(fill=tk.X, padx=8, pady=6)
         ttk.Button(btn_f, text=tr('plugin.enable'), command=lambda: self._plugin_toggle(True)).pack(side=tk.LEFT, padx=3)
@@ -1833,15 +1839,48 @@ class SettingsDialog(tk.Toplevel):
         except Exception as exc:
             messagebox.showerror(tr('plugin.title'), tr('plugin.loadFailed', error=exc), parent=self)
             return
+        previous = self._plugin_tree.selection()
         self._plugin_tree.delete(*self._plugin_tree.get_children())
         self._plugin_records = {}
         for p in records:
             self._plugin_records[p["id"]] = p
-            status = tr('plugin.loaded') if p.get('loaded') else (tr('plugin.enabled') if p.get('enabled_by_default') or p['id'] in enabled else tr('plugin.disabled'))
+            if p.get('loaded') and p.get('warning'):
+                status = tr('plugin.loadedWarn')
+            elif p.get('loaded'):
+                status = tr('plugin.loaded')
+            elif p.get('enabled_by_default') or p['id'] in enabled:
+                status = tr('plugin.enabled')
+            else:
+                status = tr('plugin.disabled')
             plugin_name = p.get('name_en') if get_language() == 'en' and p.get('name_en') else p.get('name', '')
+            message = p.get('error') or p.get('warning') or ''
             self._plugin_tree.insert('', tk.END, iid=p['id'], values=(
-                p['id'], plugin_name, p.get('version', ''), status, p.get('error', ''),
+                p['id'], plugin_name, p.get('version', ''), status, message,
             ))
+        if records:
+            target = previous[0] if previous and previous[0] in self._plugin_records else records[0]['id']
+            self._plugin_tree.selection_set(target)
+            self._plugin_tree.see(target)
+        self._update_plugin_detail()
+
+    def _update_plugin_detail(self, event=None):
+        sel = self._plugin_tree.selection()
+        if not sel:
+            self._plugin_detail_var.set(tr('plugin.selectHint'))
+            return
+        p = self._plugin_records.get(sel[0])
+        if not p:
+            self._plugin_detail_var.set(tr('plugin.selectHint'))
+            return
+        en = get_language() == 'en'
+        name = p.get('name_en') if en and p.get('name_en') else p.get('name', '')
+        desc = p.get('description_en') if en and p.get('description_en') else p.get('description', '')
+        lines = [f"{name} v{p.get('version', '')}", desc or tr('plugin.noDesc')]
+        if p.get('warning'):
+            lines.append(f"{tr('plugin.warningLabel')}: {p['warning']}")
+        if p.get('error'):
+            lines.append(f"{tr('plugin.colError')}: {p['error']}")
+        self._plugin_detail_var.set("\n".join(lines))
 
     def _selected_plugin(self):
         sel = self._plugin_tree.selection()

@@ -73,6 +73,7 @@ class PluginRecord:
     enabled_by_default: bool = False
     loaded: bool = False
     error: str = ""
+    warning: str = ""
     module: Any = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -87,6 +88,7 @@ class PluginRecord:
             "enabled_by_default": self.enabled_by_default,
             "loaded": self.loaded,
             "error": self.error,
+            "warning": self.warning,
         }
 
 
@@ -129,6 +131,11 @@ class PluginContext:
     def log(self, message: str, level: str = "info") -> None:
         log = getattr(logger, level, logger.info)
         log(f"[plugin:{self.plugin_id}] {message}")
+        if level in ("warning", "error"):
+            try:
+                self._manager._set_warning(self.plugin_id, str(message))
+            except Exception:
+                pass
 
 
 class PluginManager:
@@ -217,6 +224,7 @@ class PluginManager:
                 raise PluginError(f"插件不存在: {plugin_id}")
             if record.loaded:
                 return record
+            record.warning = ""
             module_name = f"personaldav_plugin_{plugin_id}"
             module = None
             try:
@@ -251,6 +259,12 @@ class PluginManager:
                 logger.exception(f"插件加载失败: {plugin_id}: {exc}")
             return record
 
+    def _set_warning(self, plugin_id: str, message: str) -> None:
+        with self._lock:
+            record = self._records.get(plugin_id)
+            if record is not None:
+                record.warning = str(message)
+
     def unload_plugin(self, plugin_id: str) -> bool:
         with self._lock:
             record = self._records.get(plugin_id)
@@ -267,6 +281,7 @@ class PluginManager:
             sys.modules.pop(f"personaldav_plugin_{plugin_id}", None)
             record.module = None
             record.loaded = False
+            record.warning = ""
             return True
 
     def reload_plugin(self, plugin_id: str) -> PluginRecord:
@@ -302,6 +317,7 @@ class PluginManager:
                 return self.load_plugin(plugin_id, scan=False)
             self.unload_plugin(plugin_id)
             record.error = ""
+            record.warning = ""
             return record
 
     # ── EventBus bridge ──
