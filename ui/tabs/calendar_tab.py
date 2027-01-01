@@ -5,7 +5,7 @@ from ui.dialogs.webdav_import_dialog import WebDAVImportDialog
 from ui.dialogs.import_preview_dialog import ImportPreviewDialog
 from ui.widgets.right_click_menu import RightClickMenu
 from ui.tabs.base_tab import BaseTreeTab
-from ui.i18n import tr
+from ui.i18n import tr, get_language
 from tkinterdnd2 import DND_FILES
 
 from utils.event_bus import event_bus, EVENT_EVENTS_CHANGED
@@ -105,7 +105,8 @@ class CalendarTab(BaseTreeTab):
         ttk.Button(cal_top, text=tr('calendar.today'), command=self._month_today).pack(side=tk.RIGHT)
 
         from tkcalendar import Calendar
-        self._month_cal = Calendar(self._month_frame, selectmode='day', locale='zh_CN',
+        cal_locale = 'en_US' if get_language() == 'en' else 'zh_CN'
+        self._month_cal = Calendar(self._month_frame, selectmode='day', locale=cal_locale,
                                     date_pattern='yyyy-mm-dd', showweeknumbers=False)
         self._month_cal.pack(fill=tk.X, padx=5, pady=5)
         self._month_cal.bind("<<CalendarSelected>>", self._month_on_select)

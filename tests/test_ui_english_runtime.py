@@ -78,6 +78,7 @@ class TestEnglishRuntime(unittest.TestCase):
             from ui.dialogs.text_import_dialog import TextImportDialog
             from ui.dialogs.user_manager_dialog import UserManagerDialog, UserEditDialog
             from ui.tabs.remote_tab import RemoteTab
+            from ui.tabs.trash_tab import TrashTab
             from ui.dialogs.contact_dialog import ContactDialog
             from ui.dialogs.event_dialog import EventDialog
             from ui.dialogs.import_preview_dialog import ImportPreviewDialog, CompareDialog
@@ -99,6 +100,7 @@ class TestEnglishRuntime(unittest.TestCase):
             dialogs.append(DetailedReminderEditor(ROOT))
             dialogs.append(WebDAVImportDialog(ROOT, "WebDAV Import", lambda *a: None))
             dialogs.append(RemoteTab(ROOT, settings))
+            dialogs.append(TrashTab(ROOT))
             dialogs.append(ContactDialog(ROOT, initial={"name": "Test"}))
             dialogs.append(EventDialog(ROOT, initial={"summary": "Test"}, db=settings))
             items = [{
