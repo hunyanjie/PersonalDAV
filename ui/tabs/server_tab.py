@@ -250,20 +250,20 @@ class ServerTab(ttk.Frame):
                 f"\n  HTTPS (SSL): https://localhost:{ssl_port}/" if ssl_enabled else ""
             )
             webui_lines = f"""
-tr('server.webuiHeader')
+{tr('server.webuiHeader')}
   HTTP: http://localhost:{port}/{http_label}
 
-tr('server.apiDocsHeader')
-  http://localhost:{port}/api/docs - tr('server.swaggerNote'){(" (HTTPS: https://localhost:" + ssl_port + "/api/docs)") if ssl_enabled else ""}
+{tr('server.apiDocsHeader')}
+  http://localhost:{port}/api/docs - {tr('server.swaggerNote')}{(" (HTTPS: https://localhost:" + ssl_port + "/api/docs)") if ssl_enabled else ""}
 
-tr('server.browserTest')
-  http://localhost:{port}/ - tr('server.adminPanel'){(" (HTTPS: https://localhost:" + ssl_port + "/)") if ssl_enabled else ""}"""
+{tr('server.browserTest')}
+  http://localhost:{port}/ - {tr('server.adminPanel')}{(" (HTTPS: https://localhost:" + ssl_port + "/)") if ssl_enabled else ""}"""
 
-        self.info_label.config(text=f"""tr('server.davService')
+        self.info_label.config(text=f"""{tr('server.davService')}
   CardDAV/CalDAV/WebDAV(DAV): {scheme}://localhost:{port}/{ssl_suffix}
-  tr('server.rawData') {scheme}://localhost:{port}/contacts/  {scheme}://localhost:{port}/events/{webui_lines}
+  {tr('server.rawData')} {scheme}://localhost:{port}/contacts/  {scheme}://localhost:{port}/events/{webui_lines}
 
-tr('server.fileServices'){ftp_lines}""")
+{tr('server.fileServices')}{ftp_lines}""")
 
     LEVEL_TAGS = {50: "CRITICAL", 40: "ERROR", 30: "WARNING", 20: "INFO", 10: "DEBUG"}
 

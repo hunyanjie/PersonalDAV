@@ -1,5 +1,6 @@
 """桌面端多语言基础模块检查。"""
 
+import ast
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,6 +50,21 @@ def test_all_literal_tr_keys_exist_in_both_dictionaries():
                 if key not in i18n._ZH or key not in i18n._EN:
                     missing.append(f"{path.relative_to(ui_root.parent)}:{line_no}:{key}")
     assert not missing, missing
+
+
+def test_no_literal_tr_text_inside_strings():
+    """防止 f-string 中忘记加花括号，把 tr('key') 当普通文字显示。"""
+    ui_root = Path(__file__).resolve().parents[1] / "ui"
+    hits = []
+    for path in sorted(ui_root.rglob("*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and "tr('" in node.value:
+                hits.append(f"{path.relative_to(ui_root.parent)}:{node.lineno}")
+    assert not hits, hits
 
 
 def test_dynamic_translation_keys_exist():
