@@ -6,5 +6,6 @@
   "entry": "main.py",
   "enabled_by_default": false,
   "name_en": "Example Plugin",
-  "description_en": "Demonstrates how to listen to PersonalDAV EventBus events; disabled by default."
+  "description_en": "Demonstrates how to listen to PersonalDAV EventBus events; disabled by default.",
+  "settings": []
 }

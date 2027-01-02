@@ -6,5 +6,13 @@
   "entry": "plugin.py",
   "enabled_by_default": false,
   "name_en": "MQTT Notification",
-  "description_en": "Publishes contact, calendar and settings changes as JSON messages to an MQTT Broker. Configure the Broker address in settings and enable the plugin. Requires the optional paho-mqtt dependency."
+  "description_en": "Publishes contact, calendar and settings changes as JSON messages to an MQTT Broker. Configure the Broker address in settings and enable the plugin. Requires the optional paho-mqtt dependency.",
+  "settings": [
+    "mqtt_broker",
+    "mqtt_port",
+    "mqtt_topic",
+    "mqtt_username",
+    "mqtt_password",
+    "mqtt_tls"
+  ]
 }

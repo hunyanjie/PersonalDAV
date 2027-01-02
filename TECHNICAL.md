@@ -286,7 +286,7 @@ Apple 配置二维码使用与附件 URL 鉴权相同的短时签名：`/api/app
 
 `tests/run_all.py` 现在依次执行：
 
-1. pytest 单元测试（192 项）
+1. pytest 单元测试（195 项）
 2. MCP 内部工具检查（80 个工具）
 3. MCP HTTP/SSE 端到端检查
 4. MCP 鉴权检查（401/403/200 + 审计日志）
@@ -2019,7 +2019,7 @@ python -m services.mcp_server --port 8100
 pytest tests/ -v -q
 ```
 
-### 测试结构（共 192 项，325 个子测试；不含 MCP/DAV/无头脚本）
+### 测试结构（共 195 项，325 个子测试；不含 MCP/DAV/无头脚本）
 
 | 文件 | 测试内容                                                                       |
 |------|----------------------------------------------------------------------------|
@@ -2036,7 +2036,8 @@ pytest tests/ -v -q
 | `test_pinyin_helper.py` | 中文姓名单姓/复姓/多音字姓氏/空格分隔/西文姓名转名字与姓氏拼音 (v3.5) |
 | `test_contact_dialog_raw.py` | 新建联系人可预览实时生成的 vCard，OCR 字段预填，一键拼音写入两个拼音框 (v3.5) |
 | `test_http_helpers.py` | 中文文件名 Content-Disposition 使用 RFC 5987，响应头可 latin-1 编码 (v3.5) |
-| `test_plugin_system.py` | 插件清单扫描、按需加载、启用状态持久化、事件订阅/卸载、故障隔离、路径越界拦截和热重载 (v4.0) |
+| `test_plugin_system.py` | 插件清单扫描、按需加载、启用状态持久化、事件订阅/卸载、故障隔离、路径越界拦截、热重载、警告/未读记录与重扫状态保留、插件设置键暴露 (v4.0) |
+| `test_log_i18n.py` | 英文界面日志翻译：扫描全部中文日志模板确保都有英文翻译、英文译文不含中文且占位符数量一致、登录日志动态格式翻译 (v4.0 新增) |
 | `test_plugin_integrations.py` | MQTT 负载格式、S3 只读 Provider 列表/读取与 VFS 自定义 Provider 根入口/注销 (v4.0) |
 | `test_backup_service.py` | 加密备份往返、未加密备份、指纹跳过未变化数据和保留数量清理 (v4.0) |
 | `test_vfs.py` | VFS 路径标准化、本地/远程 Provider、只读保护、根目录合并与自定义 Provider 注册 (v4.0) |

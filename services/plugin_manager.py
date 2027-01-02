@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from utils.event_bus import event_bus
+from utils.log_i18n import translate_log_message
 from utils.logger import logger
 
 _PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -89,11 +90,13 @@ class PluginRecord:
             "version": self.version,
             "description": self.description,
             "description_en": str(self.manifest.get("description_en") or ""),
+            "settings": list(self.manifest.get("settings") or []),
             "directory": str(self.directory),
             "enabled_by_default": self.enabled_by_default,
             "loaded": self.loaded,
             "error": self.error,
             "warning": self.warning,
+            "warning_en": translate_log_message(self.warning) if self.warning else "",
             "issues": [dict(item) for item in self.issues],
             "unread": self.unread_count(),
         }

@@ -1891,6 +1891,7 @@ class SettingsDialog(tk.Toplevel):
         record = mgr._records.get(plugin_id)
         if record is None:
             return None
+        from utils.log_i18n import translate_log_message
         issues = [
             {"level": str(i.get("level", "")), "message": str(i.get("message", "")),
              "time": str(i.get("time", ""))}
@@ -1898,6 +1899,8 @@ class SettingsDialog(tk.Toplevel):
         ]
         if record.error and not any(i["message"] == record.error for i in issues):
             issues.append({"level": "error", "message": record.error, "time": ""})
+        if get_language() == 'en':
+            issues = [{**i, "message": translate_log_message(i["message"])} for i in issues]
         mgr.mark_read(plugin_id)
         if self._plugin_records.get(plugin_id) is not None:
             self._plugin_records[plugin_id]["unread"] = 0
@@ -1912,10 +1915,44 @@ class SettingsDialog(tk.Toplevel):
         desc = str(manifest.get("description_en") or "") if en and manifest.get("description_en") else record.description
         win = tk.Toplevel(self)
         win.title(tr('plugin.detailTitle'))
-        win.geometry("700x420")
+        win.geometry("760x620")
         win.transient(self)
         header = f"{name} ({plugin_id}) v{record.version}\n{desc or tr('plugin.noDesc')}"
-        ttk.Label(win, text=header, wraplength=660, justify=tk.LEFT).pack(anchor="w", padx=12, pady=(12, 6))
+        ttk.Label(win, text=header, wraplength=700, justify=tk.LEFT).pack(anchor="w", padx=12, pady=(12, 6))
+
+        from services.settings_service import SettingsService
+        settings_svc = SettingsService()
+        setting_keys = list(manifest.get("settings") or [])
+        settings_frame = ttk.LabelFrame(win, text=tr('plugin.settingsTitle'))
+        settings_frame.pack(fill=tk.X, padx=12, pady=(0, 6))
+        field_rows = []
+        if setting_keys:
+            defs = {s.key: s for s in SIMPLE_SETTINGS}
+            for row_index, key in enumerate(setting_keys):
+                defn = defs.get(key)
+                label_key = 'setting.' + key
+                label_text = tr(label_key)
+                if label_text == label_key and defn is not None:
+                    label_text = defn.label
+                ttk.Label(settings_frame, text=label_text).grid(
+                    row=row_index, column=0, sticky="w", padx=(8, 4), pady=2)
+                if defn is not None and defn.widget_type == 'check':
+                    raw_val = str(settings_svc.get_setting(key, defn.db_default or '') or '')
+                    var = tk.BooleanVar(value=raw_val.lower() in ('1', 'true', 'yes', 'on'))
+                    ttk.Checkbutton(settings_frame, variable=var).grid(
+                        row=row_index, column=1, sticky="w", padx=4, pady=2)
+                    field_rows.append((key, var, 'check'))
+                else:
+                    default_val = defn.default if defn is not None else ''
+                    var = tk.StringVar(value=str(settings_svc.get_setting(key, default_val) or ''))
+                    ttk.Entry(settings_frame, textvariable=var, width=52).grid(
+                        row=row_index, column=1, sticky="ew", padx=4, pady=2)
+                    field_rows.append((key, var, 'entry'))
+            settings_frame.columnconfigure(1, weight=1)
+        else:
+            ttk.Label(settings_frame, text=tr('plugin.noSettings'), foreground="gray").pack(
+                anchor="w", padx=8, pady=4)
+
         cols = ("level", "time", "message")
         tree = ttk.Treeview(win, columns=cols, show="headings")
         for col, text, width in (
@@ -1936,7 +1973,25 @@ class SettingsDialog(tk.Toplevel):
             tree.insert('', tk.END, values=(level_text, item["time"], item["message"]))
         if not issues:
             ttk.Label(win, text=tr('plugin.noIssues'), foreground="gray").pack(anchor="w", padx=12)
-        ttk.Button(win, text=tr('plugin.close'), command=win.destroy).pack(pady=8)
+
+        def save_plugin_settings():
+            for key, var, kind in field_rows:
+                value = ("True" if var.get() else "False") if kind == "check" else str(var.get())
+                settings_svc.set_setting(key, value)
+            try:
+                if mgr.is_enabled(plugin_id):
+                    mgr.reload_plugin(plugin_id)
+            except Exception as exc:
+                messagebox.showerror(tr('plugin.title'), tr('plugin.reloadFailed', error=exc), parent=win)
+                return
+            self._refresh_plugins()
+            win.destroy()
+
+        btn_row = ttk.Frame(win)
+        btn_row.pack(fill=tk.X, pady=8)
+        if field_rows:
+            ttk.Button(btn_row, text=tr('plugin.saveSettings'), command=save_plugin_settings).pack(side=tk.LEFT, padx=12)
+        ttk.Button(btn_row, text=tr('plugin.close'), command=win.destroy).pack(side=tk.RIGHT, padx=12)
         self._plugin_detail_window = win
         return win
 

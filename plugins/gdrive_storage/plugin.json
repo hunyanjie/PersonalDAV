@@ -6,5 +6,10 @@
   "entry": "plugin.py",
   "enabled_by_default": false,
   "name_en": "Google Drive Storage",
-  "description_en": "Read-only browse and download of Google Drive files via VFS Provider, mounted at /@gdrive. Fill in OAuth client_id, client_secret and refresh_token in settings first."
+  "description_en": "Read-only browse and download of Google Drive files via VFS Provider, mounted at /@gdrive. Fill in OAuth client_id, client_secret and refresh_token in settings first.",
+  "settings": [
+    "gdrive_client_id",
+    "gdrive_client_secret",
+    "gdrive_refresh_token"
+  ]
 }

@@ -199,6 +199,17 @@ class TestPluginSystem(unittest.TestCase):
         manager.unload_plugin("needsconfig")
         self.assertEqual(manager._records["needsconfig"].warning, "")
 
+    def test_manifest_settings_keys_are_exposed(self):
+        _write_plugin(
+            self.tmp,
+            "configurable",
+            body="def on_load(ctx):\n    pass\n",
+            manifest_extra={"settings": ["mqtt_broker", "mqtt_tls"]},
+        )
+        manager = self._manager()
+        items = manager.list_plugins()
+        self.assertEqual(items[0]["settings"], ["mqtt_broker", "mqtt_tls"])
+
     def test_rescan_keeps_loaded_state_and_unread_issues(self):
         _write_plugin(
             self.tmp,

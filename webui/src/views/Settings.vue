@@ -376,7 +376,7 @@
                   <span class="plugin-desc">{{ (i18n.locale === 'en' ? (p.description_en || p.description) : p.description) || $t('set.noDesc') }}</span>
                   <span class="plugin-meta">ID: {{ p.id }} · {{ $t('set.pluginPath') }}{{ p.directory }}</span>
                   <span v-if="p.error" class="plugin-error">{{ $t('set.loadFailed') }}{{ p.error }}</span>
-                  <span v-else-if="p.warning" class="plugin-warning">{{ p.warning }}</span>
+                  <span v-else-if="p.warning" class="plugin-warning">{{ i18n.locale === 'en' && p.warning_en ? p.warning_en : p.warning }}</span>
                 </div>
                 <div class="plugin-actions">
                   <span class="status-tag" :class="{ off: !p.loaded }">
