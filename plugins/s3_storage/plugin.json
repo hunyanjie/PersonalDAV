@@ -1,0 +1,18 @@
+{
+  "id": "s3_storage",
+  "name": "S3 云存储",
+  "version": "0.1.0",
+  "description": "通过 VFS Provider 把 S3 兼容对象存储（AWS S3 / MinIO / 阿里云 OSS 等）挂载到 /@s3，只读浏览和下载。需要可选依赖 boto3。",
+  "entry": "plugin.py",
+  "enabled_by_default": false,
+  "name_en": "S3 Storage",
+  "description_en": "Mounts S3-compatible object storage (AWS S3 / MinIO / Aliyun OSS, etc.) at /@s3 via VFS Provider for read-only browsing and downloading. Requires the optional boto3 dependency.",
+  "settings": [
+    "s3_endpoint",
+    "s3_region",
+    "s3_access_key",
+    "s3_secret_key",
+    "s3_bucket",
+    "s3_prefix"
+  ]
+}

@@ -6,6 +6,7 @@ on:
       - master
       - '3.4'
       - '3.5'
+      - '4.0'
       - 'release/**'
     tags:
       - 'v*'
@@ -14,6 +15,7 @@ on:
       - master
       - '3.4'
       - '3.5'
+      - '4.0'
   workflow_dispatch:
     inputs:
       package:

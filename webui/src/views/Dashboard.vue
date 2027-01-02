@@ -28,11 +28,11 @@
               <div class="stat-detail">{{ diskDetail }}</div>
               <div class="stat-detail">{{ diskBreakdown }}</div>
               <div class="disk-legend">
-                <span><i class="disk-dot dot-used"></i>数据</span>
-                <span><i class="disk-dot dot-other"></i>其他</span>
-                <span><i class="disk-dot dot-free"></i>剩余</span>
+                <span><i class="disk-dot dot-used"></i>{{ $t('dash.data') }}</span>
+                <span><i class="disk-dot dot-other"></i>{{ $t('dash.other') }}</span>
+                <span><i class="disk-dot dot-free"></i>{{ $t('dash.free') }}</span>
               </div>
-              <div v-if="stats.disk_over_quota" class="stat-trend trend-down">已超过分配空间</div>
+              <div v-if="stats.disk_over_quota" class="stat-trend trend-down">{{ $t('dash.overQuota') }}</div>
               <div v-if="s.trend" class="stat-trend" :class="s.trend[0] === '+' ? 'trend-up' : 'trend-down'">{{ s.trend }}</div>
             </div>
           </template>
@@ -61,18 +61,18 @@
 
     <div class="system-grid">
       <div class="info-section glass">
-        <h3><Server :size="18" /> 系统概览</h3>
+        <h3><Server :size="18" /> {{ $t('dash.overview') }}</h3>
         <div class="info-list">
           <div class="info-item">
-            <span class="info-label">当前版本</span>
+            <span class="info-label">{{ $t('dash.version') }}</span>
             <span class="info-val tag">{{ stats.version }}</span>
           </div>
           <div class="info-item">
-            <span class="info-label">运行时长</span>
+            <span class="info-label">{{ $t('dash.uptime') }}</span>
             <span class="info-val">{{ uptime }}</span>
           </div>
           <div class="info-item">
-            <span class="info-label">健康状态</span>
+            <span class="info-label">{{ $t('dash.health') }}</span>
             <span class="info-val" :class="healthStatus.class">
               <ShieldCheck :size="14" /> {{ healthStatus.text }}
             </span>
@@ -82,11 +82,11 @@
 
       <div class="info-section welcome-card">
         <div class="welcome-content">
-          <h3>欢迎回来！</h3>
+          <h3>{{ $t('dash.welcome') }}</h3>
           <p>{{ welcomeMessage }}</p>
           <div class="welcome-actions">
             <router-link to="/files" class="btn-welcome">
-              立即开始管理 <ChevronRight :size="16" />
+              {{ $t('dash.start') }} <ChevronRight :size="16" />
             </router-link>
           </div>
         </div>
@@ -148,9 +148,9 @@ export default {
   },
   computed: {
     healthStatus() {
-      if (this._failCount >= 2) return { text: '服务器掉线', class: 'status-fail' }
-      if (this.health.status === 'ok') return { text: '正常运行', class: 'status-ok' }
-      return { text: '服务器异常', class: 'status-fail' }
+      if (this._failCount >= 2) return { text: this.$t('dash.offline'), class: 'status-fail' }
+      if (this.health.status === 'ok') return { text: this.$t('dash.healthy'), class: 'status-ok' }
+      return { text: this.$t('dash.abnormal'), class: 'status-fail' }
     },
     diskUsedRatio() {
       const total = Number(this.stats.disk_total_mb) || 0
@@ -180,53 +180,53 @@ export default {
       const used = Number(this.stats.disk_used_mb) || 0
       const total = Number(this.stats.disk_total_mb) || 0
       if (!total) return used.toFixed(1) + ' MB'
-      return `数据 ${used.toFixed(1)} / 容量 ${total.toFixed(1)} MB`
+      return this.$t('dash.diskDetail').replace('{used}', used.toFixed(1)).replace('{total}', total.toFixed(1))
     },
     diskBreakdown() {
       const other = Number(this.stats.disk_other_mb) || 0
       const free = Number(this.stats.disk_free_mb) || 0
-      return `其他 ${other.toFixed(1)} MB · 剩余 ${free.toFixed(1)} MB`
+      return this.$t('dash.diskBreak').replace('{other}', other.toFixed(1)).replace('{free}', free.toFixed(1))
     },
     welcomeMessage() {
       const proto = this.serverConfig?.server_protocol || 'http_https'
       const ssl = this.serverConfig?.ssl_enabled || false
-      if (proto === 'https_only') return 'PersonalDAV 为您的数字生活保驾护航。您的数据已通过 HTTPS 加密连接安全同步。'
-      if (proto === 'http_https' && ssl) return 'PersonalDAV 为您的数字生活保驾护航。您的数据已通过加密连接安全同步。'
-      return 'PersonalDAV 为您的数字生活保驾护航。您的数据通过 HTTP 连接同步。'
+      if (proto === 'https_only') return this.$t('dash.welcomeHttpsOnly')
+      if (proto === 'http_https' && ssl) return this.$t('dash.welcomeHttps')
+      return this.$t('dash.welcomeHttp')
     },
     uptime() {
       const s = Math.floor(this.stats.uptime || 0)
       const h = Math.floor(s / 3600)
       const m = Math.floor((s % 3600) / 60)
-      return `${h} 小时 ${m} 分钟`
+      return this.$t('dash.hoursMinutes').replace('{h}', h).replace('{m}', m)
     },
     resourceDefs() {
       const s = this.stats
       return [
-        { label: 'CPU', value: `${Number(s.cpu_percent || 0).toFixed(1)}%`, sub: '实时占用', icon: 'Cpu', bg: 'bg-blue' },
+        { label: 'CPU', value: `${Number(s.cpu_percent || 0).toFixed(1)}%`, sub: this.$t('dash.cpuSub'), icon: 'Cpu', bg: 'bg-blue' },
         {
-          label: '内存', value: `${Number(s.memory_percent || 0).toFixed(1)}%`,
+          label: this.$t('dash.memory'), value: `${Number(s.memory_percent || 0).toFixed(1)}%`,
           sub: `${Number(s.memory_used_mb || 0).toFixed(0)} / ${Number(s.memory_total_mb || 0).toFixed(0)} MB`,
           icon: 'MemoryStick', bg: 'bg-green',
         },
-        { label: '活跃会话', value: s.active_sessions || 0, sub: '最近 5 分钟', icon: 'Users', bg: 'bg-orange' },
+        { label: this.$t('dash.activeSessions'), value: s.active_sessions || 0, sub: this.$t('dash.last5'), icon: 'Users', bg: 'bg-orange' },
         {
-          label: '网络', value: `↓ ${Number(s.net_recv_kbps || 0).toFixed(0)} · ↑ ${Number(s.net_sent_kbps || 0).toFixed(0)} KB/s`,
-          sub: '当前速率', icon: 'Wifi', bg: 'bg-purple',
+          label: this.$t('dash.network'), value: `↓ ${Number(s.net_recv_kbps || 0).toFixed(0)} · ↑ ${Number(s.net_sent_kbps || 0).toFixed(0)} KB/s`,
+          sub: this.$t('dash.currentRate'), icon: 'Wifi', bg: 'bg-purple',
         },
         {
-          label: '请求', value: `${s.requests_per_minute || 0}/分钟`,
-          sub: `总计 ${s.requests_total || 0} · 失败 ${s.requests_failed || 0}`,
+          label: this.$t('dash.requests'), value: `${s.requests_per_minute || 0}${this.$t('dash.perMin')}`,
+          sub: this.$t('dash.totalFailed').replace('{total}', s.requests_total || 0).replace('{failed}', s.requests_failed || 0),
           icon: 'Activity', bg: 'bg-cyan',
         },
       ]
     },
     statDefs() {
       return [
-        { key: 'contacts_count', label: '联系人', icon: 'Users', bg: 'bg-blue', unit: '', trend: this.stats.trends?.contacts_count || '' },
-        { key: 'events_count', label: '日程事件', icon: 'CalendarDays', bg: 'bg-green', unit: '', trend: this.stats.trends?.events_count || '' },
-        { key: 'files_count', label: '存储文件', icon: 'FileText', bg: 'bg-orange', unit: '', trend: this.stats.trends?.files_count || '' },
-        { key: 'disk_used_mb', label: '空间占用', icon: 'HardDrive', bg: 'bg-purple', unit: ' MB', trend: this.stats.trends?.disk_used_mb || '' },
+        { key: 'contacts_count', label: this.$t('dash.contacts'), icon: 'Users', bg: 'bg-blue', unit: '', trend: this.stats.trends?.contacts_count || '' },
+        { key: 'events_count', label: this.$t('dash.events'), icon: 'CalendarDays', bg: 'bg-green', unit: '', trend: this.stats.trends?.events_count || '' },
+        { key: 'files_count', label: this.$t('dash.files'), icon: 'FileText', bg: 'bg-orange', unit: '', trend: this.stats.trends?.files_count || '' },
+        { key: 'disk_used_mb', label: this.$t('dash.disk'), icon: 'HardDrive', bg: 'bg-purple', unit: ' MB', trend: this.stats.trends?.disk_used_mb || '' },
       ]
     },
   },

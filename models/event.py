@@ -12,6 +12,7 @@ class EventModel:
     id: Optional[int] = None
     created_at: str = ""
     updated_at: str = ""
+    owner_id: str = ""
 
     def to_dict(self):
         return {

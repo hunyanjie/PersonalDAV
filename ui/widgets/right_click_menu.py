@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk
 from utils.logger import logger
@@ -9,17 +10,17 @@ class RightClickMenu:
     """
 
     ACTION_MAP = {
-        "undo": ("撤销 (Ctrl+Z)", "undo"),
-        "redo": ("重做 (Ctrl+Y)", "redo"),
-        "cut": ("剪切 (Ctrl+X)", "cut"),
-        "copy": ("复制 (Ctrl+C)", "copy"),
-        "paste": ("粘贴 (Ctrl+V)", "paste"),
-        "delete": ("删除 (Del)", "delete"),
-        "select_all": ("全选 (Ctrl+A)", "select_all"),
-        "edit": ("编辑选中", "_handle_edit"),
-        "delete_sel": ("删除选中", "_handle_delete"),
-        "export": ("导出选中", "_handle_export"),
-        "show_raw": ("查看原始数据", "_handle_show_raw"),
+        "undo": ("rc.undo", "undo"),
+        "redo": ("rc.redo", "redo"),
+        "cut": ("rc.cut", "cut"),
+        "copy": ("rc.copy", "copy"),
+        "paste": ("rc.paste", "paste"),
+        "delete": ("rc.delete", "delete"),
+        "select_all": ("rc.selectAll", "select_all"),
+        "edit": ("rc.edit", "_handle_edit"),
+        "delete_sel": ("rc.deleteSel", "_handle_delete"),
+        "export": ("rc.export", "_handle_export"),
+        "show_raw": ("rc.showRaw", "_handle_show_raw"),
     }
 
     DEFAULT_ACTIONS = {
@@ -49,7 +50,7 @@ class RightClickMenu:
         if isinstance(self.widget, (tk.Entry, tk.Text, ttk.Treeview)):
             self.widget.bind('<Button-3>', self.show_menu)
         else:
-            logger.error(f"右键菜单注册失败: 类型 {type(self.widget)} 暂不支持")
+            logger.error(tr('rc.registerFailed', type=type(self.widget)))
 
     def _build_menu(self):
         self.menu.delete(0, tk.END)
@@ -58,6 +59,8 @@ class RightClickMenu:
                 self.menu.add_separator()
                 continue
             label, method_name = self.ACTION_MAP.get(action_id, (action_id, None))
+            if isinstance(label, str) and label.startswith('rc.'):
+                label = tr(label)
             if method_name is None:
                 self.menu.add_command(label=label, command=lambda: None)
             else:

@@ -4,6 +4,7 @@ from ui.dialogs.contact_dialog import ContactDialog
 from ui.dialogs.webdav_import_dialog import WebDAVImportDialog
 from ui.widgets.right_click_menu import RightClickMenu
 from ui.tabs.base_tab import BaseTreeTab
+from ui.i18n import tr
 from tkinterdnd2 import DND_FILES
 import vobject
 import re
@@ -20,12 +21,12 @@ class ContactsTab(BaseTreeTab):
     COLUMNS = ("uid", "name", "email", "phone", "groups", "created_at", "updated_at")
     HEADINGS = {
         "uid": "ID",
-        "name": "姓名",
-        "email": "邮箱",
-        "phone": "电话",
-        "groups": "分组",
-        "created_at": "添加时间",
-        "updated_at": "修改时间"
+        "name": tr('contacts.col.name'),
+        "email": tr('contacts.col.email'),
+        "phone": tr('contacts.col.phone'),
+        "groups": tr('contacts.col.groups'),
+        "created_at": tr('contacts.col.created'),
+        "updated_at": tr('contacts.col.updated')
     }
 
     def __init__(self, parent, contact_service, app_root):
@@ -37,7 +38,8 @@ class ContactsTab(BaseTreeTab):
         self._tk_queue = queue.Queue()
 
         self.create_widgets()
-        self.refresh_contacts()
+        # 首次加载放到主窗口显示后执行，避免启动阶段争抢资源。
+        self.after(150, self.refresh_contacts)
         self.after(100, self._poll_tk_queue)
 
         # 订阅数据变更事件
@@ -54,23 +56,25 @@ class ContactsTab(BaseTreeTab):
         # 分组筛选
         filter_frame = ttk.Frame(self)
         filter_frame.pack(fill=tk.X, padx=10, pady=(0, 5))
-        ttk.Label(filter_frame, text="分组筛选:").pack(side=tk.LEFT, padx=(0, 5))
-        self._group_filter_var = tk.StringVar(value="全部")
+        ttk.Label(filter_frame, text=tr('contacts.filter')).pack(side=tk.LEFT, padx=(0, 5))
+        self._group_filter_var = tk.StringVar(value=tr('contacts.all'))
         self._group_filter_combo = ttk.Combobox(filter_frame, textvariable=self._group_filter_var,
-                                                  values=["全部"], state="readonly", width=18)
+                                                  values=[tr('contacts.all')], state="readonly", width=18)
         self._group_filter_combo.pack(side=tk.LEFT)
         self._group_filter_var.trace("w", lambda *a: self._apply_group_filter())
 
         # 列表框架
-        list_frame = ttk.LabelFrame(self, text="联系人列表")
+        list_frame = ttk.LabelFrame(self, text=tr('contacts.list'))
         list_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
         # 操作提示
-        hint_label = ttk.Label(list_frame, text="操作提示: 1) 点击复选框选择/取消 2) 表头复选框全选 3) 鼠标拖拽多选 4) 双击行编辑", foreground="blue")
+        hint_label = ttk.Label(list_frame, text=tr('contacts.hint'), foreground="blue", wraplength=900, justify=tk.LEFT)
         hint_label.pack(fill=tk.X, padx=5, pady=5)
 
         # 初始化 Treeview
         self.setup_treeview(list_frame, self.edit_contact)
+        for _col, _key in (("name", "contacts.col.name"), ("email", "contacts.col.email"), ("phone", "contacts.col.phone"), ("groups", "contacts.col.groups"), ("created_at", "contacts.col.created"), ("updated_at", "contacts.col.updated")):
+            self.tree.heading(_col, text=tr(_key))
 
         # 右键菜单
         RightClickMenu(self.tree)
@@ -79,43 +83,43 @@ class ContactsTab(BaseTreeTab):
         btn_frame = ttk.Frame(self)
         btn_frame.pack(fill=tk.X, padx=10, pady=5)
 
-        ttk.Button(btn_frame, text="添加联系人", command=self.add_contact).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="识别名片", command=self.ocr_business_card).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="编辑联系人", command=self.edit_contact).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="删除联系人", command=self.delete_contact).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="查看原始数据", command=self.show_raw).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('contacts.add'), command=self.add_contact).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('contacts.ocr'), command=self.ocr_business_card).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('contacts.edit'), command=self.edit_contact).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('contacts.delete'), command=self.delete_contact).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('contacts.raw'), command=self.show_raw).pack(side=tk.LEFT, padx=2)
 
         # 导入菜单
-        import_btn = ttk.Menubutton(btn_frame, text="导入数据")
+        import_btn = ttk.Menubutton(btn_frame, text=tr('contacts.import'))
         import_menu = tk.Menu(import_btn, tearoff=0)
-        import_menu.add_command(label="从文件导入...", command=self._import_file)
-        import_menu.add_command(label="从 URL 导入...", command=self._import_url)
-        import_menu.add_command(label="从剪切板导入", command=self._import_clipboard)
-        import_menu.add_command(label="粘贴文本导入...", command=self.show_text_import)
-        import_menu.add_command(label="WebDAV 导入...", command=self.import_webdav)
+        import_menu.add_command(label=tr('contacts.importFile'), command=self._import_file)
+        import_menu.add_command(label=tr('contacts.importUrl'), command=self._import_url)
+        import_menu.add_command(label=tr('contacts.importClipboard'), command=self._import_clipboard)
+        import_menu.add_command(label=tr('contacts.importText'), command=self.show_text_import)
+        import_menu.add_command(label=tr('contacts.importWebdav'), command=self.import_webdav)
         import_menu.add_separator()
-        import_menu.add_command(label="预览导入...", command=self.show_import_preview)
+        import_menu.add_command(label=tr('contacts.importPreview'), command=self.show_import_preview)
         import_btn.config(menu=import_menu)
         import_btn.pack(side=tk.LEFT, padx=2)
 
-        ttk.Button(btn_frame, text="导出选中", command=self.export_selected).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="同步", command=self._sync_contacts).pack(side=tk.LEFT, padx=2)
-        ttk.Button(btn_frame, text="刷新列表", command=self.refresh_contacts).pack(side=tk.RIGHT, padx=10)
+        ttk.Button(btn_frame, text=tr('contacts.export'), command=self.export_selected).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('contacts.sync'), command=self._sync_contacts).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text=tr('contacts.refresh'), command=self.refresh_contacts).pack(side=tk.RIGHT, padx=10)
 
     def _sync_contacts(self):
         from services.sync_service import SyncService
         svc = SyncService()
         if not svc.is_configured():
-            messagebox.showinfo("提示", "请先在设置中配置 Nextcloud 同步", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.syncConfig'), parent=self)
             return
         from ui.widgets.toast import Toast
-        Toast.show(self, "联系人同步开始...")
+        Toast.show(self, tr('contacts.syncStart'))
         try:
             pulled, pushed = svc.sync_contacts()
             self.refresh_contacts()
-            Toast.show(self, f"同步完成: 拉取 {pulled}, 推送 {pushed}")
+            Toast.show(self, tr('contacts.syncDone', pulled=pulled, pushed=pushed))
         except Exception as e:
-            messagebox.showerror("同步失败", str(e), parent=self)
+            messagebox.showerror(tr('contacts.syncFailed'), str(e), parent=self)
 
     def refresh_contacts(self):
         """刷新联系人列表（异步版本）。"""
@@ -144,10 +148,10 @@ class ContactsTab(BaseTreeTab):
             while True:
                 token, groups = self._tk_queue.get_nowait()
                 if self._cancel_token != token: continue
-                all_vals = ["全部"] + sorted(groups)
+                all_vals = [tr('contacts.all')] + sorted(groups)
                 self._group_filter_combo['values'] = all_vals
                 if self._group_filter_var.get() not in all_vals:
-                    self._group_filter_var.set("全部")
+                    self._group_filter_var.set(tr('contacts.all'))
                 self.apply_filter(getattr(self, 'search_var', None) and self.search_var.get().lower() or "")
                 self._after_refresh()
         except queue.Empty:
@@ -165,7 +169,7 @@ class ContactsTab(BaseTreeTab):
         for contact in self._all_raw:
             uid, name, emails, phones, gs, created_at, updated_at = contact
             match = not query or any(query in str(v).lower() for v in contact)
-            if match and (selected_group == "全部" or (gs and selected_group in gs.split(';'))):
+            if match and (selected_group == tr('contacts.all') or (gs and selected_group in gs.split(';'))):
                 disp_emails = emails.replace(";", "; ") if emails else ""
                 disp_phones = phones.replace(";", "; ") if phones else ""
                 self._all_data.append((" ", uid, name, disp_emails, disp_phones, gs, created_at, updated_at))
@@ -179,24 +183,23 @@ class ContactsTab(BaseTreeTab):
 
         if SettingsService().get_setting("ocr_enabled", "False") != "True":
             messagebox.showinfo(
-                "名片识别未启用",
-                "请先在 设置 → 基本设置 中开启「启用名片识别」。",
+                tr('contacts.ocrDisabledTitle'),
+                tr('contacts.ocrDisabledMsg'),
                 parent=self,
             )
             return
 
         if not OcrService.dependency_available():
             messagebox.showinfo(
-                "需要安装 OCR 依赖",
-                "名片识别需要可选依赖。请在项目目录执行：\n\n"
-                "pip install -e \".[ocr]\"\n\n安装后重新启动 PersonalDAV。",
+                tr('contacts.ocrDepsTitle'),
+                tr('contacts.ocrDepsMsg'),
                 parent=self,
             )
             return
 
         path = filedialog.askopenfilename(
-            title="选择名片图片",
-            filetypes=[("图片文件", "*.jpg *.jpeg *.png *.bmp *.webp")],
+            title=tr('contacts.ocrPickTitle'),
+            filetypes=[(tr('contacts.imageFiles'), '*.jpg *.jpeg *.png *.bmp *.webp')],
             parent=self,
         )
         if not path:
@@ -205,10 +208,10 @@ class ContactsTab(BaseTreeTab):
             with open(path, "rb") as fp:
                 image_bytes = fp.read()
         except OSError as exc:
-            messagebox.showerror("读取失败", f"无法读取图片：\n{exc}", parent=self)
+            messagebox.showerror(tr('contacts.readFailed'), tr('contacts.readImageFailed', error=exc), parent=self)
             return
 
-        Toast.show(self, "正在识别名片...")
+        Toast.show(self, tr('contacts.recognizing'))
 
         def _worker():
             try:
@@ -216,7 +219,7 @@ class ContactsTab(BaseTreeTab):
                 fields = result.get("fields") or {}
                 self.after(0, lambda: self._open_ocr_contact(fields))
             except Exception as exc:
-                self.after(0, lambda: messagebox.showerror("识别失败", str(exc), parent=self))
+                self.after(0, lambda: messagebox.showerror(tr('contacts.ocrFailed'), str(exc), parent=self))
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -243,12 +246,12 @@ class ContactsTab(BaseTreeTab):
     def edit_contact(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选择要编辑的联系人", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.selectEdit'), parent=self)
             return
         uid = uids[0]
         data = self.db.get_by_uid(uid)
         if not data:
-            messagebox.showinfo("提示", "未找到该联系人的数据，请刷新列表后重试", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.contactDataMissing'), parent=self)
             return
         if data:
             try:
@@ -281,10 +284,10 @@ class ContactsTab(BaseTreeTab):
     def delete_contact(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选择要删除的联系人", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.selectDelete'), parent=self)
             return
         from ui.dialogs.confirm_dialog import ConfirmDialog
-        if ConfirmDialog.ask(self, "确认", f"确定删除选中的 {len(uids)} 个联系人吗？"):
+        if ConfirmDialog.ask(self, tr('contacts.confirm'), tr('contacts.deleteConfirm', n=len(uids))):
             for uid in uids:
                 self.db.delete(uid)
             self.refresh_contacts()
@@ -296,15 +299,15 @@ class ContactsTab(BaseTreeTab):
     def show_raw(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选中要查看原始数据的联系人", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.selectRaw'), parent=self)
             return
         raws = self.db.get_selected_raw(uids)
         data = ''.join(raws) if len(uids) > 1 else (raws[0] if raws else "")
         if not data:
-            messagebox.showinfo("提示", "未找到所选联系人的原始数据", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.rawMissing'), parent=self)
             return
         if data:
-            win = tk.Toplevel(self); win.title("原始数据")
+            win = tk.Toplevel(self); win.title(tr('contacts.rawTitle'))
             from utils.window_utils import center_window; center_window(win, self)
             sb_v = ttk.Scrollbar(win, orient=tk.VERTICAL)
             txt = tk.Text(win, wrap=tk.CHAR, yscrollcommand=sb_v.set)
@@ -315,7 +318,7 @@ class ContactsTab(BaseTreeTab):
             txt.insert(tk.END, data); txt.config(state=tk.DISABLED)
 
     def import_webdav(self):
-        dialog = WebDAVImportDialog(self, "从 WebDAV 导入联系人", self.db.add_contact)
+        dialog = WebDAVImportDialog(self, tr('contacts.webdavTitle'), self.db.add_contact)
         self.wait_window(dialog)
 
     def _import_add_item(self, raw, force=False, publish=True):
@@ -334,17 +337,17 @@ class ContactsTab(BaseTreeTab):
             try:
                 vobj = vobject.readOne(v)
                 uid = vobj.uid.value if hasattr(vobj, 'uid') else ""
-                fn = vobj.fn.value if hasattr(vobj, 'fn') else "(无姓名)"
+                fn = vobj.fn.value if hasattr(vobj, 'fn') else tr('contacts.noName')
                 existing = self.db.get_by_uid(uid) is not None
                 items.append({"uid": uid, "title": fn, "raw": v, "is_new": not existing, "has_dup": False})
             except Exception:
-                items.append({"uid": "?", "title": "(解析失败)", "raw": v, "is_new": True, "has_dup": False})
+                items.append({"uid": "?", "title": tr('contacts.parseFailed'), "raw": v, "is_new": True, "has_dup": False})
         return items
 
     def export_selected(self):
         uids = list(self._selected_uids)
         if not uids:
-            messagebox.showinfo("提示", "请先选择要导出的联系人", parent=self)
+            messagebox.showinfo(tr('contacts.prompt'), tr('contacts.selectExport'), parent=self)
             return
         vcards = self.db.get_selected_raw(uids)
 
@@ -362,7 +365,7 @@ class ContactsTab(BaseTreeTab):
 
         path = filedialog.asksaveasfilename(
             defaultextension=".vcf",
-            filetypes=[("vCard", "*.vcf"), ("所有文件", "*.*")],
+            filetypes=[("vCard", "*.vcf"), (tr('contacts.allFiles'), '*.*')],
             initialfile=initial
         )
         if path:
@@ -372,4 +375,4 @@ class ContactsTab(BaseTreeTab):
             content = "".join(vcards)
             with open(path, 'w', encoding='utf-8') as f: f.write(content)
             from ui.widgets.toast import Toast
-            Toast.show(self, f"成功导出 {len(vcards)} 个联系人")
+            Toast.show(self, tr('contacts.exported', n=len(vcards)))

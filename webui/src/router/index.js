@@ -9,6 +9,8 @@ import Schedule from '../views/Schedule.vue'
 import CalendarEventEdit from '../views/CalendarEventEdit.vue'
 import Files from '../views/Files.vue'
 import Settings from '../views/Settings.vue'
+import UsersView from '../views/Users.vue'
+import Security from '../views/Security.vue'
 
 const routes = [
   { path: '/login', component: Login },
@@ -16,16 +18,18 @@ const routes = [
     path: '/',
     component: AppLayout,
     children: [
-      { path: '', component: Dashboard, meta: { title: '概览' } },
-      { path: 'contacts', component: ContactsList, meta: { title: '联系人' } },
-      { path: 'contacts/new', component: ContactEdit, meta: { title: '新建联系人' } },
-      { path: 'contacts/:uid/edit', component: ContactEdit, meta: { title: '编辑联系人' } },
-      { path: 'calendar', component: Calendar, meta: { title: '月视图' } },
-      { path: 'calendar/schedule', component: Schedule, meta: { title: '日程视图' } },
-      { path: 'calendar/new', component: CalendarEventEdit, meta: { title: '新建事件' } },
-      { path: 'calendar/:uid/edit', component: CalendarEventEdit, meta: { title: '编辑事件' } },
-      { path: 'files', component: Files, meta: { title: '文件' } },
-      { path: 'settings', component: Settings, meta: { title: '设置' } },
+      { path: '', component: Dashboard, meta: { titleKey: 'route.dashboard' } },
+      { path: 'contacts', component: ContactsList, meta: { titleKey: 'route.contacts' } },
+      { path: 'contacts/new', component: ContactEdit, meta: { titleKey: 'route.contactNew' } },
+      { path: 'contacts/:uid/edit', component: ContactEdit, meta: { titleKey: 'route.contactEdit' } },
+      { path: 'calendar', component: Calendar, meta: { titleKey: 'route.calendar' } },
+      { path: 'calendar/schedule', component: Schedule, meta: { titleKey: 'route.schedule' } },
+      { path: 'calendar/new', component: CalendarEventEdit, meta: { titleKey: 'route.eventNew' } },
+      { path: 'calendar/:uid/edit', component: CalendarEventEdit, meta: { titleKey: 'route.eventEdit' } },
+      { path: 'files', component: Files, meta: { titleKey: 'route.files' } },
+      { path: 'settings', component: Settings, meta: { titleKey: 'route.settings' } },
+      { path: 'users', component: UsersView, meta: { titleKey: 'route.users' } },
+      { path: 'security', component: Security, meta: { titleKey: 'route.security' } },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   },

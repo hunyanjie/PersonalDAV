@@ -25,6 +25,23 @@ class EventBus:
 
         self._subscribers[event_type].add(ref)
 
+    def unsubscribe(self, event_type: str, callback: Any) -> bool:
+        """移除指定事件的订阅者；用于插件卸载和热重载。"""
+        subscribers = self._subscribers.get(event_type)
+        if not subscribers:
+            return False
+        removed = False
+        for ref in list(subscribers):
+            target = ref()
+            if target is callback:
+                subscribers.discard(ref)
+                removed = True
+            elif target is None:
+                subscribers.discard(ref)
+        if not subscribers:
+            self._subscribers.pop(event_type, None)
+        return removed
+
     def publish(self, event_type: str, *args: Any, **kwargs: Any) -> None:
         if event_type in self._subscribers:
             dead_refs: set[Any] = set()

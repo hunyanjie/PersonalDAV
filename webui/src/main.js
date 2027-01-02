@@ -6,6 +6,9 @@ import { showToast } from './utils/toast.js'
 import { showConfirm } from './utils/confirm.js'
 import { showPrompt } from './utils/prompt.js'
 import './theme.css'
+import { applySavedLocale, t, translateText, i18nState, setDevMode } from './i18n.js'
+
+applySavedLocale()
 
 window.showToast = showToast
 window.showConfirm = showConfirm
@@ -25,7 +28,17 @@ function applySavedTheme() {
 }
 applySavedTheme()
 
-createApp(App).use(router).mount('#app')
+const app = createApp(App)
+app.mixin({ methods: { $t: t, $tr: translateText } })
+app.use(router).mount('#app')
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.altKey && e.shiftKey && e.key.toLowerCase() === 'd') {
+    e.preventDefault()
+    setDevMode(!i18nState.devMode)
+    window.showToast(i18nState.devMode ? 'Developer mode enabled' : 'Developer mode disabled', 'success')
+  }
+})
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

@@ -32,7 +32,21 @@ def main():
     app = create_app(cfg)
 
     with TestClient(app, client=("127.0.0.1", 50000)) as client:
-        r = client.get("/api/health")
+        from services.auth_service import AuthService
+        check("环境变量初始化管理员密码", AuthService().is_enabled())
+
+        # v4.0：环境变量会同时创建首位管理员账户，因此无头模式也走多用户登录。
+        from services.user_service import UserService
+        admin = UserService().get_admin()
+        check("环境变量创建首位管理员", bool(admin and admin.get("username") == "admin"), str(admin.get("username") if admin else None))
+        login = client.post(
+            "/api/auth/token",
+            json={"username": admin["username"] if admin else "admin", "password": "headless-test-pass"},
+        )
+        check("环境变量密码可登录", login.status_code == 200, f"status={login.status_code}")
+        headers = {"Authorization": f"Bearer {login.json()['token']}"} if login.status_code == 200 else {}
+
+        r = client.get("/api/health", headers=headers)
         check("健康检查 200", r.status_code == 200, f"status={r.status_code}")
         data = r.json()
         check("临时数据库为空", data.get("contacts_count") == 0 and data.get("events_count") == 0, str(data))
@@ -40,11 +54,6 @@ def main():
 
         from services.settings_service import SettingsService
         check("data_dir 已生效", SettingsService().get_setting("data_dir") == data_dir, data_dir)
-
-        from services.auth_service import AuthService
-        check("环境变量初始化管理员密码", AuthService().is_enabled())
-        login = client.post("/api/auth/token", json={"password": "headless-test-pass"})
-        check("环境变量密码可登录", login.status_code == 200, f"status={login.status_code}")
 
         from services.file_mount_service import FileMountService
         mounts = FileMountService().get_mounts()
@@ -59,18 +68,21 @@ def main():
         # 新建数据库必须成功创建 FTS5，且联系人/日程都能搜到。
         from services.contact_service import ContactService
         from services.event_service import EventService
-        ContactService().add_contact(
-            "BEGIN:VCARD\nVERSION:3.0\nUID:fts-headless-c\nFN:FTS 无头测试\nEND:VCARD",
-            publish=False,
-        )
-        EventService().add_event(
-            "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\nBEGIN:VEVENT\n"
-            "UID:fts-headless-e\nSUMMARY:FTS 无头会议\nDTSTART:20260601T000000\n"
-            "DTEND:20260601T010000\nEND:VEVENT\nEND:VCALENDAR",
-            publish=False,
-        )
-        check("联系人 FTS 搜索", len(ContactService().search("无头测试")) > 0)
-        check("日程 FTS 搜索", len(EventService().search("无头会议")) > 0)
+        from services.user_context import user_context
+        owner = admin["id"] if admin else None
+        with user_context(owner):
+            ContactService().add_contact(
+                "BEGIN:VCARD\nVERSION:3.0\nUID:fts-headless-c\nFN:FTS 无头测试\nEND:VCARD",
+                publish=False,
+            )
+            EventService().add_event(
+                "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\nBEGIN:VEVENT\n"
+                "UID:fts-headless-e\nSUMMARY:FTS 无头会议\nDTSTART:20260601T000000\n"
+                "DTEND:20260601T010000\nEND:VEVENT\nEND:VCALENDAR",
+                publish=False,
+            )
+            check("联系人 FTS 搜索", len(ContactService().search("无头测试")) > 0)
+            check("日程 FTS 搜索", len(EventService().search("无头会议")) > 0)
 
     print("\n" + "=" * 40)
     if errors:

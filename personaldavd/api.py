@@ -289,7 +289,34 @@ async def get_token(body: AuthTokenRequest, request: Request):
             await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", "浏览器指纹被拒绝", user_agent=ua, fingerprint=fp)
             raise HTTPException(403, "浏览器指纹被拒绝")
 
-    # IP 本机免密或未设密码时直接放行
+    from services.user_service import UserService
+    user_svc = UserService()
+    if user_svc.is_multi_user_enabled():
+        user = None
+        if body.username.strip():
+            user = await asyncio.to_thread(user_svc.verify_credentials, body.username, body.password)
+        else:
+            # 兼容旧客户端：未填用户名时允许用全局主密码登录首位管理员。
+            if await asyncio.to_thread(svc.verify_password, body.password):
+                user = user_svc.get_admin()
+        if not user:
+            await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", "用户名或密码错误", user_agent=ua, fingerprint=fp)
+            raise HTTPException(401, "用户名或密码错误")
+        if user_svc.mfa_status(user["id"]).get("enabled"):
+            if not user_svc.verify_mfa_code(user["id"], body.totp_code):
+                await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", f"双重验证失败: {user['username']}", user_agent=ua, fingerprint=fp)
+                raise HTTPException(401, "需要双重验证码或验证码错误")
+        scopes = sorted(user_svc.role_scopes(user["role"]))
+        from services.api_token_service import ApiTokenService
+        token = ApiTokenService().create_token(
+            scopes,
+            note=f"WebUI session: {user['username']}",
+            user_id=user["id"],
+        )["token"]
+        await asyncio.to_thread(svc.log_auth, True, client_ip, "WebUI", f"用户登录成功: {user['username']}", user_agent=ua, fingerprint=fp)
+        return AuthTokenOut(token=token, scopes=scopes, username=user["username"], role=user["role"])
+
+    # 单用户模式：IP 本机免密或未设密码时直接放行
     bypass = await asyncio.to_thread(svc.ip_bypasses_auth, client_ip)
     pw_not_required = await asyncio.to_thread(svc.is_password_required)
     if bypass or not pw_not_required:
@@ -833,8 +860,12 @@ async def trash_purge(days: int = Query(30), token: str = Depends(get_current_to
     return {"purged": True}
 
 @api_router.get("/auth/tokens", summary="列出 API 令牌（不含原始令牌）")
-async def list_api_tokens(token: str = Depends(get_current_token)):
-    return ApiTokenService().list_tokens()
+async def list_api_tokens(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    svc = UserService()
+    ctx = get_auth_context(request)
+    user_id = ctx.user_id if (svc.is_multi_user_enabled() and ctx) else None
+    return ApiTokenService().list_tokens(user_id=user_id)
 
 @api_router.post("/auth/tokens", summary="创建 API 令牌")
 async def create_api_token(body: dict, request: Request, token: str = Depends(get_current_token)):
@@ -860,19 +891,388 @@ async def create_api_token(body: dict, request: Request, token: str = Depends(ge
     scopes = list(dict.fromkeys(scopes))
     note = body.get("note", "")
     expires_at = body.get("expires_at", "")
-    result = ApiTokenService().create_token(scopes, note, expires_at)
+    from services.user_service import UserService
+    us = UserService()
+    user_id = ctx.user_id if us.is_multi_user_enabled() else ""
+    if us.is_multi_user_enabled() and not user_id:
+        raise HTTPException(401, "当前令牌没有绑定用户")
+    result = ApiTokenService().create_token(scopes, note, expires_at, user_id=user_id or "")
     return result
 
 @api_router.delete("/auth/tokens/{token_id}", summary="删除 API 令牌")
-async def delete_api_token(token_id: str, token: str = Depends(get_current_token)):
-    ApiTokenService().delete_token(token_id)
+async def delete_api_token(token_id: str, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    us = UserService()
+    ctx = get_auth_context(request)
+    user_id = ctx.user_id if (us.is_multi_user_enabled() and ctx) else None
+    ApiTokenService().delete_token(token_id, user_id=user_id)
     return {"deleted": True}
 
 @api_router.put("/auth/tokens/{token_id}/note", summary="更新 API 令牌备注")
-async def update_api_token_note(token_id: str, body: dict, token: str = Depends(get_current_token)):
+async def update_api_token_note(token_id: str, body: dict, request: Request, token: str = Depends(get_current_token)):
     note = body.get("note", "")
-    ApiTokenService().update_token_note(token_id, note)
+    from services.user_service import UserService
+    us = UserService()
+    ctx = get_auth_context(request)
+    user_id = ctx.user_id if (us.is_multi_user_enabled() and ctx) else None
+    ApiTokenService().update_token_note(token_id, note, user_id=user_id)
     return {"updated": True}
+
+
+@api_router.get("/users", summary="列出用户（多用户模式）")
+async def list_users(token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    return UserService().list_users()
+
+
+@api_router.post("/users", summary="创建用户（多用户模式）")
+async def create_user(body: dict, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    try:
+        user = UserService().create_user(
+            username=str(body.get("username", "")),
+            password=str(body.get("password", "")),
+            role=str(body.get("role", "viewer")),
+            display_name=str(body.get("display_name", "")),
+            quota_mb=body.get("quota_mb"),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return user
+
+
+@api_router.put("/users/{user_id}", summary="更新用户（多角色/密码/空间）")
+async def update_user(user_id: str, body: dict, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    fields = {k: body[k] for k in ("display_name", "role", "password", "is_active", "quota_mb") if k in body}
+    try:
+        return UserService().update_user(user_id, **fields)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@api_router.delete("/users/{user_id}", summary="删除用户")
+async def delete_user(user_id: str, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    try:
+        ok = UserService().delete_user(user_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    if not ok:
+        raise HTTPException(404, "用户不存在")
+    return {"deleted": True}
+
+
+@api_router.post("/users/{user_id}/reset-mfa", summary="管理员重置用户的双重验证与通行密钥")
+async def reset_user_mfa(user_id: str, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    try:
+        return await asyncio.to_thread(UserService().reset_mfa, user_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@api_router.post("/auth/password", summary="当前用户修改自己的密码")
+async def change_own_password(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    ctx = get_auth_context(request)
+    if not ctx or not ctx.user_id:
+        raise HTTPException(400, "单用户模式请在设置中修改访问密码")
+    try:
+        await asyncio.to_thread(
+            UserService().change_password,
+            ctx.user_id,
+            str(body.get("old_password") or ""),
+            str(body.get("new_password") or ""),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"changed": True}
+
+
+def _require_mfa_user(request: Request) -> str:
+    ctx = get_auth_context(request)
+    if not ctx or not ctx.user_id:
+        raise HTTPException(400, "仅多用户模式支持双重验证")
+    return ctx.user_id
+
+
+@api_router.get("/backup/status", summary="自动备份状态与历史备份文件")
+async def backup_status(token: str = Depends(get_current_token)):
+    from services.backup_service import BackupService
+    return await asyncio.to_thread(BackupService.status)
+
+
+@api_router.post("/backup/run", summary="立即执行一次加密备份")
+async def backup_run(token: str = Depends(get_current_token)):
+    from services.backup_service import BackupService
+    return await asyncio.to_thread(BackupService.run_backup, "manual")
+
+
+@api_router.post("/backup/restore", summary="从备份文件恢复数据库和附件")
+async def backup_restore(body: dict, token: str = Depends(get_current_token)):
+    from services.backup_service import BackupService
+    try:
+        return await asyncio.to_thread(
+            BackupService.restore,
+            str(body.get("file") or ""),
+            str(body.get("password") or ""),
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@api_router.get("/plugins", summary="列出插件及加载状态")
+async def list_plugins(token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, _enabled_ids_from_settings
+    mgr = get_plugin_manager()
+    enabled_ids = _enabled_ids_from_settings()
+    plugins = []
+    for item in await asyncio.to_thread(mgr.list_plugins):
+        entry = dict(item)
+        entry["enabled"] = bool(entry.get("enabled_by_default") or entry["id"] in enabled_ids)
+        plugins.append(entry)
+    return {"plugins": plugins}
+
+
+@api_router.post("/plugins/{plugin_id}/enable", summary="启用插件")
+async def enable_plugin(plugin_id: str, token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, PluginError
+    try:
+        record = await asyncio.to_thread(get_plugin_manager().set_enabled, plugin_id, True)
+    except PluginError as exc:
+        raise HTTPException(404, str(exc))
+    result = record.to_dict()
+    result["enabled"] = True
+    return {"plugin": result}
+
+
+@api_router.post("/plugins/{plugin_id}/disable", summary="停用插件")
+async def disable_plugin(plugin_id: str, token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, PluginError
+    try:
+        record = await asyncio.to_thread(get_plugin_manager().set_enabled, plugin_id, False)
+    except PluginError as exc:
+        raise HTTPException(404, str(exc))
+    result = record.to_dict()
+    result["enabled"] = False
+    return {"plugin": result}
+
+
+@api_router.post("/plugins/{plugin_id}/reload", summary="重新加载插件")
+async def reload_plugin(plugin_id: str, token: str = Depends(get_current_token)):
+    from services.plugin_manager import get_plugin_manager, PluginError
+    mgr = get_plugin_manager()
+    try:
+        await asyncio.to_thread(mgr.scan)
+        if not any(p.get("id") == plugin_id for p in mgr.list_plugins()):
+            raise PluginError(f"插件不存在: {plugin_id}")
+        record = await asyncio.to_thread(mgr.reload_plugin, plugin_id)
+    except PluginError as exc:
+        raise HTTPException(404, str(exc))
+    result = record.to_dict()
+    result["enabled"] = mgr.is_enabled(plugin_id)
+    return {"plugin": result}
+
+
+@api_router.get("/auth/setup/status", summary="首次启动是否需要创建管理员账户")
+async def auth_setup_status():
+    from services.user_service import UserService
+    from services.settings_service import SettingsService
+    has_users = await asyncio.to_thread(UserService().has_users)
+    skipped = SettingsService().get_setting("web_admin_setup_skipped", "False") == "True"
+    return {"needs_setup": (not has_users) and (not skipped), "has_users": has_users}
+
+
+@api_router.post("/auth/setup/admin", summary="首次启动创建管理员账户")
+async def auth_setup_admin(body: dict):
+    from services.user_service import UserService
+    try:
+        user = await asyncio.to_thread(
+            UserService().create_first_admin,
+            str(body.get("username") or ""),
+            str(body.get("password") or ""),
+            str(body.get("display_name") or "管理员"),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"created": True, "username": user["username"], "role": user["role"]}
+
+
+@api_router.post("/auth/setup/skip", summary="暂不创建管理员（保持单用户模式）")
+async def auth_setup_skip():
+    from services.user_service import UserService
+    from services.settings_service import SettingsService
+    if await asyncio.to_thread(UserService().has_users):
+        raise HTTPException(400, "管理员账户已存在")
+    SettingsService().set_setting("web_admin_setup_skipped", "True")
+    return {"skipped": True}
+
+
+@api_router.get("/auth/me", summary="当前登录用户信息")
+async def auth_me(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    ctx = get_auth_context(request)
+    if not ctx:
+        return {"username": "", "role": "", "user_id": "", "single_user": True}
+    username = ctx.username or ctx.auth_type
+    role = ctx.role or ""
+    if not ctx.user_id:
+        # 单用户/豁免模式，返回占位身份便于前端显示
+        return {
+            "username": "管理员" if ctx.auth_type in ("bypass", "mcp", "basic") else "",
+            "role": "admin",
+            "user_id": "",
+            "single_user": True,
+        }
+    return {
+        "username": username,
+        "role": role,
+        "user_id": ctx.user_id,
+        "single_user": not UserService().is_multi_user_enabled(),
+    }
+
+
+@api_router.get("/auth/mfa/status", summary="当前用户双重验证状态")
+async def mfa_status(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    return UserService().mfa_status(_require_mfa_user(request))
+
+
+@api_router.post("/auth/mfa/setup", summary="生成 TOTP 双重验证密钥")
+async def mfa_setup(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    from services.totp import qr_data_url
+    user_id = _require_mfa_user(request)
+    try:
+        result = UserService().setup_totp(user_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    try:
+        result["qr_data_url"] = qr_data_url(result["uri"])
+    except Exception:
+        result["qr_data_url"] = ""
+    return result
+
+
+@api_router.post("/auth/mfa/enable", summary="验证并开启双重验证，返回一次性恢复码")
+async def mfa_enable(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    user_id = _require_mfa_user(request)
+    try:
+        codes = UserService().enable_totp(user_id, str(body.get("code", "")))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"enabled": True, "recovery_codes": codes}
+
+
+@api_router.post("/auth/mfa/disable", summary="关闭双重验证（需要当前密码）")
+async def mfa_disable(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    user_id = _require_mfa_user(request)
+    try:
+        UserService().disable_totp(user_id, str(body.get("password", "")))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"enabled": False}
+
+
+# ── WebAuthn 通行密钥（v4.0） ──
+
+@api_router.get("/auth/webauthn/credentials", summary="列出当前用户的通行密钥")
+async def list_webauthn_credentials(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    return {"credentials": UserService().list_webauthn(_require_mfa_user(request))}
+
+
+@api_router.post("/auth/webauthn/register/options", summary="获取通行密钥注册选项")
+async def webauthn_register_options(request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    user_id = _require_mfa_user(request)
+    user = UserService().get_user(user_id)
+    if not user:
+        raise HTTPException(404, "用户不存在")
+    rp_id, origin = wa.rp_and_origin(dict(request.headers))
+    return wa.registration_options(user, rp_id, origin, UserService().webauthn_credential_ids(user_id))
+
+
+@api_router.post("/auth/webauthn/register/verify", summary="验证并保存通行密钥")
+async def webauthn_register_verify(body: dict, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    user_id = _require_mfa_user(request)
+    credential = body.get("credential") or {}
+    name = str(body.get("name") or "通行密钥")[:60]
+    try:
+        verified = await asyncio.to_thread(wa.verify_registration, credential, user_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    saved = UserService().add_webauthn(
+        user_id, name, verified["credential_id"], verified["public_key"],
+        verified["sign_count"], verified["transports"],
+    )
+    return {"credential": saved}
+
+
+@api_router.delete("/auth/webauthn/credentials/{credential_id}", summary="删除通行密钥")
+async def delete_webauthn_credential(credential_id: str, request: Request, token: str = Depends(get_current_token)):
+    from services.user_service import UserService
+    if not UserService().delete_webauthn(_require_mfa_user(request), credential_id):
+        raise HTTPException(404, "通行密钥不存在")
+    return {"deleted": True}
+
+
+@api_router.post("/auth/webauthn/login/options", summary="获取通行密钥登录选项")
+async def webauthn_login_options(body: dict, request: Request):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    username = str(body.get("username") or "").strip()
+    user = UserService().get_by_username(username) if username else None
+    if not user or not user.get("is_active"):
+        raise HTTPException(401, "用户不存在或已停用")
+    cred_ids = UserService().webauthn_credential_ids(user["id"])
+    if not cred_ids:
+        raise HTTPException(400, "该账户尚未添加通行密钥")
+    rp_id, origin = wa.rp_and_origin(dict(request.headers))
+    return wa.login_options(user, rp_id, origin, cred_ids)
+
+
+@api_router.post("/auth/webauthn/login/verify", response_model=AuthTokenOut, summary="验证通行密钥并登录")
+async def webauthn_login_verify(body: dict, request: Request):
+    from services.user_service import UserService
+    from services import webauthn as wa
+    svc = AuthService()
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    ua = request.headers.get("user-agent", "")
+    username = str(body.get("username") or "").strip()
+    credential = body.get("credential") or {}
+    user = UserService().get_by_username(username) if username else None
+    if not user or not user.get("is_active"):
+        raise HTTPException(401, "用户不存在或已停用")
+    raw_id = str((credential.get("id") or credential.get("rawId") or ""))
+    stored = UserService().get_webauthn_for_user(raw_id, user["id"])
+    if not stored:
+        await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", f"通行密钥不存在: {username}", user_agent=ua)
+        raise HTTPException(401, "通行密钥不存在")
+    try:
+        result = await asyncio.to_thread(
+            wa.verify_assertion, credential, stored["public_key"], stored["sign_count"], user["id"]
+        )
+    except ValueError as exc:
+        await asyncio.to_thread(svc.log_auth, False, client_ip, "WebUI", f"通行密钥验证失败: {username}", user_agent=ua)
+        raise HTTPException(401, str(exc))
+    UserService().update_webauthn_sign_count(raw_id, result["sign_count"])
+    scopes = sorted(UserService().role_scopes(user["role"]))
+    from services.api_token_service import ApiTokenService
+    token = ApiTokenService().create_token(
+        scopes, note=f"WebUI session: {user['username']}", user_id=user["id"],
+    )["token"]
+    await asyncio.to_thread(svc.log_auth, True, client_ip, "WebUI", f"通行密钥登录成功: {username}", user_agent=ua)
+    return AuthTokenOut(token=token, scopes=scopes, username=user["username"], role=user["role"])
+
 
 def _apple_request_origin(request: Request) -> tuple[str, str, int]:
     """返回 (scheme, host, port)，优先使用当前请求的真实协议与端口。"""

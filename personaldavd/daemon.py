@@ -15,6 +15,7 @@ from .config import DaemonConfig
 from .dav import dav_router
 from .api import api_router
 from .files import files_router
+from .shares import shares_router
 from .auth import AuthMiddleware
 from .metrics import RequestMetricsMiddleware
 from .logging import StructuredLogger
@@ -100,6 +101,23 @@ def _init_environment(cfg: "DaemonConfig"):
     admin_password = os.environ.get("PDAV_ADMIN_PASSWORD", "")
     if admin_password and not AuthService().is_enabled():
         AuthService().set_password(admin_password)
+    # v4.0 多用户：使用同一个环境变量创建首位管理员账户（已有用户时跳过）。
+    if admin_password:
+        try:
+            from services.user_service import UserService
+            if not UserService().has_users():
+                admin_username = os.environ.get("PDAV_ADMIN_USERNAME", "").strip().lower() or "admin"
+                UserService().create_first_admin(admin_username, admin_password, "管理员")
+                getLogger("personaldavd").info(f"已根据环境变量创建管理员账户: {admin_username}")
+        except Exception as exc:
+            getLogger("personaldavd").warning(f"自动创建管理员账户失败: {exc}")
+    # 兜底恢复：旧数据挂在已删除/空的 owner_id 上时归还给首位管理员
+    try:
+        from services.user_service import UserService
+        if UserService().has_users():
+            UserService().adopt_orphan_data()
+    except Exception as exc:
+        getLogger("personaldavd").warning(f"接管无归属用户数据失败: {exc}")
     force_password = os.environ.get("PDAV_FORCE_PASSWORD", "").strip()
     if force_password:
         SettingsService().set_setting(
@@ -123,6 +141,13 @@ def _init_environment(cfg: "DaemonConfig"):
     # 同步回收站索引（此时 data_dir 已确定）
     from services.trash_service import TrashService
     TrashService.startup_init()
+    from services.plugin_manager import load_enabled_plugins
+    load_enabled_plugins()
+    try:
+        from services.backup_service import BackupService
+        BackupService.start_scheduler()
+    except Exception:
+        pass
 
 
 @asynccontextmanager
@@ -133,6 +158,11 @@ async def lifespan(app: FastAPI):
     _init_environment(cfg)
     logger.info(f"{SOFTWARE_NAME} daemon starting", extra={"version": SOFTWARE_VERSION, "host": cfg.host, "port": cfg.port})
     yield
+    try:
+        from services.backup_service import BackupService
+        BackupService.stop_scheduler()
+    except Exception:
+        pass
     logger.info(f"{SOFTWARE_NAME} daemon stopped")
 
 
@@ -153,6 +183,19 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     # 放在鉴权外层，401/403 也会计入请求统计。
     app.add_middleware(RequestMetricsMiddleware)
 
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from services.api_error_i18n import translate_api_detail
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_i18n_handler(request, exc):
+        from fastapi.responses import JSONResponse
+        detail = translate_api_detail(exc.detail, request.headers.get("accept-language", ""))
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": detail},
+            headers=getattr(exc, "headers", None),
+        )
+
     @app.exception_handler(Exception)
     async def global_exception_handler(request, exc):
         import traceback
@@ -168,6 +211,7 @@ def create_app(config: DaemonConfig | None = None) -> FastAPI:
     # REST API 与 MCP 独立于 Web 面板开关；关闭 WebUI 只影响 SPA 静态页面。
     app.include_router(api_router, prefix="/api")
     app.include_router(files_router, prefix="/api")
+    app.include_router(shares_router, prefix="/api")
 
     # 兼容旧版 WebUI/旧标签页：它们会请求根路径 /health。
     @app.get("/health", include_in_schema=False)

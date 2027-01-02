@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox
 import threading
@@ -61,7 +62,7 @@ class RemoteTab(ttk.Frame):
         self._current_path = "/"
         self._is_connected = False
         self._sort_state: dict[str, Any] = {"column": "name", "ascending": True}
-        self._heading_text = {"name": "名称", "type": "类型", "size": "大小", "modified": "修改时间"}
+        self._heading_text = {'name': tr('files.head.name'), 'type': tr('files.head.type'), 'size': tr('files.head.size'), 'modified': tr('files.head.modified')}
 
         self.protocol_var = tk.StringVar(value="SMB")
         self.server_var = tk.StringVar()
@@ -90,58 +91,58 @@ class RemoteTab(ttk.Frame):
             self.connect()
 
     def create_widgets(self) -> None:
-        conn_frame = ttk.LabelFrame(self, text="连接信息")
+        conn_frame = ttk.LabelFrame(self, text=tr('rt.connFrame'))
         conn_frame.pack(fill=tk.X, padx=10, pady=(10, 5))
 
-        ttk.Label(conn_frame, text="协议:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(conn_frame, text=tr('rt.protocol')).grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
         proto_combo = ttk.Combobox(conn_frame, textvariable=self.protocol_var,
                                    values=list(self.PROTOCOLS.keys()), state="readonly", width=6)
         proto_combo.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
         proto_combo.bind("<<ComboboxSelected>>", self._on_protocol_change)
 
-        ttk.Label(conn_frame, text="服务器:").grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(conn_frame, text=tr('rt.server')).grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
         ttk.Entry(conn_frame, textvariable=self.server_var, width=25).grid(row=0, column=3, padx=5, pady=5, sticky=tk.W)
 
-        ttk.Label(conn_frame, text="端口:").grid(row=0, column=4, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(conn_frame, text=tr('rt.port')).grid(row=0, column=4, padx=5, pady=5, sticky=tk.W)
         ttk.Entry(conn_frame, textvariable=self.port_var, width=6).grid(row=0, column=5, padx=5, pady=5, sticky=tk.W)
 
-        ttk.Label(conn_frame, text="用户名:").grid(row=0, column=6, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(conn_frame, text=tr('rt.username')).grid(row=0, column=6, padx=5, pady=5, sticky=tk.W)
         ttk.Entry(conn_frame, textvariable=self.username_var, width=12).grid(row=0, column=7, padx=5, pady=5, sticky=tk.W)
 
-        ttk.Label(conn_frame, text="密码:").grid(row=0, column=8, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(conn_frame, text=tr('rt.password')).grid(row=0, column=8, padx=5, pady=5, sticky=tk.W)
         ttk.Entry(conn_frame, textvariable=self.password_var, width=12, show="*").grid(row=0, column=9, padx=5, pady=5, sticky=tk.W)
 
-        ttk.Label(conn_frame, text="编码:").grid(row=0, column=10, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(conn_frame, text=tr('rt.encoding')).grid(row=0, column=10, padx=5, pady=5, sticky=tk.W)
         encoding_combo = ttk.Combobox(conn_frame, textvariable=self.encoding_var,
                                        values=list(self.ENCODINGS), state="readonly", width=8)
         encoding_combo.grid(row=0, column=11, padx=5, pady=5, sticky=tk.W)
 
-        self.connect_btn = ttk.Button(conn_frame, text="连接", command=self.connect)
+        self.connect_btn = ttk.Button(conn_frame, text=tr('rt.connect'), command=self.connect)
         self.connect_btn.grid(row=0, column=12, padx=10, pady=5)
 
-        browse_frame = ttk.LabelFrame(self, text="文件浏览")
+        browse_frame = ttk.LabelFrame(self, text=tr('rt.browseFrame'))
         browse_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=(5, 5))
 
         toolbar = ttk.Frame(browse_frame)
         toolbar.pack(fill=tk.X, padx=5, pady=5)
 
-        self.up_btn = ttk.Button(toolbar, text="返回上级", command=self.go_up, state=tk.DISABLED)
+        self.up_btn = ttk.Button(toolbar, text=tr('rt.up'), command=self.go_up, state=tk.DISABLED)
         self.up_btn.pack(side=tk.LEFT, padx=2)
 
         ttk.Separator(toolbar, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=5, pady=2)
 
-        self.upload_btn = ttk.Button(toolbar, text="上传", command=self.file_ops.upload_file, state=tk.DISABLED)
+        self.upload_btn = ttk.Button(toolbar, text=tr('rt.upload'), command=self.file_ops.upload_file, state=tk.DISABLED)
         self.upload_btn.pack(side=tk.LEFT, padx=2)
-        self.download_btn = ttk.Button(toolbar, text="下载", command=self.file_ops.download_selected, state=tk.DISABLED)
+        self.download_btn = ttk.Button(toolbar, text=tr('rt.download'), command=self.file_ops.download_selected, state=tk.DISABLED)
         self.download_btn.pack(side=tk.LEFT, padx=2)
-        self.delete_btn = ttk.Button(toolbar, text="删除", command=self.file_ops.delete_selected, state=tk.DISABLED)
+        self.delete_btn = ttk.Button(toolbar, text=tr('rt.delete'), command=self.file_ops.delete_selected, state=tk.DISABLED)
         self.delete_btn.pack(side=tk.LEFT, padx=2)
-        self.rename_btn = ttk.Button(toolbar, text="重命名", command=self.file_ops.rename_file, state=tk.DISABLED)
+        self.rename_btn = ttk.Button(toolbar, text=tr('rt.rename'), command=self.file_ops.rename_file, state=tk.DISABLED)
         self.rename_btn.pack(side=tk.LEFT, padx=2)
-        self.newdir_btn = ttk.Button(toolbar, text="新建文件夹", command=self.file_ops.new_folder, state=tk.DISABLED)
+        self.newdir_btn = ttk.Button(toolbar, text=tr('rt.newFolder'), command=self.file_ops.new_folder, state=tk.DISABLED)
         self.newdir_btn.pack(side=tk.LEFT, padx=2)
         
-        self.refresh_btn = ttk.Button(toolbar, text="刷新", command=self.refresh)
+        self.refresh_btn = ttk.Button(toolbar, text=tr('rt.refresh'), command=self.refresh)
         self.refresh_btn.pack(side=tk.LEFT, padx=2)
 
         self.path_label = ttk.Label(toolbar, text="/")
@@ -149,10 +150,10 @@ class RemoteTab(ttk.Frame):
         
         search_f = ttk.Frame(browse_frame)
         search_f.pack(fill=tk.X, padx=5, pady=(0, 5))
-        ttk.Label(search_f, text="搜索:").pack(side=tk.LEFT, padx=2)
+        ttk.Label(search_f, text=tr('base.search')).pack(side=tk.LEFT, padx=2)
         self._search_entry = ttk.Entry(search_f, textvariable=self._search_var)
         self._search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
-        ttk.Button(search_f, text="清空", width=5, command=lambda: self._search_var.set("")).pack(side=tk.LEFT, padx=2)
+        ttk.Button(search_f, text=tr('base.clear'), width=5, command=lambda: self._search_var.set("")).pack(side=tk.LEFT, padx=2)
 
         tree_frame = ttk.Frame(browse_frame)
         tree_frame.pack(fill=tk.BOTH, expand=True, padx=5, pady=(0, 5))
@@ -175,16 +176,16 @@ class RemoteTab(ttk.Frame):
         self.tree.bind("<Double-1>", self.on_double_click)
         self.tree.bind("<Button-3>", self.file_ops.show_tree_context_menu)
 
-        mounts_frame = ttk.LabelFrame(self, text="已挂载的共享 / 连接记录")
+        mounts_frame = ttk.LabelFrame(self, text=tr('rt.mountsFrame'))
         mounts_frame.pack(fill=tk.X, padx=10, pady=(5, 10))
 
         mounts_columns = ("protocol", "server", "username", "share", "mount_point")
         self.mounts_tree = ttk.Treeview(mounts_frame, columns=mounts_columns, show="headings", height=4)
-        self.mounts_tree.heading("protocol", text="协议")
-        self.mounts_tree.heading("server", text="服务器")
-        self.mounts_tree.heading("username", text="用户名")
-        self.mounts_tree.heading("share", text="共享 / 连接地址")
-        self.mounts_tree.heading("mount_point", text="挂载点 / 状态")
+        self.mounts_tree.heading('protocol', text=tr('rt.protocol').rstrip(':'))
+        self.mounts_tree.heading('server', text=tr('rt.server').rstrip(':'))
+        self.mounts_tree.heading('username', text=tr('rt.username').rstrip(':'))
+        self.mounts_tree.heading('share', text=tr('rt.shareAddress'))
+        self.mounts_tree.heading('mount_point', text=tr('rt.mountPoint'))
         self.mounts_tree.column("protocol", width=60)
         self.mounts_tree.column("server", width=160)
         self.mounts_tree.column("username", width=120)
@@ -195,11 +196,11 @@ class RemoteTab(ttk.Frame):
         mounts_btn_frame = ttk.Frame(mounts_frame)
         mounts_btn_frame.pack(fill=tk.X, padx=5, pady=(0, 5))
 
-        self.mount_btn = ttk.Button(mounts_btn_frame, text="挂载 / 保存连接",
+        self.mount_btn = ttk.Button(mounts_btn_frame, text=tr('rt.mountSave'),
                                     command=self.mount_mgr.mount_current, state=tk.DISABLED)
         self.mount_btn.pack(side=tk.LEFT, padx=2)
 
-        ttk.Button(mounts_btn_frame, text="刷新列表", command=self.mount_mgr.refresh).pack(side=tk.LEFT, padx=2)
+        ttk.Button(mounts_btn_frame, text=tr('rt.refreshList'), command=self.mount_mgr.refresh).pack(side=tk.LEFT, padx=2)
         self.mounts_tree.bind("<Double-1>", lambda e: self.mount_mgr.on_double_click())
         self.mounts_tree.bind("<Button-3>", self.mount_mgr.show_context_menu)
 
@@ -212,15 +213,15 @@ class RemoteTab(ttk.Frame):
         else:
             self.port_var.set(str(self.PROTOCOLS.get(proto, 21)))
         if proto == "SMB":
-            self.mount_btn.config(text="挂载 / 保存连接")
+            self.mount_btn.config(text=tr('rt.mountSave'))
         else:
-            self.mount_btn.config(text="保存连接")
+            self.mount_btn.config(text=tr('rt.saveConn'))
 
     def connect(self) -> None:
         self._current_protocol = self.protocol_var.get()
         server = self.server_var.get().strip()
         if not server:
-            messagebox.showwarning("提示", "请输入服务器地址", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('rt.serverRequired'), parent=self)
             return
         if server == "0.0.0.0":
             server = "127.0.0.1"
@@ -231,10 +232,10 @@ class RemoteTab(ttk.Frame):
             if not 1 <= port_num <= 65535:
                 raise ValueError
         except ValueError:
-            messagebox.showwarning("提示", "请输入有效的端口（1-65535）", parent=self)
+            messagebox.showwarning(tr('common.prompt'), tr('rm.portInvalid'), parent=self)
             return
 
-        self.connect_btn.config(state=tk.DISABLED, text="连接中...")
+        self.connect_btn.config(state=tk.DISABLED, text=tr('rt.connecting'))
         username = self.username_var.get().strip() or "anonymous"
         password = self.password_var.get()
 
@@ -254,11 +255,11 @@ class RemoteTab(ttk.Frame):
         self.after(0, lambda: self._connect_done(protocol, server, port, username, password, result))
 
     def _connect_done(self, protocol: str, server: str, port: str, username: str, password: str, result: dict[str, Any]) -> None:
-        self.connect_btn.config(state=tk.NORMAL, text="连接")
+        self.connect_btn.config(state=tk.NORMAL, text=tr('rt.connect'))
         AuthService().log_auth(result["success"], server, f"远程文件/{protocol}",
-                               f"用户={username},端口={port}")
+                               tr('rt.authLog', username=username, port=port))
         if not result["success"]:
-            messagebox.showerror("连接失败", result.get("error", "未知错误"), parent=self)
+            messagebox.showerror(tr('rt.connectFailed'), result.get('error', tr('rm.unknownError')), parent=self)
             return
 
         account = f"{username}@" if username and username != "anonymous" else ""
@@ -283,7 +284,7 @@ class RemoteTab(ttk.Frame):
         if query:
             filtered = [f for f in filtered if query in f.get("name", "").lower()]
         for s in filtered:
-            self.tree.insert("", tk.END, values=(s["name"], "共享", "", ""))
+            self.tree.insert('', tk.END, values=(s['name'], tr('rt.share'), '', ''))
         self.path_label.config(text="/")
         self.up_btn.config(state=tk.DISABLED)
         self.mount_btn.config(state=tk.DISABLED)
@@ -330,7 +331,7 @@ class RemoteTab(ttk.Frame):
         )
         for f in sorted_files:
             name = f["name"]
-            ftype = "文件夹" if f.get("is_directory") else (os.path.splitext(name)[1].lstrip(".").upper() or "文件")
+            ftype = tr('files.folder') if f.get('is_directory') else (os.path.splitext(name)[1].lstrip('.').upper() or tr('files.file'))
             size = "" if f.get("is_directory") else self._format_size(f.get("size", 0))
             modified = self._format_date(f.get("modified", ""))
             self.tree.insert("", tk.END, values=(name, ftype, size, modified))
@@ -352,7 +353,7 @@ class RemoteTab(ttk.Frame):
         password = self.password_var.get()
 
         self.tree.delete(*self.tree.get_children())
-        self.tree.insert("", tk.END, values=("(加载中...)", "", "", ""))
+        self.tree.insert("", tk.END, values=(tr('rt.loading'), '', '', ''))
         self.up_btn.config(state=tk.DISABLED)
         self.mount_btn.config(state=tk.DISABLED)
         self.file_ops.set_ops_state(True)
@@ -405,9 +406,9 @@ class RemoteTab(ttk.Frame):
         name = values[0]
         ftype = values[1]
 
-        if ftype == "共享":
+        if ftype == tr('rt.share'):
             self.browse_share(name, "/")
-        elif ftype == "文件夹":
+        elif ftype == tr('files.folder'):
             if self._current_share or self._current_server:
                 path = self._current_path.rstrip("/") + "/" + name
                 self.browse_share(self._current_share, path)
@@ -451,13 +452,13 @@ class RemoteTab(ttk.Frame):
             try:
                 os.startfile(local)
             except Exception as e:
-                self.after(0, lambda: messagebox.showerror("打开失败", str(e), parent=self))
+                self.after(0, lambda: messagebox.showerror(tr('rt.openFailed'), str(e), parent=self))
                 try: os.remove(local)
                 except OSError: pass
                 return
             threading.Thread(target=self._cleanup_tmp_file, args=(local,), daemon=True).start()
         else:
-            self.after(0, lambda: messagebox.showerror("下载失败", result.get("error", "未知错误"), parent=self))
+            self.after(0, lambda: messagebox.showerror(tr('rt.downloadFailed'), result.get('error', tr('rm.unknownError')), parent=self))
 
     @staticmethod
     def _cleanup_tmp_file(tmp: str) -> None:
@@ -495,7 +496,7 @@ class RemoteTab(ttk.Frame):
             text = self._heading_text[c]
             if c == col:
                 arrow = "↑" if asc else "↓"
-                label = "升序" if asc else "降序"
+                label = tr('base.sortAsc') if asc else tr('base.sortDesc')
                 text = f"{text} ({arrow}{label})"
             self.tree.heading(c, text=text)
 
@@ -512,7 +513,7 @@ class RemoteTab(ttk.Frame):
             values = self.tree.item(item, "values")
             val = values[col_index] if col_index < len(values) else ""
             ftype = values[1] if len(values) > 1 else ""
-            is_dir = ftype == "文件夹"
+            is_dir = ftype == tr('files.folder')
             if col == "type":
                 return (0 if is_dir else 1, (values[0] or "").lower())
             if col == "size":

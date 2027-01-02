@@ -1,3 +1,4 @@
+from ui.i18n import tr
 import threading
 import pystray
 from PIL import Image, ImageDraw, ImageFont
@@ -15,9 +16,9 @@ class TrayManager:
     def start(self):
         icon = self._create_icon_image()
         menu = pystray.Menu(
-            pystray.MenuItem("显示窗口", self._show_window, default=True),
+            pystray.MenuItem(tr('tray.show'), self._show_window, default=True),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("退出", self._quit_app),
+            pystray.MenuItem(tr('tray.quit'), self._quit_app),
         )
         self._icon = pystray.Icon(SOFTWARE_NAME, icon, SOFTWARE_NAME, menu)
         self._thread = threading.Thread(target=self._icon.run, daemon=True)

@@ -5,7 +5,7 @@
         <button v-for="s in sections" :key="s.id" 
           class="nav-btn no-transition" :class="{ active: activeSection === s.id }"
           @click="activeSection = s.id">
-          <component :is="s.iconComp" :size="18" /> {{ s.label }}
+          <component :is="s.iconComp" :size="18" /> {{ $t('settings.' + s.id) }}
         </button>
       </div>
     </div>
@@ -16,30 +16,30 @@
         <div :key="activeSection">
           <!-- Server Settings -->
           <section v-if="activeSection === 'server'" class="config-section">
-            <h3><Server :size="20" /> 服务器核心配置</h3>
+            <h3><Server :size="20" /> {{ $t('set.serverTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>只读信息，如需修改请编辑配置文件或在 GUI 中调整。</span>
+              <span>{{ $t('set.serverBanner') }}</span>
             </div>
             <div class="form-grid">
               <div class="form-item">
-                <label>运行主机</label>
+                <label>{{ $t('set.host') }}</label>
                 <input :value="serverConfig.host" disabled />
               </div>
               <div class="form-item">
-                <label>监听端口</label>
+                <label>{{ $t('set.port') }}</label>
                 <input :value="serverConfig.port" disabled />
               </div>
               <div class="form-item">
-                <label>数据库路径</label>
+                <label>{{ $t('set.dbPath') }}</label>
                 <input :value="serverConfig.db_path" disabled />
               </div>
               <div class="form-item">
-                <label>文件根目录</label>
+                <label>{{ $t('set.davRoot') }}</label>
                 <input :value="serverConfig.dav_root" disabled />
               </div>
               <div class="form-item">
-                <label>日志级别</label>
+                <label>{{ $t('set.logLevel') }}</label>
                 <select :value="serverConfig.log_level" disabled>
                   <option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option>
                 </select>
@@ -49,161 +49,161 @@
 
           <!-- Apple Device Config -->
           <section v-if="activeSection === 'apple-config'" class="config-section">
-            <h3><Smartphone :size="20" /> Apple 设备一键配置</h3>
+            <h3><Smartphone :size="20" /> {{ $t('set.appleTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>生成 .mobileconfig 文件，在 iPhone/iPad 上用 Safari 打开即可自动配置 CardDAV（联系人）和 CalDAV（日历）账户。</span>
+              <span>{{ $t('set.appleBanner') }}</span>
             </div>
             <div class="form-grid">
               <div class="form-item full">
-                <label>服务器地址</label>
-                <input v-model="appleConfigHost" placeholder="例如: dav.example.com" />
-                <p class="help-text" style="color: var(--text-muted); font-size: 12px; margin-top: 4px;">填入外部可访问的域名或 IP 地址。留空使用当前主机名。</p>
+                <label>{{ $t('set.serverAddress') }}</label>
+                <input v-model="appleConfigHost" :placeholder="$t('set.serverAddressPlaceholder')" />
+                <p class="help-text" style="color: var(--text-muted); font-size: 12px; margin-top: 4px;">{{ $t('set.serverAddressHelp') }}</p>
               </div>
               <div class="form-item full" style="margin-top: 8px;">
                 <button class="btn-sm btn-primary" @click="downloadAppleConfig">
-                  <Download :size="16" /> 下载配置 (.mobileconfig)
+                  <Download :size="16" /> {{ $t('set.downloadConfig') }}
                 </button>
               </div>
             </div>
 
             <div class="apple-qr-card">
               <div class="apple-qr-head">
-                <h4>手机扫码安装</h4>
-                <p>用 iPhone 或 iPad 的相机扫描下方二维码，然后在 Safari 中打开并安装描述文件。</p>
+                <h4>{{ $t('set.qrTitle') }}</h4>
+                <p>{{ $t('set.qrDesc') }}</p>
               </div>
               <div class="apple-qr-body">
-                <img v-if="appleConfigQr" :src="appleConfigQr" class="apple-qr-img" alt="Apple 配置二维码" />
-                <div v-else class="apple-qr-empty">点击“生成二维码”后显示</div>
+                <img v-if="appleConfigQr" :src="appleConfigQr" class="apple-qr-img" alt="Apple config QR" />
+                <div v-else class="apple-qr-empty">{{ $t('set.qrEmpty') }}</div>
                 <button class="btn-sm" @click="loadAppleConfigQr" :disabled="appleQrLoading">
-                  <RotateCw :size="14" :class="{ spinning: appleQrLoading }" /> {{ appleConfigQr ? '刷新二维码' : '生成二维码' }}
+                  <RotateCw :size="14" :class="{ spinning: appleQrLoading }" /> {{ appleConfigQr ? $t('set.refreshQr') : $t('set.generateQr') }}
                 </button>
               </div>
-              <p class="apple-qr-tip">二维码包含临时下载凭证，默认 5 分钟内有效。安装前请确保手机能访问上方服务器地址。</p>
+              <p class="apple-qr-tip">{{ $t('set.qrTip') }}</p>
             </div>
 
             <div class="apple-guide">
-              <h4>安装与信任步骤</h4>
+              <h4>{{ $t('set.guideTitle') }}</h4>
               <ol>
-                <li><strong>iPhone / iPad：</strong>扫描二维码 → 在 Safari 中打开 → 点击“允许”下载描述文件。</li>
-                <li>打开“设置 → 通用 → VPN 与设备管理”，找到 PersonalDAV 描述文件并点击安装。</li>
-                <li>如果使用 HTTPS 自签名证书：先在“设置 → 通用 → 关于本机 → 证书信任设置”中开启 PersonalDAV 证书信任。</li>
-                <li><strong>macOS：</strong>下载后用“系统设置 → 隐私与安全性”允许安装；自签名证书需在“钥匙串访问”中设为“始终信任”。</li>
+                <li v-html="$t('set.guide1')"></li>
+                <li>{{ $t('set.guide2') }}</li>
+                <li>{{ $t('set.guide3') }}</li>
+                <li v-html="$t('set.guide4')"></li>
               </ol>
             </div>
           </section>
 
           <!-- Reminder Presets -->
           <section v-if="activeSection === 'reminders'" class="config-section">
-            <h3><Bell :size="20" /> 提醒设置</h3>
+            <h3><Bell :size="20" /> {{ $t('set.remindersTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>这里维护新建日程时可快速选择的提醒预设。修改后请点击底部“保存提醒设置”。</span>
+              <span>{{ $t('set.remindersBanner') }}</span>
             </div>
 
             <div class="reminder-grid">
               <div class="reminder-card">
-                <h4>常规事件预设</h4>
+                <h4>{{ $t('set.presetsNormal') }}</h4>
                 <div v-for="(p, i) in reminderPresets" :key="'p'+i" class="reminder-edit-row">
-                  <input v-model="reminderPresets[i]" placeholder="例如: 15分钟前" />
-                  <button class="btn-icon-danger" @click="reminderPresets.splice(i, 1)" title="删除">×</button>
+                  <input :value="presetLabel(p)" @change="reminderPresets[i] = presetRaw($event.target.value)" :placeholder="$t('set.presetPlaceholder')" />
+                  <button class="btn-icon-danger" @click="reminderPresets.splice(i, 1)" :title="$t('set.delete')">×</button>
                 </div>
-                <button class="btn-sm" @click="reminderPresets.push('15分钟前')"><Plus :size="14" /> 添加预设</button>
+                <button class="btn-sm" @click="reminderPresets.push('15分钟前')"><Plus :size="14" /> {{ $t('set.addPreset') }}</button>
               </div>
 
               <div class="reminder-card">
-                <h4>全天事件预设</h4>
+                <h4>{{ $t('set.presetsAllDay') }}</h4>
                 <div v-for="(p, i) in reminderAlldayPresets" :key="'ap'+i" class="reminder-edit-row">
-                  <input v-model="reminderAlldayPresets[i]" placeholder="例如: 当天上午9点" />
-                  <button class="btn-icon-danger" @click="reminderAlldayPresets.splice(i, 1)" title="删除">×</button>
+                  <input :value="presetLabel(p)" @change="reminderAlldayPresets[i] = presetRaw($event.target.value)" :placeholder="$t('set.presetAllDayPlaceholder')" />
+                  <button class="btn-icon-danger" @click="reminderAlldayPresets.splice(i, 1)" :title="$t('set.delete')">×</button>
                 </div>
-                <button class="btn-sm" @click="reminderAlldayPresets.push('当天上午9点')"><Plus :size="14" /> 添加预设</button>
+                <button class="btn-sm" @click="reminderAlldayPresets.push('当天上午9点')"><Plus :size="14" /> {{ $t('set.addPreset') }}</button>
               </div>
             </div>
 
             <div class="reminder-grid" style="margin-top: 20px;">
               <div class="reminder-card">
-                <h4>新建日程时自动勾选（常规）</h4>
+                <h4>{{ $t('set.defaultsNormal') }}</h4>
                 <label v-for="opt in defaultReminderOptions" :key="opt" class="reminder-check-row">
-                  <input type="checkbox" :value="opt" v-model="defaultReminders" /> {{ opt }}
+                  <input type="checkbox" :value="opt" v-model="defaultReminders" /> {{ $t(reminderOptionKeys[opt] || opt) }}
                 </label>
               </div>
               <div class="reminder-card">
-                <h4>新建日程时自动勾选（全天）</h4>
+                <h4>{{ $t('set.defaultsAllDay') }}</h4>
                 <label v-for="opt in defaultAlldayOptions" :key="opt" class="reminder-check-row">
-                  <input type="checkbox" :value="opt" v-model="defaultAlldayReminders" /> {{ opt }}
+                  <input type="checkbox" :value="opt" v-model="defaultAlldayReminders" /> {{ $t(reminderOptionKeys[opt] || opt) }}
                 </label>
               </div>
             </div>
 
             <div class="reminder-card" style="margin-top: 20px;">
-              <h4>浏览器日程提醒</h4>
+              <h4>{{ $t('set.browserReminders') }}</h4>
               <label class="reminder-check-row">
                 <input type="checkbox" :checked="browserNotificationsEnabled"
                   @change="toggleBrowserNotifications" />
-                页面可见时允许用系统通知提醒即将开始的日程
+                {{ $t('set.browserRemindersDesc') }}
               </label>
               <p class="form-hint" style="margin: 6px 0 0;">
-                勾选后才会请求浏览器授权；页面最小化或切到后台时不会发送通知，也不会自动把浏览器带回前台。
+                {{ $t('set.browserRemindersHint') }}
               </p>
             </div>
 
-            <button class="btn-sm btn-primary" style="margin-top: 24px;" @click="saveReminderSettings">保存提醒设置</button>
+            <button class="btn-sm btn-primary" style="margin-top: 24px;" @click="saveReminderSettings">{{ $t('set.saveReminders') }}</button>
           </section>
 
           <!-- Mount Settings -->
           <section v-if="activeSection === 'mounts'" class="config-section">
-            <h3><FolderTree :size="20" /> 文件挂载点管理</h3>
+            <h3><FolderTree :size="20" /> {{ $t('set.mountsTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>每个挂载点将作为根目录下的一个虚拟目录显示。单挂载点时 / 直接显示文件内容。</span>
+              <span>{{ $t('set.mountsBanner') }}</span>
             </div>
             <div class="mount-list" v-if="mounts.length">
               <div class="mount-header">
-                <span class="mh-name">挂载名称</span>
-                <span class="mh-path hide-mobile">文件系统路径</span>
-                <span class="mh-quota hide-mobile">空间上限</span>
-                <span class="mh-actions">操作</span>
+                <span class="mh-name">{{ $t('set.mountName') }}</span>
+                <span class="mh-path hide-mobile">{{ $t('set.fsPath') }}</span>
+                <span class="mh-quota hide-mobile">{{ $t('set.quota') }}</span>
+                <span class="mh-actions">{{ $t('set.actions') }}</span>
               </div>
               <div v-for="m in mounts" :key="m.name" class="mount-row" :class="{ editing: editingMount === m.name }">
                 <span class="mh-name">{{ m.name }}</span>
                 <span class="mh-path hide-mobile">{{ m.path }}</span>
-                <span class="mh-quota hide-mobile">{{ m.quota_mb ? m.quota_mb + ' MB' : '设备容量' }}</span>
+                <span class="mh-quota hide-mobile">{{ m.quota_mb ? m.quota_mb + ' MB' : $t('set.deviceCapacity') }}</span>
                 <span class="mh-actions">
-                  <button class="btn-edit-sm" @click="startEditMount(m)"><Pencil :size="12" /> <span class="hide-mobile">编辑</span></button>
-                  <button class="btn-edit-sm btn-danger" @click="doDeleteMount(m.name)"><Trash2 :size="12" /> <span class="hide-mobile">删除</span></button>
+                  <button class="btn-edit-sm" @click="startEditMount(m)"><Pencil :size="12" /> <span class="hide-mobile">{{ $t('set.edit') }}</span></button>
+                  <button class="btn-edit-sm btn-danger" @click="doDeleteMount(m.name)"><Trash2 :size="12" /> <span class="hide-mobile">{{ $t('set.delete') }}</span></button>
                 </span>
               </div>
             </div>
-            <div v-else class="empty-logs">暂无挂载点</div>
+            <div v-else class="empty-logs">{{ $t('set.noMounts') }}</div>
 
             <!-- Add Mount Form -->
             <transition name="modal">
               <div class="mount-form glass no-transition" v-if="showMountForm">
-                <h4>{{ editingMount ? '编辑挂载点' : '添加挂载点' }}</h4>
+                <h4>{{ editingMount ? $t('set.editMount') : $t('set.addMount') }}</h4>
                 <div class="form-grid">
                   <div class="form-item">
-                    <label>挂载名称</label>
-                    <input v-model="mountForm.name" placeholder="例如: Documents" />
+                    <label>{{ $t('set.mountName') }}</label>
+                    <input v-model="mountForm.name" :placeholder="$t('set.mountNamePlaceholder')" />
                   </div>
                   <div class="form-item full">
-                    <label>文件系统路径</label>
-                    <input v-model="mountForm.path" placeholder="例如: /home/user/Documents" />
+                    <label>{{ $t('set.fsPath') }}</label>
+                    <input v-model="mountForm.path" :placeholder="$t('set.fsPathPlaceholder')" />
                   </div>
                   <div class="form-item full">
-                    <label>空间上限（MB，留空表示使用设备容量）</label>
-                    <input v-model="mountForm.quota_mb" type="number" min="1" placeholder="例如: 10240，留空不限制" />
-                    <span class="form-hint">实际文件可以超过该上限，概览页会提示已超出分配空间。</span>
+                    <label>{{ $t('set.quotaLabel') }}</label>
+                    <input v-model="mountForm.quota_mb" type="number" min="1" :placeholder="$t('set.quotaPlaceholder')" />
+                    <span class="form-hint">{{ $t('set.quotaHint') }}</span>
                   </div>
                 </div>
                 <div class="dialog-actions" style="display:flex; margin-top:16px; gap: 12px;">
-                  <button class="btn-sm" @click="showMountForm = false; editingMount = null">取消</button>
-                  <button class="btn-sm btn-primary" @click="saveMount" :disabled="!mountForm.name || !mountForm.path">保存挂载点</button>
+                  <button class="btn-sm" @click="showMountForm = false; editingMount = null">{{ $t('set.cancel') }}</button>
+                  <button class="btn-sm btn-primary" @click="saveMount" :disabled="!mountForm.name || !mountForm.path">{{ $t('set.saveMount') }}</button>
                 </div>
               </div>
             </transition>
             <button class="btn-tool btn-primary" @click="showAddMountForm" style="margin-top:12px">
-              <Plus :size="18" /> 添加挂载点
+              <Plus :size="18" /> {{ $t('set.addMount') }}
             </button>
           </section>
 
@@ -214,26 +214,26 @@
               <div class="form-item full">
                 <label class="checkbox-label">
                   <input type="checkbox" :checked="serverConfig.mcp_enabled" disabled />
-                  启用 MCP 服务 (允许 AI 访问您的数据)
+                  {{ $t('set.mcpEnable') }}
                 </label>
               </div>
               <div class="form-item">
-                <label>MCP 端口</label>
+                <label>{{ $t('set.mcpPort') }}</label>
                 <input :value="serverConfig.mcp_port" disabled />
               </div>
               <div class="form-item">
-                <label>安全模式</label>
-                <input :value="mcpSafetyLabel" disabled />
+                <label>{{ $t('set.mcpSafety') }}</label>
+                <input :value="$t(mcpSafetyLabel)" disabled />
               </div>
               <div class="form-item full">
                 <label class="checkbox-label">
                   <input type="checkbox" :checked="serverConfig.mcp_readonly" disabled />
-                  只读模式 (禁止 AI 修改数据)
+                  {{ $t('set.mcpReadonly') }}
                 </label>
               </div>
             </div>
             <div style="margin-top: 16px; border-top: 1px solid var(--border-base); padding-top: 12px;">
-              <h4 style="font-size: 14px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">API 令牌 <span style="font-weight:400; font-size:12px; color:var(--text-muted);">可自定义权限和有效期</span></h4>
+              <h4 style="font-size: 14px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">{{ $t('set.apiTokens') }} <span style="font-weight:400; font-size:12px; color:var(--text-muted);">{{ $t('set.apiTokensHint') }}</span></h4>
 
               <!-- 令牌列表 -->
               <div style="max-height: 250px; overflow-y: auto; padding-right: 8px;">
@@ -241,77 +241,77 @@
                   <div class="setting-info">
                     <div v-if="editingTokenId === t.id" style="display:flex; gap:8px; align-items:center; margin-right:16px;">
                       <input v-model="editingTokenNote" @keyup.enter="confirmUpdateTokenNote(t.id)" @keyup.esc="editingTokenId = null" style="flex:1; padding:4px 8px; border:1px solid var(--brand); border-radius:4px; font-size:13px;" ref="tokenNoteInput" />
-                      <button class="btn-edit-sm" @click="confirmUpdateTokenNote(t.id)">保存</button>
-                      <button class="btn-edit-sm" @click="editingTokenId = null">取消</button>
+                      <button class="btn-edit-sm" @click="confirmUpdateTokenNote(t.id)">{{ $t('set.save') }}</button>
+                      <button class="btn-edit-sm" @click="editingTokenId = null">{{ $t('set.cancel') }}</button>
                     </div>
                     <div v-else style="font-size:13px; font-weight:500; display:flex; align-items:center; gap:8px;">
                       <span>{{ t.note || t.id.slice(0,8)+'…' }}</span>
-                      <button class="btn-inline-edit" @click="startEditTokenNote(t)" title="修改备注"><Pencil :size="12" /></button>
+                      <button class="btn-inline-edit" @click="startEditTokenNote(t)" :title="$t('set.editNote')"><Pencil :size="12" /></button>
                     </div>
                     <div style="font-size:11px; color:var(--text-muted); display:flex; gap:8px; flex-wrap:wrap;">
                       <span v-for="s in t.scopes" :key="s" class="scope-badge">{{ s }}</span>
-                      <span v-if="t.expires_at" style="color:#e67e22;">到期 {{ t.expires_at.slice(0,10) }}</span>
-                      <span v-else style="color:#27ae60;">永不过期</span>
-                      <span v-if="t.last_used_at">上次使用 {{ t.last_used_at.slice(0,10) }}</span>
+                      <span v-if="t.expires_at" style="color:#e67e22;">{{ $t('set.expiresOn').replace('{date}', t.expires_at.slice(0,10)) }}</span>
+                      <span v-else style="color:#27ae60;">{{ $t('set.neverExpires') }}</span>
+                      <span v-if="t.last_used_at">{{ $t('set.lastUsed').replace('{date}', t.last_used_at.slice(0,10)) }}</span>
                     </div>
                   </div>
                   <div class="setting-control">
-                    <button class="btn-sm btn-danger" @click="deleteApiToken(t.id)" style="border-color:#e74c3c; color:#e74c3c; padding:4px 10px; font-size:12px;">删除</button>
+                    <button class="btn-sm btn-danger" @click="deleteApiToken(t.id)" style="border-color:#e74c3c; color:#e74c3c; padding:4px 10px; font-size:12px;">{{ $t('set.delete') }}</button>
                   </div>
                 </div>
               </div>
-              <div v-if="!apiTokens.length" style="padding:8px 0; font-size:13px; color:var(--text-muted);">暂无 API 令牌</div>
+              <div v-if="!apiTokens.length" style="padding:8px 0; font-size:13px; color:var(--text-muted);">{{ $t('set.noTokens') }}</div>
 
-              <button class="btn-sm" @click="showCreateToken = true" style="margin-top:8px;">+ 创建令牌</button>
+              <button class="btn-sm" @click="showCreateToken = true" style="margin-top:8px;">{{ $t('set.createToken') }}</button>
 
               <!-- 创建令牌弹窗 -->
               <transition name="modal">
                 <div v-if="showCreateToken" class="modal-overlay" @click.self="closeTokenDialog()">
                   <div class="modal-dialog" style="max-width:560px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                      <h4 style="margin:0;">创建 API 令牌</h4>
+                      <h4 style="margin:0;">{{ $t('set.createTokenTitle') }}</h4>
                       <button class="btn-sm" @click="closeTokenDialog()" style="border:none; background:transparent; font-size:20px; cursor:pointer;">×</button>
                     </div>
                     <div v-if="!newTokenResult">
-                      <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">选择权限 (支持多选):</p>
+                      <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">{{ $t('set.selectScopes') }}</p>
                       <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; max-height:240px; overflow-y:auto; margin-bottom:12px;">
                         <label v-for="(label, scope) in scopeOptions" :key="scope" class="scope-checkbox">
                           <input type="checkbox" :value="scope" v-model="tokenFormScopes" />
-                          <span>{{ label }}</span>
+                          <span>{{ $t(label) }}</span>
                         </label>
                       </div>
                       <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:12px;">
                         <div style="display:flex; align-items:center; gap:8px;">
-                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">备注</label>
-                          <input v-model="tokenFormNote" placeholder="例如: 给 opencode 用" style="width:200px; padding:6px; border:1px solid var(--border-base); border-radius:4px; font-size:13px;" />
+                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">{{ $t('set.note') }}</label>
+                          <input v-model="tokenFormNote" :placeholder="$t('set.notePlaceholder')" style="width:200px; padding:6px; border:1px solid var(--border-base); border-radius:4px; font-size:13px;" />
                         </div>
                         <div style="display:flex; align-items:center; gap:8px;">
-                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">过期时间</label>
+                          <label style="font-size:12px; color:var(--text-muted); white-space:nowrap;">{{ $t('set.expires') }}</label>
                           <select v-model="tokenFormExpires" style="padding:6px; border:1px solid var(--border-base); border-radius:4px; font-size:13px;">
-                            <option value="">永不过期</option>
-                            <option value="7">7 天</option>
-                            <option value="30">30 天</option>
-                            <option value="90">90 天</option>
-                            <option value="365">1 年</option>
-                            <option value="custom">自定义</option>
+                            <option value="">{{ $t('set.neverExpires') }}</option>
+                            <option value="7">{{ $t('set.days7') }}</option>
+                            <option value="30">{{ $t('set.days30') }}</option>
+                            <option value="90">{{ $t('set.days90') }}</option>
+                            <option value="365">{{ $t('set.year') }}</option>
+                            <option value="custom">{{ $t('set.custom') }}</option>
                           </select>
                           <div v-if="tokenFormExpires==='custom'" style="display:flex; align-items:center; gap:4px;">
                              <input v-model="tokenFormCustomDate" type="number" min="1" style="width:60px; padding:4px; border:1px solid var(--border-base); border-radius:4px;" />
-                             <span style="font-size:12px; color:var(--text-muted);">天</span>
+                             <span style="font-size:12px; color:var(--text-muted);">{{ $t('set.days') }}</span>
                           </div>
                         </div>
                       </div>
-                      <button class="btn-sm btn-primary" @click="createApiToken" :disabled="!tokenFormScopes.length" style="background:var(--brand); color:white; border:none; padding:8px 20px;">生成令牌</button>
+                      <button class="btn-sm btn-primary" @click="createApiToken" :disabled="!tokenFormScopes.length" style="background:var(--brand); color:white; border:none; padding:8px 20px;">{{ $t('set.generateToken') }}</button>
                     </div>
                     <div v-else>
-                      <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">令牌已生成，请立即复制并保存。关闭弹窗后将无法再次查看。</p>
+                      <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">{{ $t('set.tokenGenerated') }}</p>
                       <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
                         <input :value="newTokenResult.token" readonly style="flex:1; font-family:monospace; font-size:12px; padding:8px; border:1px solid var(--brand); border-radius:4px; background:var(--bg-hover);" @click="$event.target.select()" />
-                        <button class="btn-sm" @click="copyToken(newTokenResult.token)" style="white-space:nowrap;">复制</button>
+                        <button class="btn-sm" @click="copyToken(newTokenResult.token)" style="white-space:nowrap;">{{ $t('set.copy') }}</button>
                       </div>
-                      <p style="font-size:11px; color:var(--text-muted);">权限: {{ newTokenResult.scopes.join(', ') }}</p>
-                      <p v-if="newTokenResult.expires_at" style="font-size:11px; color:var(--text-muted);">到期: {{ newTokenResult.expires_at.slice(0,10) }}</p>
-                      <button class="btn-sm" @click="closeTokenDialog()" style="margin-top:8px;">关闭</button>
+                      <p style="font-size:11px; color:var(--text-muted);">{{ $t('set.permissions').replace('{scopes}', newTokenResult.scopes.join(', ')) }}</p>
+                      <p v-if="newTokenResult.expires_at" style="font-size:11px; color:var(--text-muted);">{{ $t('set.expiresLabel').replace('{date}', newTokenResult.expires_at.slice(0,10)) }}</p>
+                      <button class="btn-sm" @click="closeTokenDialog()" style="margin-top:8px;">{{ $t('set.close') }}</button>
                     </div>
                   </div>
                 </div>
@@ -321,12 +321,12 @@
 
           <!-- App Settings -->
           <section v-if="activeSection === 'app'" class="config-section">
-            <h3><Sliders :size="20" /> 可配置选项</h3>
+            <h3><Sliders :size="20" /> {{ $t('set.appTitle') }}</h3>
             <div class="settings-list">
               <div v-for="def in editableDefs" :key="def.key">
                 <div v-if="!def.showIf || def.showIf(settings)" class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">{{ def.label }}</div>
+                    <div class="setting-label">{{ $t(def.label) }}</div>
                     <div class="setting-key">{{ def.key }}</div>
                   </div>
                   <div class="setting-control">
@@ -335,16 +335,16 @@
                     </template>
                     <template v-else-if="def.type === 'combo'">
                       <select v-model="settings[def.key]" @change="doUpdate(def.key, settings[def.key])">
-                        <option v-for="opt in def.options" :key="opt.val" :value="opt.val">{{ opt.text }}</option>
+                        <option v-for="opt in def.options" :key="opt.val" :value="opt.val">{{ $t(opt.text) }}</option>
                       </select>
                     </template>
                     <template v-else>
                       <div class="input-group">
                         <input v-if="editingKey === def.key" v-model="editValue" :type="def.inputType || 'text'" class="edit-input" />
                         <span v-else class="val-text">{{ settings[def.key] }}</span>
-                        <button v-if="editingKey === def.key" class="btn-save-sm" @click="confirmUpdate(def)">保存</button>
-                        <button v-if="editingKey === def.key" class="btn-cancel-sm" @click="editingKey = null">取消</button>
-                        <button v-else class="btn-edit-sm" @click="startEdit(def.key, settings[def.key])">修改</button>
+                        <button v-if="editingKey === def.key" class="btn-save-sm" @click="confirmUpdate(def)">{{ $t('set.save') }}</button>
+                        <button v-if="editingKey === def.key" class="btn-cancel-sm" @click="editingKey = null">{{ $t('set.cancel') }}</button>
+                        <button v-else class="btn-edit-sm" @click="startEdit(def.key, settings[def.key])">{{ $t('set.modify') }}</button>
                       </div>
                     </template>
                   </div>
@@ -354,60 +354,224 @@
           </section>
 
 
-          <!-- Media tools -->
-          <section v-if="activeSection === 'media'" class="config-section">
-            <h3><Film :size="20" /> 媒体工具</h3>
+          <!-- Plugins -->
+          <section v-if="activeSection === 'plugins'" class="config-section">
+            <h3><Puzzle :size="20" /> {{ $t('set.pluginsTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>mp4/webm 等浏览器原生支持的格式可直接播放；mkv、avi、wmv 等格式需要 ffmpeg 转码。程序会先自动检测系统里已有的 ffmpeg。</span>
+              <span>{{ $t('set.pluginsBanner') }}</span>
+            </div>
+            <div class="section-header">
+              <span class="plugin-count">{{ $t('set.pluginCount').replace('{n}', plugins.length) }}</span>
+              <button class="btn-refresh" @click="loadPlugins" :disabled="pluginsLoading">
+                <RotateCw :size="14" :class="{ spinning: pluginsLoading }" /> {{ $t('set.refresh') }}
+              </button>
+            </div>
+            <div v-if="pluginsLoading" class="empty-logs">{{ $t('set.loadingPlugins') }}</div>
+            <div v-else-if="!plugins.length" class="empty-logs">{{ $t('set.noPlugins') }}</div>
+            <div v-else class="plugin-list">
+              <div v-for="p in plugins" :key="p.id" class="plugin-row glass">
+                <div class="plugin-info">
+                  <b>{{ (i18n.locale === 'en' ? (p.name_en || p.name) : p.name) || p.id }} <small>v{{ p.version || '0.0.0' }}</small></b>
+                  <span class="plugin-desc">{{ (i18n.locale === 'en' ? (p.description_en || p.description) : p.description) || $t('set.noDesc') }}</span>
+                  <span class="plugin-meta">ID: {{ p.id }} · {{ $t('set.pluginPath') }}{{ p.directory }}</span>
+                  <span v-if="p.error" class="plugin-error">{{ $t('set.loadFailed') }}{{ p.error }}</span>
+                  <span v-else-if="p.warning" class="plugin-warning">{{ i18n.locale === 'en' && p.warning_en ? p.warning_en : p.warning }}</span>
+                </div>
+                <div class="plugin-actions">
+                  <span class="status-tag" :class="{ off: !p.loaded }">
+                    {{ p.loaded ? $t('set.loaded') : (p.enabled ? $t('set.notLoaded') : $t('set.disabled')) }}
+                  </span>
+                  <button class="btn-sm" @click="togglePlugin(p)">{{ p.enabled ? $t('set.disable') : $t('set.enable') }}</button>
+                  <button class="btn-sm" @click="reloadPlugin(p)" :disabled="!p.enabled">{{ $t('set.reload') }}</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Backup -->
+          <section v-if="activeSection === 'backup'" class="config-section">
+            <h3><Download :size="20" /> {{ $t('set.backupTitle') }}</h3>
+            <div class="info-banner">
+              <Info :size="16" />
+              <span>{{ $t('set.backupBanner') }}</span>
+            </div>
+            <div class="form-grid backup-grid">
+              <div class="form-item full">
+                <label class="checkbox-label">
+                  <input type="checkbox" v-model="backupForm.enabled" @change="saveBackupField('backup_enabled', backupForm.enabled ? 'True' : 'False')" />
+                  {{ $t('set.backupEnable') }}
+                </label>
+              </div>
+              <div class="form-item">
+                <label>{{ $t('set.backupInterval') }}</label>
+                <input type="number" min="1" v-model="backupForm.interval_hours" @change="saveBackupField('backup_interval_hours', backupForm.interval_hours)" />
+              </div>
+              <div class="form-item">
+                <label>{{ $t('set.backupKeep') }}</label>
+                <input type="number" min="1" v-model="backupForm.keep_count" @change="saveBackupField('backup_keep_count', backupForm.keep_count)" />
+              </div>
+              <div class="form-item full">
+                <label>{{ $t('set.backupDir') }}</label>
+                <input v-model="backupForm.dir" :placeholder="$t('set.backupDirPlaceholder')" @change="saveBackupField('backup_dir', backupForm.dir)" />
+              </div>
+              <div class="form-item full">
+                <label>{{ $t('set.backupPassword') }}</label>
+                <input type="password" v-model="backupForm.password" :placeholder="backupPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupPasswordInput')" @change="saveBackupPassword('backup_password', backupForm.password)" />
+              </div>
+              <div class="form-item">
+                <label>{{ $t('set.backupRemote') }}</label>
+                <select v-model="backupForm.remote_type" @change="saveBackupField('backup_remote_type', backupForm.remote_type)">
+                  <option value="">{{ $t('set.backupRemoteNone') }}</option>
+                  <option value="webdav">WebDAV</option>
+                  <option value="ftp">FTP / FTPS</option>
+                  <option value="sftp">SFTP</option>
+                  <option value="s3">{{ $t('set.backupS3Option') }}</option>
+                </select>
+              </div>
+              <template v-if="backupForm.remote_type === 'webdav'">
+                <div class="form-item full">
+                  <label>{{ $t('set.backupWebdavUrl') }}</label>
+                  <input v-model="backupForm.webdav_url" placeholder="https://dav.example.com/backups" @change="saveBackupField('backup_webdav_url', backupForm.webdav_url)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupWebdavUser') }}</label>
+                  <input v-model="backupForm.webdav_username" @change="saveBackupField('backup_webdav_username', backupForm.webdav_username)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupWebdavPassword') }}</label>
+                  <input type="password" v-model="backupForm.webdav_password" :placeholder="backupWebdavPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupRemotePassword')" @change="saveBackupPassword('backup_webdav_password', backupForm.webdav_password)" />
+                </div>
+              </template>
+              <template v-if="backupForm.remote_type === 'ftp'">
+                <div class="form-item">
+                  <label>{{ $t('set.backupFtpServer') }}</label>
+                  <input v-model="backupForm.ftp_host" @change="saveBackupField('backup_ftp_host', backupForm.ftp_host)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupFtpPort') }}</label>
+                  <input type="number" v-model="backupForm.ftp_port" @change="saveBackupField('backup_ftp_port', backupForm.ftp_port)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupFtpUser') }}</label>
+                  <input v-model="backupForm.ftp_username" @change="saveBackupField('backup_ftp_username', backupForm.ftp_username)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupFtpPassword') }}</label>
+                  <input type="password" v-model="backupForm.ftp_password" :placeholder="backupFtpPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupFtpPassword')" @change="saveBackupPassword('backup_ftp_password', backupForm.ftp_password)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupFtpPath') }}</label>
+                  <input v-model="backupForm.ftp_path" @change="saveBackupField('backup_ftp_path', backupForm.ftp_path)" />
+                </div>
+                <div class="form-item">
+                  <label class="checkbox-label"><input type="checkbox" v-model="backupForm.ftp_tls" @change="saveBackupField('backup_ftp_tls', backupForm.ftp_tls ? 'True' : 'False')" /> {{ $t('set.backupFtpTls') }}</label>
+                </div>
+              </template>
+              <template v-if="backupForm.remote_type === 'sftp'">
+                <div class="form-item">
+                  <label>{{ $t('set.backupSftpServer') }}</label>
+                  <input v-model="backupForm.sftp_host" @change="saveBackupField('backup_sftp_host', backupForm.sftp_host)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupSftpPort') }}</label>
+                  <input type="number" v-model="backupForm.sftp_port" @change="saveBackupField('backup_sftp_port', backupForm.sftp_port)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupSftpUser') }}</label>
+                  <input v-model="backupForm.sftp_username" @change="saveBackupField('backup_sftp_username', backupForm.sftp_username)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupSftpPassword') }}</label>
+                  <input type="password" v-model="backupForm.sftp_password" :placeholder="backupSftpPasswordSet ? $t('set.backupPasswordSet') : $t('set.backupSftpPassword')" @change="saveBackupPassword('backup_sftp_password', backupForm.sftp_password)" />
+                </div>
+                <div class="form-item">
+                  <label>{{ $t('set.backupSftpPath') }}</label>
+                  <input v-model="backupForm.sftp_path" @change="saveBackupField('backup_sftp_path', backupForm.sftp_path)" />
+                </div>
+              </template>
+              <template v-if="backupForm.remote_type === 's3'">
+                <div class="form-item full">
+                  <label>{{ $t('set.backupS3Prefix') }}</label>
+                  <input v-model="backupForm.s3_prefix" @change="saveBackupField('backup_s3_prefix', backupForm.s3_prefix)" />
+                </div>
+              </template>
+            </div>
+            <div class="backup-actions">
+              <button class="btn-sm btn-primary" @click="runBackupNow" :disabled="backupRunning">
+                <Download :size="14" /> {{ backupRunning ? $t('set.backingUp') : $t('set.runBackupNow') }}
+              </button>
+              <button class="btn-sm" @click="loadBackupStatus">
+                <RotateCw :size="14" /> {{ $t('set.refreshStatus') }}
+              </button>
+              <span v-if="backupStatus.last_run" class="backup-last">{{ $t('set.lastBackup') }}{{ backupStatus.last_run.replace('T', ' ').split('.')[0] }}</span>
+            </div>
+            <div v-if="backupStatus.last_error" class="ffmpeg-error">{{ $t('set.backupError') }}{{ backupStatus.last_error }}</div>
+            <div v-if="backupStatus.remote_status" class="backup-remote">{{ $t('set.remoteStatus') }}{{ backupStatus.remote_status }}</div>
+            <div v-if="backupStatus.files && backupStatus.files.length" class="backup-files">
+              <h4>{{ $t('set.recentBackups') }}</h4>
+              <div v-for="f in backupStatus.files" :key="f.name" class="backup-file-row">
+                <span>{{ f.name }}</span>
+                <span class="backup-size">{{ (f.size / 1024).toFixed(1) }} KB · {{ (f.mtime || '').replace('T', ' ').split('.')[0] }}</span>
+                <button class="btn-sm" @click="restoreBackupFile(f)">{{ $t('set.restore') }}</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Media tools -->
+          <section v-if="activeSection === 'media'" class="config-section">
+            <h3><Film :size="20" /> {{ $t('set.mediaTitle') }}</h3>
+            <div class="info-banner">
+              <Info :size="16" />
+              <span>{{ $t('set.mediaBanner') }}</span>
             </div>
 
             <div class="ffmpeg-status-card glass">
               <div class="ffmpeg-status-head">
                 <span class="status-dot" :class="ffmpegStatus.available ? 'ok' : 'fail'"></span>
-                <strong>{{ ffmpegStatus.available ? 'ffmpeg 已就绪' : '未检测到 ffmpeg' }}</strong>
+                <strong>{{ ffmpegStatus.available ? $t('set.ffmpegReady') : $t('set.ffmpegMissing') }}</strong>
                 <span v-if="ffmpegStatus.version" class="ffmpeg-version">{{ ffmpegStatus.version }}</span>
               </div>
-              <div v-if="ffmpegStatus.path" class="ffmpeg-path">路径：<code>{{ ffmpegStatus.path }}</code></div>
+              <div v-if="ffmpegStatus.path" class="ffmpeg-path">{{ $t('set.ffmpegPath') }}<code>{{ ffmpegStatus.path }}</code></div>
               <div v-if="ffmpegStatus.install && ffmpegStatus.install.status === 'downloading'" class="ffmpeg-install-line">
-                {{ ffmpegStatus.install.message || '正在下载 ffmpeg…' }}
-                <span v-if="ffmpegStatus.install.progress">（{{ ffmpegStatus.install.progress }}%）</span>
+                {{ ffmpegStatus.install.message || $t('set.ffmpegDownloading') }}
+                <span v-if="ffmpegStatus.install.progress">({{ ffmpegStatus.install.progress }}%)</span>
               </div>
               <div v-if="ffmpegStatus.install && ffmpegStatus.install.status === 'error'" class="ffmpeg-error">
-                自动下载失败：{{ ffmpegStatus.install.error }}
+                {{ $t('set.ffmpegDownloadError') }}{{ ffmpegStatus.install.error }}
               </div>
               <div class="ffmpeg-actions">
                 <button class="btn-sm" @click="loadFFmpeg" :disabled="ffmpegChecking">
-                  <RotateCw :size="14" :class="{ spinning: ffmpegChecking }" /> 重新检测
+                  <RotateCw :size="14" :class="{ spinning: ffmpegChecking }" /> {{ $t('set.recheck') }}
                 </button>
                 <button v-if="!ffmpegStatus.available && ffmpegStatus.download_supported" class="btn-sm btn-primary"
                   @click="installFFmpeg" :disabled="ffmpegInstalling">
-                  <Download :size="14" /> {{ ffmpegInstalling ? '下载中…' : `自动下载（约 ${ffmpegStatus.download_size_mb || 150} MB）` }}
+                  <Download :size="14" /> {{ ffmpegInstalling ? $t('set.downloading') : $t('set.autoDownload').replace('{n}', ffmpegStatus.download_size_mb || 150) }}
                 </button>
-                <span v-if="!ffmpegStatus.download_supported" class="ffmpeg-hint">当前平台请按下方指引手动安装。</span>
+                <span v-if="!ffmpegStatus.download_supported" class="ffmpeg-hint">{{ $t('set.manualInstallHint') }}</span>
               </div>
             </div>
 
             <div class="ffmpeg-form">
-              <label>ffmpeg 路径</label>
+              <label>{{ $t('set.ffmpegPathLabel') }}</label>
               <div class="ffmpeg-path-input">
-                <input v-model="ffmpegPath" placeholder="留空自动检测；可填写 ffmpeg.exe 完整路径或所在目录" />
-                <button class="btn-sm" @click="saveFFmpegPath">保存并检测</button>
+                <input v-model="ffmpegPath" :placeholder="$t('set.ffmpegPathPlaceholder')" />
+                <button class="btn-sm" @click="saveFFmpegPath">{{ $t('set.saveAndDetect') }}</button>
               </div>
               <p class="ffmpeg-hint">
-                填写后会优先使用该路径；留空时依次查找系统 PATH 和程序数据目录。
+                {{ $t('set.ffmpegPathHint') }}
                 <span v-if="ffmpegStatus.configured_path && !ffmpegStatus.configured_valid" class="ffmpeg-warn">
-                  当前填写的路径无法执行 ffmpeg，请检查。
+                  {{ $t('set.ffmpegInvalid') }}
                 </span>
               </p>
               <label class="ffmpeg-check">
                 <input type="checkbox" v-model="ffmpegAutoDownload" @change="saveFFmpegAutoDownload" />
-                找不到 ffmpeg 时自动下载（下载到数据目录的 tools/ffmpeg）
+                {{ $t('set.ffmpegAutoCheck') }}
               </label>
             </div>
 
             <div class="ffmpeg-guide">
-              <h4>安装指引</h4>
+              <h4>{{ $t('set.installGuide') }}</h4>
               <ul>
                 <li v-for="(line, i) in (ffmpegStatus.guide || [])" :key="i">{{ line }}</li>
               </ul>
@@ -417,12 +581,12 @@
           <!-- Auth Logs -->
           <section v-if="activeSection === 'logs'" class="config-section">
             <div class="section-header">
-              <h3><ShieldCheck :size="20" /> 鉴权审计日志</h3>
-              <button class="btn-refresh" @click="loadLogs"><RotateCw :size="14" :class="{spinning: loading}" /> 刷新</button>
+              <h3><ShieldCheck :size="20" /> {{ $t('set.logsTitle') }}</h3>
+              <button class="btn-refresh" @click="loadLogs"><RotateCw :size="14" :class="{spinning: loading}" /> {{ $t('set.refresh') }}</button>
             </div>
             <div class="logs-wrapper">
               <table v-if="authLogs.length" class="logs-table">
-                <thead><tr><th>时间</th><th>协议</th><th class="hide-mobile">详情</th><th>结果</th></tr></thead>
+                <thead><tr><th>{{ $t('set.time') }}</th><th>{{ $t('set.protocol') }}</th><th class="hide-mobile">{{ $t('set.detail') }}</th><th>{{ $t('set.result') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="log in authLogs" :key="log.id" :class="{ 'log-fail': !log.success }">
                     <td class="nowrap">{{ log.time.replace('T', ' ').split(' ')[1].split('.')[0] }}</td>
@@ -430,20 +594,20 @@
                     <td :title="log.user_agent" class="hide-mobile">{{ log.detail }}</td>
                     <td>
                       <span class="status-dot" :class="log.success ? 'ok' : 'fail'"></span>
-                      {{ log.success ? '通过' : '拒绝' }}
+                      {{ log.success ? $t('set.passed') : $t('set.denied') }}
                     </td>
                   </tr>
                 </tbody>
               </table>
-              <div v-else class="empty-logs">暂无最近鉴权记录</div>
+              <div v-else class="empty-logs">{{ $t('set.noLogs') }}</div>
             </div>
           </section>
 
           <!-- System Logs -->
           <section v-if="activeSection === 'syslogs'" class="config-section">
             <div class="section-header">
-              <h3><Terminal :size="20" /> 系统运行日志</h3>
-              <button class="btn-refresh" @click="loadSystemLogs"><RotateCw :size="14" :class="{spinning: loading}" /> 刷新</button>
+              <h3><Terminal :size="20" /> {{ $t('set.syslogsTitle') }}</h3>
+              <button class="btn-refresh" @click="loadSystemLogs"><RotateCw :size="14" :class="{spinning: loading}" /> {{ $t('set.refresh') }}</button>
             </div>
             <div class="syslogs-wrapper" ref="syslogContainer">
               <div v-for="(l, i) in systemLogs" :key="i" class="syslog-line" :class="'lv-' + l.level.toLowerCase()">
@@ -452,20 +616,31 @@
                 <span class="sl-name">[{{ l.name }}]</span>
                 <span class="sl-msg">{{ l.message }}</span>
               </div>
-              <div v-if="!systemLogs.length" class="empty-logs">暂无系统日志</div>
+              <div v-if="!systemLogs.length" class="empty-logs">{{ $t('set.noSyslogs') }}</div>
             </div>
           </section>
 
           <!-- Theme -->
           <section v-if="activeSection === 'theme'" class="config-section">
-            <h3><Palette :size="20" /> 主题自定义</h3>
+            <h3><Palette :size="20" /> {{ $t('set.themeTitle') }}</h3>
             <div class="info-banner">
               <Info :size="16" />
-              <span>选择预设主题或自定义 HSL 调色板。修改后即时生效。</span>
+              <span>{{ $t('set.themeBanner') }}</span>
+            </div>
+
+            <div v-if="i18n.devMode" class="dev-i18n-panel glass">
+              <div class="preset-label">{{ $t('dev.title') }} · {{ i18n.locale }}</div>
+              <p class="dev-i18n-hint">{{ $t('dev.hint') }}</p>
+              <div class="dev-i18n-actions">
+                <button class="btn-sm" :class="{ 'btn-primary': i18n.fallback === 'en' }" @click="changeFallback('en')">{{ $t('dev.fallbackEn') }}</button>
+                <button class="btn-sm" :class="{ 'btn-primary': i18n.fallback === 'zh' }" @click="changeFallback('zh')">{{ $t('dev.fallbackZh') }}</button>
+                <button class="btn-sm" :class="{ 'btn-primary': i18n.fallback === 'raw' }" @click="changeFallback('raw')">{{ $t('dev.fallbackRaw') }}</button>
+              </div>
+              <div class="dev-i18n-sample">{{ $t('dev.sample') }}<code>{{ $t('demo.missing.key') }}</code></div>
             </div>
 
             <div class="theme-presets">
-              <div class="preset-label">预设色板</div>
+              <div class="preset-label">{{ $t('set.presets') }}</div>
               <div class="preset-grid">
                 <button v-for="p in presets" :key="p.name"
                   class="preset-btn"
@@ -477,28 +652,28 @@
             </div>
 
             <div class="theme-custom">
-              <h4>自定义调色</h4>
+              <h4>{{ $t('set.customColor') }}</h4>
               <div class="hsl-row">
-                <label>色相 <span class="hsl-val">{{ themeH }}°</span></label>
+                <label>{{ $t('set.hue') }} <span class="hsl-val">{{ themeH }}°</span></label>
                 <div class="slider-track hue-track" :style="{ background: hueTrackBg }">
                   <input type="range" min="0" max="360" v-model.number="themeH" class="hsl-range" @input="applyCustom" />
                 </div>
               </div>
               <div class="hsl-row">
-                <label>饱和度 <span class="hsl-val">{{ themeS }}%</span></label>
+                <label>{{ $t('set.saturation') }} <span class="hsl-val">{{ themeS }}%</span></label>
                 <div class="slider-track" :style="{ background: `linear-gradient(to right, hsl(${themeH}deg 0% ${themeL}%), hsl(${themeH}deg 100% ${themeL}%))` }">
                   <input type="range" min="0" max="100" v-model.number="themeS" class="hsl-range" @input="applyCustom" />
                 </div>
               </div>
               <div class="hsl-row">
-                <label>明度 <span class="hsl-val">{{ themeL }}%</span></label>
+                <label>{{ $t('set.lightness') }} <span class="hsl-val">{{ themeL }}%</span></label>
                 <div class="slider-track" :style="{ background: `linear-gradient(to right, hsl(${themeH}deg ${themeS}% 0%), hsl(${themeH}deg ${themeS}% 100%))` }">
                   <input type="range" min="0" max="100" v-model.number="themeL" class="hsl-range" @input="applyCustom" />
                 </div>
               </div>
 
               <div class="theme-preview glass">
-                <div class="preview-label">品牌色预览</div>
+                <div class="preview-label">{{ $t('set.brandPreview') }}</div>
                 <div class="preview-block">
                   <div class="preview-swatch no-transition" :style="{ background: currentBrandColor }"></div>
                   <div class="preview-samples">
@@ -510,7 +685,7 @@
                 <div class="preview-code">hsl({{ themeH }}deg {{ themeS }}% {{ themeL }}%)</div>
               </div>
 
-              <button class="btn-sm" @click="resetTheme" style="margin-top:20px"><RotateCcw :size="14" /> 恢复默认蓝色</button>
+              <button class="btn-sm" @click="resetTheme" style="margin-top:20px"><RotateCcw :size="14" /> {{ $t('set.resetBlue') }}</button>
             </div>
           </section>
         </div>
@@ -523,67 +698,93 @@
 import { 
   Server, Sliders, FolderTree, Bot, ShieldCheck, 
   Terminal, Palette, Info, Pencil, Trash2, Plus, 
-  RotateCw, RotateCcw, Download, Smartphone, Bell, Film
+  RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { t as tr, setFallback, i18nState } from '../i18n.js'
+import { presetLabel, presetRaw } from '../utils/reminderPresets.js'
 import { isBrowserNotificationEnabled, setBrowserNotificationsEnabled } from '../services/reminder.js'
 
 const PRESETS = [
-  { name: '经典蓝', h: 210, s: 88, l: 52 },
-  { name: '深海蓝', h: 220, s: 85, l: 42 },
-  { name: '翡翠绿', h: 150, s: 80, l: 45 },
-  { name: '森林绿', h: 130, s: 75, l: 38 },
-  { name: '日落橙', h: 25, s: 90, l: 55 },
-  { name: '烈焰红', h: 0, s: 85, l: 55 },
-  { name: '薰衣紫', h: 265, s: 82, l: 58 },
-  { name: '樱花粉', h: 340, s: 80, l: 60 },
+  { name: tr('msg.classic_blue'), h: 210, s: 88, l: 52 },
+  { name: tr('msg.deep_sea_blue'), h: 220, s: 85, l: 42 },
+  { name: tr('msg.emerald_green'), h: 150, s: 80, l: 45 },
+  { name: tr('msg.forest_green'), h: 130, s: 75, l: 38 },
+  { name: tr('msg.sunset_orange'), h: 25, s: 90, l: 55 },
+  { name: tr('msg.flame_red'), h: 0, s: 85, l: 55 },
+  { name: tr('msg.lavender'), h: 265, s: 82, l: 58 },
+  { name: tr('msg.cherry_pink'), h: 340, s: 80, l: 60 },
 ]
 
+const REMINDER_OPTION_KEYS = {"15分钟前": "ui.15_minutes_before", "1天前": "ui.1_day_before", "1天前上午9点": "ui.9_am_1_day_before", "1小时前": "ui.1_hour_before", "2天前": "ui.2_days_before", "2天前上午9点": "ui.9_am_2_days_before", "2小时前": "ui.2_hours_before", "30分钟前": "ui.30_minutes_before", "3天前上午9点": "ui.9_am_3_days_before", "5分钟前": "ui.5_minutes_before", "5天前上午9点": "ui.9_am_5_days_before", "7天前": "ui.7_days_before", "7天前上午9点": "ui.9_am_7_days_before", "当天上午9点": "ui.9_am_on_the_day", "日程发生时": "ui.when_event_starts"}
 const SETTING_DEFS = [
-  { key: 'auto_start_server', label: '启动时自动运行服务器', type: 'check' },
-  { key: 'auto_check_update', label: '自动检查更新', type: 'check' },
-  { key: 'ocr_enabled', label: '启用名片识别（需安装 OCR 可选依赖）', type: 'check' },
-  { key: 'default_status', label: '默认事件状态', type: 'combo', options: [
-    { text: '已确认', val: 'CONFIRMED' }, { text: '暂定', val: 'TENTATIVE' }, { text: '已取消', val: 'CANCELLED' }
+  { key: 'auto_start_server', label: 'ui.start_server_automatically', type: 'check' },
+  { key: 'auto_check_update', label: 'ui.check_for_updates_automatically', type: 'check' },
+  { key: 'ocr_enabled', label: 'ui.enable_business_card_ocr_optional_ocr_dependency_required', type: 'check' },
+  { key: 'default_status', label: 'ui.default_event_status', type: 'combo', options: [
+    { text: 'ui.confirmed', val: 'CONFIRMED' }, { text: 'ui.tentative', val: 'TENTATIVE' }, { text: 'ui.cancelled', val: 'CANCELLED' }
   ]},
-  { key: 'default_priority', label: '默认优先级 (0-9)', type: 'text', inputType: 'number', min: 0, max: 9 },
-  { key: 'sync_interval', label: '同步间隔 (分钟)', type: 'text', inputType: 'number', min: 5 },
-  { key: 'ftp_encoding', label: 'FTP 文件编码', type: 'combo', options: [
-    { text: 'UTF-8', val: 'utf-8' }, { text: 'GBK (中文)', val: 'gbk' }, { text: 'Big5', val: 'big5' }
+  { key: 'default_priority', label: 'ui.default_priority_0_9', type: 'text', inputType: 'number', min: 0, max: 9 },
+  { key: 'sync_interval', label: 'ui.sync_interval_minutes', type: 'text', inputType: 'number', min: 5 },
+  { key: 'ftp_encoding', label: 'ui.ftp_file_encoding', type: 'combo', options: [
+    { text: 'UTF-8', val: 'utf-8' }, { text: 'ui.gbk_chinese', val: 'gbk' }, { text: 'Big5', val: 'big5' }
   ]},
-  { key: 'office_preview_mode', label: 'Office 文档预览', type: 'combo', options: [
-    { text: '关闭', val: 'off' }, { text: 'LibreOffice（推荐）', val: 'libreoffice' },
-    { text: 'ONLYOFFICE（Docker）', val: 'onlyoffice' }, { text: '微软 Office Online（需公网 IP）', val: 'ms_online' },
-    { text: '每次询问', val: 'ask' }
+  { key: 'mqtt_broker', label: 'ui.mqtt_broker_address_mqtt_plugin', type: 'text' },
+  { key: 'mqtt_port', label: 'ui.mqtt_port', type: 'text', inputType: 'number', min: 1 },
+  { key: 'mqtt_topic', label: 'ui.mqtt_topic', type: 'text' },
+  { key: 'mqtt_username', label: 'ui.mqtt_username', type: 'text' },
+  { key: 'mqtt_password', label: 'ui.mqtt_password', type: 'text', inputType: 'password' },
+  { key: 'mqtt_tls', label: 'ui.mqtt_use_tls', type: 'check' },
+  { key: 's3_endpoint', label: 'ui.s3_endpoint_empty_aws', type: 'text' },
+  { key: 's3_region', label: 'ui.s3_region', type: 'text' },
+  { key: 's3_access_key', label: 'S3 Access Key', type: 'text' },
+  { key: 's3_secret_key', label: 'S3 Secret Key', type: 'text', inputType: 'password' },
+  { key: 's3_bucket', label: 'ui.s3_bucket', type: 'text' },
+  { key: 's3_prefix', label: 'ui.s3_prefix', type: 'text' },
+  { key: 'onedrive_client_id', label: 'OneDrive Client ID', type: 'text' },
+  { key: 'onedrive_client_secret', label: 'OneDrive Client Secret', type: 'text', inputType: 'password' },
+  { key: 'onedrive_refresh_token', label: 'OneDrive Refresh Token', type: 'text', inputType: 'password' },
+  { key: 'onedrive_tenant_id', label: 'ui.onedrive_tenant_id_default_common', type: 'text' },
+  { key: 'gdrive_client_id', label: 'Google Drive Client ID', type: 'text' },
+  { key: 'gdrive_client_secret', label: 'Google Drive Client Secret', type: 'text', inputType: 'password' },
+  { key: 'gdrive_refresh_token', label: 'Google Drive Refresh Token', type: 'text', inputType: 'password' },
+  { key: 'file_version_limit', label: 'ui.file_version_history_limit', type: 'text', inputType: 'number', min: 1 },
+  { key: 'file_version_total_mb', label: 'ui.file_version_total_size_limit_mb', type: 'text', inputType: 'number', min: 1 },
+  { key: 'office_preview_mode', label: 'ui.office_document_preview', type: 'combo', options: [
+    { text: 'ui.close', val: 'off' }, { text: 'ui.libreoffice_recommended', val: 'libreoffice' },
+    { text: 'ONLYOFFICE（Docker）', val: 'onlyoffice' }, { text: 'ui.microsoft_office_online_public_ip_required', val: 'ms_online' },
+    { text: 'ui.ask_every_time', val: 'ask' }
   ]},
-  { key: 'trash_retention_days', label: '回收站保留天数', type: 'combo', options: [
-    { text: '1 天', val: '1' }, { text: '3 天', val: '3' }, { text: '5 天', val: '5' },
-    { text: '7 天', val: '7' }, { text: '14 天', val: '14' }, { text: '30 天（推荐）', val: '30' },
-    { text: '自定义', val: 'custom' }
+  { key: 'trash_retention_days', label: 'ui.trash_retention_days', type: 'combo', options: [
+    { text: 'ui.1_day', val: '1' }, { text: 'ui.3_days', val: '3' }, { text: 'ui.5_days', val: '5' },
+    { text: 'ui.7_days', val: '7' }, { text: 'ui.14_days', val: '14' }, { text: 'ui.30_days_recommended', val: '30' },
+    { text: 'ui.custom', val: 'custom' }
   ]},
-  { key: 'trash_retention_custom', label: '自定义保留天数', type: 'text', inputType: 'number', min: 1, showIf: s => s.trash_retention_days === 'custom' },
-  { key: 'onlyoffice_host', label: 'ONLYOFFICE 服务器地址', type: 'text', placeholder: 'http://192.168.1.100:8081' },
+  { key: 'trash_retention_custom', label: 'ui.custom_retention_days', type: 'text', inputType: 'number', min: 1, showIf: s => s.trash_retention_days === 'custom' },
+  { key: 'onlyoffice_host', label: 'ui.onlyoffice_server_address', type: 'text', placeholder: 'http://192.168.1.100:8081' },
 ]
 
 export default {
   components: { 
     Server, Sliders, FolderTree, Bot, ShieldCheck, 
     Terminal, Palette, Info, Pencil, Trash2, Plus, 
-    RotateCw, RotateCcw, Download, Smartphone, Film
+    RotateCw, RotateCcw, Download, Smartphone, Bell, Film, Puzzle
   },
   data: () => ({
     activeSection: 'server',
     sections: [
-      { id: 'server', label: '核心配置', iconComp: 'Server' },
-      { id: 'app', label: '通用选项', iconComp: 'Sliders' },
-      { id: 'mounts', label: '文件挂载', iconComp: 'FolderTree' },
-      { id: 'media', label: '媒体工具', iconComp: 'Film' },
-      { id: 'reminders', label: '提醒设置', iconComp: 'Bell' },
-      { id: 'apple-config', label: 'Apple 配置', iconComp: 'Smartphone' },
-      { id: 'mcp', label: 'AI 服务', iconComp: 'Bot' },
-      { id: 'logs', label: '安全审计', iconComp: 'ShieldCheck' },
-      { id: 'syslogs', label: '系统日志', iconComp: 'Terminal' },
-      { id: 'theme', label: '视觉主题', iconComp: 'Palette' },
+      { id: 'server', label: tr('msg.core_config'), iconComp: 'Server' },
+      { id: 'app', label: tr('msg.general'), iconComp: 'Sliders' },
+      { id: 'mounts', label: tr('msg.file_mounts'), iconComp: 'FolderTree' },
+      { id: 'media', label: tr('msg.media_tools'), iconComp: 'Film' },
+      { id: 'plugins', label: tr('msg.plugins'), iconComp: 'Puzzle' },
+      { id: 'backup', label: tr('msg.backup'), iconComp: 'Download' },
+      { id: 'reminders', label: tr('msg.reminders'), iconComp: 'Bell' },
+      { id: 'apple-config', label: tr('msg.apple_config'), iconComp: 'Smartphone' },
+      { id: 'mcp', label: tr('msg.ai_service'), iconComp: 'Bot' },
+      { id: 'logs', label: tr('msg.audit_log'), iconComp: 'ShieldCheck' },
+      { id: 'syslogs', label: tr('msg.system_log'), iconComp: 'Terminal' },
+      { id: 'theme', label: tr('msg.appearance'), iconComp: 'Palette' },
     ],
     serverConfig: {},
     settings: {},
@@ -599,19 +800,20 @@ export default {
     tokenFormCustomDate: '',
     newTokenResult: null,
     scopeOptions: {
-      'contacts:read':'联系人(只读)','contacts:create':'联系人(创建)','contacts:update':'联系人(编辑)','contacts:delete':'联系人(删除)',
-      'events:read':'日程(只读)','events:create':'日程(创建)','events:update':'日程(编辑)','events:delete':'日程(删除)',
-      'files:read':'文件(只读)','files:upload':'文件(上传)','files:rename':'文件(重命名)','files:delete':'文件(删除)',
-      'files:manage':'文件挂载点管理',
-      'dav:read':'DAV(只读)','dav:write':'DAV(读写)',
-      'settings:read':'设置(只读)','settings:write':'设置(编辑)',
-      'trash:read':'回收站(只读)','trash:write':'回收站(还原/清空)',
-      'logs:read':'日志(只读)','stats:read':'统计(只读)',
-      'tokens:manage':'API 令牌管理',
+      'contacts:read':'ui.contacts_read','contacts:create':'ui.contacts_create','contacts:update':'ui.contacts_update','contacts:delete':'ui.contacts_delete',
+      'events:read':'ui.events_read','events:create':'ui.events_create','events:update':'ui.events_update','events:delete':'ui.events_delete',
+      'files:read':'ui.files_read','files:upload':'ui.files_upload','files:rename':'ui.files_rename','files:delete':'ui.files_delete',
+      'files:manage':'ui.file_mounts',
+      'dav:read':'ui.dav_read','dav:write':'ui.dav_read_write',
+      'settings:read':'ui.settings_read','settings:write':'ui.settings_write',
+      'trash:read':'ui.trash_read','trash:write':'ui.trash_restore_empty',
+      'logs:read':'ui.logs_read','stats:read':'ui.stats_read',
+      'tokens:manage':'ui.api_tokens',
     },
     editingKey: null,
     editValue: '',
     editableDefs: SETTING_DEFS,
+    reminderOptionKeys: REMINDER_OPTION_KEYS,
     _logTimer: null,
     mounts: [],
     showMountForm: false,
@@ -627,6 +829,23 @@ export default {
     browserNotificationsEnabled: false,
     defaultReminderOptions: ["日程发生时", "5分钟前", "15分钟前", "30分钟前", "1小时前", "2小时前", "1天前", "2天前", "7天前"],
     defaultAlldayOptions: ["当天上午9点", "1天前上午9点", "2天前上午9点", "3天前上午9点", "5天前上午9点", "7天前上午9点"],
+    plugins: [],
+    pluginsLoading: false,
+    rawSettings: {},
+    i18n: i18nState,
+    backupStatus: {},
+    backupForm: {
+      enabled: false, interval_hours: '24', keep_count: '5', dir: '', password: '',
+      remote_type: '', webdav_url: '', webdav_username: '', webdav_password: '',
+      ftp_host: '', ftp_port: '21', ftp_username: '', ftp_password: '', ftp_path: 'backups', ftp_tls: false,
+      sftp_host: '', sftp_port: '22', sftp_username: '', sftp_password: '', sftp_path: 'backups',
+      s3_prefix: 'backups',
+    },
+    backupPasswordSet: false,
+    backupWebdavPasswordSet: false,
+    backupFtpPasswordSet: false,
+    backupSftpPasswordSet: false,
+    backupRunning: false,
     ffmpegStatus: {},
     ffmpegPath: '',
     ffmpegAutoDownload: false,
@@ -643,7 +862,7 @@ export default {
   computed: {
     mcpSafetyLabel() {
       const mode = this.serverConfig.mcp_safety_mode
-      const map = { 'allow': '允许所有操作', 'confirm': '需要人工确认', 'safe': '完全禁止写操作' }
+      const map = { 'allow': 'ui.allow_all_operations', 'confirm': 'ui.require_confirmation', 'safe': 'ui.block_writes' }
       return map[mode] || mode
     },
     currentBrandColor() {
@@ -673,6 +892,8 @@ export default {
     await this.loadMounts()
     this.loadFFmpeg()
     this.loadApiTokens()
+    if (this.activeSection === 'backup') this.loadBackupStatus()
+    if (this.activeSection === 'plugins') this.loadPlugins()
     this._logTimer = setInterval(() => {
       if (this.activeSection === 'syslogs') this.loadSystemLogs()
     }, 5000)
@@ -685,6 +906,8 @@ export default {
     activeSection(n) {
       if (n === 'mounts') this.loadMounts()
       if (n === 'media') this.loadFFmpeg()
+      if (n === 'plugins') this.loadPlugins()
+      if (n === 'backup') this.loadBackupStatus()
     },
     '$route'(to) {
       const n = to?.query?.section
@@ -692,12 +915,44 @@ export default {
     },
   },
   methods: {
+    presetLabel(raw) { return presetLabel(raw) },
+    presetRaw(label) { return presetRaw(label) },
     async load() {
       this.loading = true
       try { this.serverConfig = await api.serverConfig() } catch(e) {}
       try { 
         const raw = await api.listSettings()
         const processed = { ...raw }
+        this.rawSettings = raw
+        this.backupForm = {
+          enabled: String(raw.backup_enabled || 'False').toLowerCase() === 'true',
+          interval_hours: raw.backup_interval_hours || '24',
+          keep_count: raw.backup_keep_count || '5',
+          dir: raw.backup_dir || '',
+          password: '',
+          remote_type: raw.backup_remote_type || '',
+          webdav_url: raw.backup_webdav_url || '',
+          webdav_username: raw.backup_webdav_username || '',
+          webdav_password: '',
+          ftp_host: raw.backup_ftp_host || '',
+          ftp_port: raw.backup_ftp_port || '21',
+          ftp_username: raw.backup_ftp_username || '',
+          ftp_password: '',
+          ftp_path: raw.backup_ftp_path || 'backups',
+          ftp_tls: String(raw.backup_ftp_tls || 'False').toLowerCase() === 'true',
+          sftp_host: raw.backup_sftp_host || '',
+          sftp_port: raw.backup_sftp_port || '22',
+          sftp_username: raw.backup_sftp_username || '',
+          sftp_password: '',
+          sftp_path: raw.backup_sftp_path || 'backups',
+          s3_prefix: raw.backup_s3_prefix || 'backups',
+        }
+        this.backupPasswordSet = !!raw.backup_password && raw.backup_password !== '********'
+        this.backupWebdavPasswordSet = !!raw.backup_webdav_password && raw.backup_webdav_password !== '********'
+        this.backupFtpPasswordSet = !!raw.backup_ftp_password && raw.backup_ftp_password !== '********'
+        this.backupSftpPasswordSet = !!raw.backup_sftp_password && raw.backup_sftp_password !== '********'
+        if (processed.file_version_limit === undefined) processed.file_version_limit = '20'
+        if (processed.file_version_total_mb === undefined) processed.file_version_total_mb = '1024'
         this.editableDefs.forEach(d => {
           if (d.type === 'check') processed[d.key] = raw[d.key] === 'True'
           else if (d.type === 'number') processed[d.key] = parseInt(raw[d.key]) || 0
@@ -710,6 +965,80 @@ export default {
       await this.loadLogs()
       await this.loadSystemLogs()
       this.loading = false
+    },
+    changeFallback(mode) {
+      setFallback(mode)
+      window.showToast(i18nState.fallback === 'raw' ? 'Fallback: raw key' : 'Fallback: ' + i18nState.fallback, 'success')
+    },
+    async loadBackupStatus() {
+      try {
+        this.backupStatus = await api.backupStatus()
+        this.backupPasswordSet = !!this.backupStatus.encrypted
+      } catch (e) { /* ignore */ }
+    },
+    async saveBackupField(key, value) {
+      try {
+        await api.updateSetting(key, String(value ?? ''))
+        window.showToast(tr('msg.backup_settings_saved'), 'success')
+      } catch (e) { window.showToast(tr('msg.save_failed#1') + ((e && e.message) || e), 'error') }
+    },
+    async saveBackupPassword(key, value) {
+      if (!value) return
+      try {
+        await api.updateSetting(key, value)
+        if (key === 'backup_password') { this.backupPasswordSet = true; this.backupForm.password = '' }
+        else if (key === 'backup_webdav_password') { this.backupWebdavPasswordSet = true; this.backupForm.webdav_password = '' }
+        else if (key === 'backup_ftp_password') { this.backupFtpPasswordSet = true; this.backupForm.ftp_password = '' }
+        else if (key === 'backup_sftp_password') { this.backupSftpPasswordSet = true; this.backupForm.sftp_password = '' }
+        window.showToast(tr('msg.backup_password_saved'), 'success')
+      } catch (e) { window.showToast(tr('msg.save_failed#1') + ((e && e.message) || e), 'error') }
+    },
+    async restoreBackupFile(f) {
+      const ok = await window.showConfirm({
+        title: tr('msg.restore_from_backup'),
+        message: tr('msg.restore_backup_confirm', { name: f.name }),
+        type: 'danger', confirmText: tr('common.restore'),
+      })
+      if (!ok) return
+      try {
+        await api.restoreBackup(f.name, '')
+        window.showToast(tr('msg.data_restored_from_backup_refreshing'), 'success')
+        setTimeout(() => location.reload(), 800)
+      } catch (e) { window.showToast(tr('msg.restore_failed#1') + ((e && e.message) || e), 'error') }
+    },
+    async runBackupNow() {
+      this.backupRunning = true
+      try {
+        const res = await api.runBackup()
+        if (res.error) window.showToast(tr('msg.backup_failed') + res.error, 'error')
+        else window.showToast(res.skipped ? tr('msg.no_changes_skipped') : tr('msg.backup_complete'), 'success')
+        await this.loadBackupStatus()
+      } catch (e) { window.showToast(tr('msg.backup_failed') + ((e && e.message) || e), 'error') }
+      finally { this.backupRunning = false }
+    },
+    async loadPlugins() {
+      this.pluginsLoading = true
+      try {
+        const res = await api.listPlugins()
+        this.plugins = res.plugins || []
+      } catch (e) {
+        window.showToast(tr('msg.failed_to_load_plugins') + ((e && e.message) || e), 'error')
+      } finally { this.pluginsLoading = false }
+    },
+    async togglePlugin(p) {
+      try {
+        if (p.enabled) await api.disablePlugin(p.id)
+        else await api.enablePlugin(p.id)
+        window.showToast(p.enabled ? tr('msg.plugin_disabled') : tr('msg.plugin_enabled'), 'success')
+        await this.loadPlugins()
+      } catch (e) { window.showToast((e && e.message) || tr('msg.operationFailed'), 'error') }
+    },
+    async reloadPlugin(p) {
+      try {
+        await api.reloadPlugin(p.id)
+        window.showToast(tr('msg.plugin_reloaded'), 'success')
+        await this.loadPlugins()
+      } catch (e) { window.showToast((e && e.message) || tr('msg.reload_failed'), 'error') }
     },
     async loadFFmpeg() {
       this.ffmpegChecking = true
@@ -735,8 +1064,8 @@ export default {
           this.ffmpegInstalling = state === 'downloading'
           if (state === 'ready' || state === 'error' || state === 'unsupported') {
             clearInterval(this._ffmpegTimer)
-            if (state === 'ready') window.showToast('ffmpeg 已就绪，可以转码播放视频了', 'success')
-            if (state === 'error') window.showToast('ffmpeg 下载失败：' + (st.install.error || ''), 'error')
+            if (state === 'ready') window.showToast(tr('msg.ffmpeg_is_ready_video_transcoding_is_available'), 'success')
+            if (state === 'error') window.showToast(tr('msg.ffmpeg_download_failed') + (st.install.error || ''), 'error')
           }
         } catch(e) {
           clearInterval(this._ffmpegTimer)
@@ -754,22 +1083,22 @@ export default {
         else await this.loadFFmpeg()
       } catch(e) {
         this.ffmpegInstalling = false
-        window.showToast('启动下载失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.failed_to_start_download') + (e.message || e), 'error')
       }
     },
     async saveFFmpegPath() {
       try {
         await api.updateSetting('ffmpeg_path', this.ffmpegPath.trim())
         await this.loadFFmpeg()
-        window.showToast('ffmpeg 路径已保存并检测', 'success')
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.ffmpeg_path_saved_and_checked'), 'success')
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     async saveFFmpegAutoDownload() {
       try {
         await api.updateSetting('ffmpeg_auto_download', this.ffmpegAutoDownload ? 'True' : 'False')
         await this.loadFFmpeg()
-        window.showToast(this.ffmpegAutoDownload ? '已开启自动下载' : '已关闭自动下载', 'success')
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+        window.showToast(this.ffmpegAutoDownload ? tr('msg.auto_download_enabled') : tr('msg.auto_download_disabled'), 'success')
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     loadReminderSettings(raw) {
       const parse = v => String(v || '').split(';').map(s => s.trim()).filter(Boolean)
@@ -783,25 +1112,25 @@ export default {
       if (!wanted) {
         await setBrowserNotificationsEnabled(false)
         this.browserNotificationsEnabled = false
-        window.showToast('已关闭浏览器通知', 'info')
+        window.showToast(tr('msg.browser_notifications_disabled'), 'info')
         return
       }
       if (!('Notification' in window)) {
         event.target.checked = false
-        window.showToast('当前浏览器不支持系统通知', 'warning')
+        window.showToast(tr('msg.this_browser_does_not_support_system_notificatio'), 'warning')
         return
       }
       const result = await setBrowserNotificationsEnabled(true)
       if (result === 'granted') {
         this.browserNotificationsEnabled = true
-        window.showToast('浏览器日程提醒已开启', 'success')
+        window.showToast(tr('msg.browser_reminders_enabled'), 'success')
       } else {
         await setBrowserNotificationsEnabled(false)
         this.browserNotificationsEnabled = false
         event.target.checked = false
         const message = result === 'denied'
-          ? '浏览器已拒绝通知权限，请在浏览器设置中允许此网站通知'
-          : '没有获得浏览器通知权限'
+          ? tr('msg.browser_denied_notification_permission_allow_it_')
+          : tr('msg.browser_notification_permission_not_granted')
         window.showToast(message, 'warning')
       }
     },
@@ -812,8 +1141,8 @@ export default {
         await api.updateSetting('preset_allday_reminders', join(this.reminderAlldayPresets))
         await api.updateSetting('default_reminders', join(this.defaultReminders))
         await api.updateSetting('default_allday_reminders', join(this.defaultAlldayReminders))
-        window.showToast('提醒设置已保存', 'success')
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.reminder_settings_saved'), 'success')
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     async loadLogs() {
       try { this.authLogs = await api.authLogs(30) } catch(e) {}
@@ -825,10 +1154,10 @@ export default {
     },
     async createApiToken() {
       const scopes = this.tokenFormScopes
-      if (!scopes.length) return window.showToast('请至少选择一个权限', 'warning')
+      if (!scopes.length) return window.showToast(tr('msg.select_at_least_one_scope'), 'warning')
       let expires_at = ''
       if (this.tokenFormExpires === 'custom') {
-        if (!this.tokenFormCustomDate) return window.showToast('请选择自定义过期日期', 'warning')
+        if (!this.tokenFormCustomDate) return window.showToast(tr('msg.choose_custom_expiry_date'), 'warning')
         expires_at = this.tokenFormCustomDate + 'T23:59:59'
       } else if (this.tokenFormExpires) {
         const d = new Date()
@@ -839,15 +1168,15 @@ export default {
         const res = await api.createApiToken(this.tokenFormScopes, this.tokenFormNote, expires_at)
         this.newTokenResult = res
         this.loadApiTokens()
-      } catch(e) { window.showToast('创建失败: ' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.create_failed') + (e.message || e), 'error') }
     },
     async deleteApiToken(id) {
-      if (!await window.showConfirm({ message: '确定删除此令牌?', type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.delete_this_token'), type: 'danger' })) return
       try {
         await api.deleteApiToken(id)
         this.loadApiTokens()
-        window.showToast('令牌已删除', 'success')
-      } catch(e) { window.showToast('删除失败: ' + (e.message || e), 'error') }
+        window.showToast(tr('msg.token_deleted'), 'success')
+      } catch(e) { window.showToast(tr('msg.delete_failed') + (e.message || e), 'error') }
     },
     startEditTokenNote(t) {
       this.editingTokenId = t.id
@@ -861,14 +1190,14 @@ export default {
         await api.updateTokenNote(id, this.editingTokenNote)
         this.editingTokenId = null
         this.loadApiTokens()
-        window.showToast('备注已更新', 'success')
-      } catch(e) { window.showToast('更新失败: ' + (e.message || e), 'error') }
+        window.showToast(tr('msg.note_updated'), 'success')
+      } catch(e) { window.showToast(tr('msg.update_failed') + (e.message || e), 'error') }
     },
     copyToken(raw) {
       navigator.clipboard.writeText(raw).then(() => {
-        window.showToast('已复制', 'success')
+        window.showToast(tr('msg.copied_new'), 'success')
       }).catch(() => {
-        window.showToast('复制失败', 'error')
+        window.showToast(tr('msg.copy_failed'), 'error')
       })
     },
     closeTokenDialog() {
@@ -895,9 +1224,9 @@ export default {
       let val = this.editValue
       if (def.inputType === 'number') {
         const n = parseInt(val)
-        if (isNaN(n)) return window.showToast('请输入数字', 'warning')
-        if (def.min !== undefined && n < def.min) return window.showToast(`最小值: ${def.min}`, 'warning')
-        if (def.max !== undefined && n > def.max) return window.showToast(`最大值: ${def.max}`, 'warning')
+        if (isNaN(n)) return window.showToast(tr('msg.enter_a_number'), 'warning')
+        if (def.min !== undefined && n < def.min) return window.showToast(tr('msg.min_value_new', { min: def.min }), 'warning')
+        if (def.max !== undefined && n > def.max) return window.showToast(tr('msg.max_value_new', { max: def.max }), 'warning')
         val = String(n)
       }
       await this.doUpdate(def.key, val)
@@ -908,7 +1237,7 @@ export default {
         const dbVal = typeof value === 'boolean' ? (value ? 'True' : 'False') : String(value)
         await api.updateSetting(key, dbVal)
         this.settings[key] = value
-      } catch(e) { window.showToast('保存失败', 'error') }
+      } catch(e) { window.showToast(tr('msg.save_failed_short'), 'error') }
     },
 
     // Mounts
@@ -938,14 +1267,14 @@ export default {
         this.showMountForm = false
         this.editingMount = null
         await this.loadMounts()
-      } catch(e) { window.showToast('保存失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error') }
     },
     async doDeleteMount(name) {
-      if (!await window.showConfirm({ message: `确认删除挂载点「${name}」？`, type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.delete_mount_confirm', { name }), type: 'danger' })) return
       try {
         await api.deleteMount(name)
         await this.loadMounts()
-      } catch(e) { window.showToast('删除失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.delete_failed#1') + (e.message || e), 'error') }
     },
 
     // Theme
@@ -1010,8 +1339,8 @@ export default {
       try {
         const host = this.appleConfigHost || window.location.hostname || 'localhost'
         await api.downloadAppleConfig(host)
-        window.showToast('配置已下载，在 iPhone/iPad 上用 Safari 打开', 'success')
-      } catch(e) { window.showToast('下载失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.config_downloaded_open_it_in_safari_on_iphone_ip'), 'success')
+      } catch(e) { window.showToast(tr('msg.download_failed') + (e.message || e), 'error') }
     },
     async loadAppleConfigQr() {
       this.appleQrLoading = true
@@ -1020,7 +1349,7 @@ export default {
         if (this.appleConfigQr) URL.revokeObjectURL(this.appleConfigQr)
         this.appleConfigQr = await api.appleConfigQr(host)
       } catch(e) {
-        window.showToast('二维码生成失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.qr_code_generation_failed') + (e.message || e), 'error')
       } finally {
         this.appleQrLoading = false
       }
@@ -1204,6 +1533,32 @@ export default {
 .reminder-check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--text-primary); cursor: pointer; }
 
 /* Apple config QR and guide */
+.dev-i18n-panel { margin: 0 0 24px; padding: 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); }
+.dev-i18n-hint { font-size: 12px; color: var(--text-secondary); margin: 4px 0 10px; }
+.dev-i18n-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.dev-i18n-sample { font-size: 12px; color: var(--text-secondary); }
+.dev-i18n-sample code { background: var(--bg-hover); padding: 2px 6px; border-radius: 4px; }
+.lang-select { padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-input); background: var(--bg-card); color: var(--text-primary); font-size: 13px; min-width: 160px; }
+.backup-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.backup-last { font-size: 12px; color: var(--text-secondary); }
+.backup-remote { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.backup-files { margin-top: 16px; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+.backup-files h4 { margin: 0 0 8px; font-size: 13px; }
+.backup-file-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 12px; border-bottom: 1px dashed var(--border-subtle); }
+.backup-size { color: var(--text-tertiary); flex-shrink: 0; }
+.plugin-count { font-size: 13px; color: var(--text-secondary); }
+.plugin-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.plugin-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); }
+.plugin-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.plugin-info b { font-size: 14px; }
+.plugin-info small { color: var(--text-tertiary); font-weight: normal; margin-left: 4px; }
+.plugin-desc { font-size: 12px; color: var(--text-secondary); }
+.plugin-meta { font-size: 11px; color: var(--text-tertiary); word-break: break-all; }
+.plugin-error { font-size: 12px; color: var(--danger); word-break: break-all; }
+.plugin-warning { font-size: 12px; color: #b45309; word-break: break-all; }
+.plugin-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+@media (max-width: 700px) { .plugin-row { flex-direction: column; align-items: flex-start; } }
+
 .apple-qr-card { margin-top: 28px; padding: 20px; border: 1px solid var(--border-base); border-radius: var(--radius-md); background: #fafafa; }
 .apple-qr-head h4, .apple-guide h4 { margin: 0 0 6px; font-size: 15px; color: var(--text-primary); }
 .apple-qr-head p { margin: 0 0 16px; font-size: 13px; color: var(--text-secondary); }

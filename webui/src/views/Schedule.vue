@@ -4,9 +4,9 @@
       <div class="agenda-header glass">
         <div class="ah-left">
           <span class="ah-title">{{ currentYearMonth }}</span>
-          <span class="ah-week tag">第 {{ currentWeek }} 周</span>
+          <span class="ah-week tag">{{ $t('schedule.week').replace('{n}', currentWeek) }}</span>
         </div>
-        <button class="btn-create" @click="createForFloatingDate"><Plus :size="18" /> 新建日程</button>
+        <button class="btn-create" @click="createForFloatingDate"><Plus :size="18" /> {{ $t('schedule.newEvent') }}</button>
       </div>
 
       <div class="scroll-viewport" ref="listRef" @scroll="onScroll">
@@ -46,7 +46,7 @@
                 <div class="card-content">
                   <div class="card-main">
                     <div class="card-title" :class="{ 'is-ended': item.status === 'ended' }">
-                      <span class="title-text">{{ item.summary || '(无标题)' }}</span>
+                      <span class="title-text">{{ item.summary || $t('schedule.untitled') }}</span>
                     </div>
                     <div class="card-time" :class="{ 'is-ended': item.status === 'ended' }">{{ item.range }}</div>
                   </div>
@@ -58,12 +58,12 @@
             </template>
 
             <template v-else-if="item.type === 'empty'">
-              <div class="empty-day">今日无日程</div>
+              <div class="empty-day">{{ $t('schedule.emptyDay') }}</div>
             </template>
           </div>
         </div>
         <div v-if="loading" class="list-loading">
-          <RotateCw :size="20" class="spinning" /> 正在加载更多...
+          <RotateCw :size="20" class="spinning" /> {{ $t('schedule.loadingMore') }}
         </div>
       </div>
     </div>
@@ -87,15 +87,16 @@
 
     <!-- Context Menu -->
     <div v-if="ctxMenu.show" class="ctx-menu glass" :style="{ top: ctxMenu.y + 'px', left: ctxMenu.x + 'px' }" @click.stop>
-      <div class="ctx-item" @click="exportSelected"><Share2 :size="14" /> 分享/导出</div>
-      <div class="ctx-item" @click="startEdit(eventsMap[ctxMenu.uids[0]])" v-if="ctxMenu.uids.length === 1"><Pencil :size="14" /> 编辑</div>
+      <div class="ctx-item" @click="exportSelected"><Share2 :size="14" /> {{ $t('schedule.shareExport') }}</div>
+      <div class="ctx-item" @click="startEdit(eventsMap[ctxMenu.uids[0]])" v-if="ctxMenu.uids.length === 1"><Pencil :size="14" /> {{ $t('schedule.edit') }}</div>
       <div class="ctx-divider"></div>
-      <div class="ctx-item danger" @click="deleteSelected"><Trash2 :size="14" /> 删除</div>
+      <div class="ctx-item danger" @click="deleteSelected"><Trash2 :size="14" /> {{ $t('schedule.delete') }}</div>
     </div>
   </div>
 </template>
 
 <script>
+import { t as tr, getLocale } from '../i18n.js'
 import { 
   Plus, Clock, MapPin, FileText, Share2, Pencil, Trash2, 
   Users, Calendar, X, RotateCw, Tag
@@ -126,7 +127,7 @@ function fmtTime(s) {
   const d = icalDateToObj(s)
   if (!d) return s || ''
   const h = d.getHours(), m = pad(d.getMinutes())
-  const ampm = h < 12 ? '上午' : '下午'
+  const ampm = h < 12 ? tr('schedule.am') : tr('schedule.pm')
   const h12 = h === 0 ? 12 : (h > 12 ? h - 12 : h)
   return `${ampm} ${h12}:${m}`
 }
@@ -201,7 +202,7 @@ function getMinutes(icalStr) {
   return d ? d.getHours() * 60 + d.getMinutes() : 0
 }
 
-const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六']
+const WEEKDAY_KEYS = ['weekday.sun', 'weekday.mon', 'weekday.tue', 'weekday.wed', 'weekday.thu', 'weekday.fri', 'weekday.sat']
 const HEADER_HEIGHT = 56
 const ITEM_HEIGHT = 80
 const EMPTY_HEIGHT = 44
@@ -276,9 +277,10 @@ export default {
       let top = 0
       for (const g of this.grouped) {
         const dt = new Date(g.date + 'T00:00:00')
-        const wd = !isNaN(dt.getTime()) ? WEEKDAY_NAMES[dt.getDay()] : ''
-        const label = `${parseInt(g.date.split('-')[1])}月${parseInt(g.date.split('-')[2])}日`
-        items.push({ type: 'header', key: 'h-' + g.date, top, height: HEADER_HEIGHT, dateStr: g.date, label, weekday: '周' + wd, lunar: getLunar(g.date) })
+        const wd = !isNaN(dt.getTime()) ? tr(WEEKDAY_KEYS[dt.getDay()]) : ''
+        const label = tr('schedule.monthDay', { month: parseInt(g.date.split('-')[1]), day: parseInt(g.date.split('-')[2]) })
+        const lunar = getLocale() === 'zh' ? getLunar(g.date) : ''
+        items.push({ type: 'header', key: 'h-' + g.date, top, height: HEADER_HEIGHT, dateStr: g.date, label, weekday: tr('schedule.weekPrefix') + wd, lunar })
         top += HEADER_HEIGHT
         if (g.date === todayStr && g.events.length > 0) {
           const nowY = top + (secondsPast / daySeconds) * (g.events.length * ITEM_HEIGHT + 4)
@@ -329,7 +331,7 @@ export default {
     },
     currentYearMonth() {
       const d = this.floatingDateItem ? new Date(this.floatingDateItem.dateStr + 'T00:00:00') : this.currentTime
-      return !isNaN(d.getTime()) ? `${d.getFullYear()}年${d.getMonth() + 1}月` : ''
+      return !isNaN(d.getTime()) ? tr('schedule.yearMonth', { year: d.getFullYear(), month: d.getMonth() + 1 }) : ''
     },
     currentWeek() {
       const d = this.floatingDateItem ? new Date(this.floatingDateItem.dateStr + 'T00:00:00') : this.currentTime
@@ -363,7 +365,7 @@ export default {
     fmtTime,
     fmtFullDate(s) {
       const d = icalDateToObj(s)
-      return d ? `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日` : ''
+      return d ? tr('schedule.fullDate', { year: d.getFullYear(), month: d.getMonth()+1, day: d.getDate() }) : ''
     },
     async loadInitial() {
       this.loading = true
@@ -378,7 +380,7 @@ export default {
         const res = await api.listEvents(0, 500, this._loadStart, this._loadEnd)
         this.events = Array.isArray(res) ? res : (res.items || [])
       } catch (e) {
-        console.error('loadInitial 事件加载失败', e)
+        console.error('loadInitial failed', e)
       }
       this._loadingInitial = false
       this.loading = false
@@ -493,21 +495,21 @@ export default {
     },
     startEdit(e) {
       if (!e) return
-      console.log("触发startEdit")
+      console.log('startEdit')
       console.log(e)
       this.editModal = { uid: e.uid, isNew: false }
     },
     async deleteSingle(e) {
-      if (!await window.showConfirm({ message: '确认删除此日程？', type: 'danger' })) return
-      try { await api.deleteEvent(e.uid); this.events = this.events.filter(x => x.uid !== e.uid); this.selectedUids = [] } catch (e) { window.showToast('删除失败', 'error') }
+      if (!await window.showConfirm({ message: this.$t('msg.confirmDeleteEvent'), type: 'danger' })) return
+      try { await api.deleteEvent(e.uid); this.events = this.events.filter(x => x.uid !== e.uid); this.selectedUids = [] } catch (e) { window.showToast(this.$t('msg.deleteFailed'), 'error') }
     },
     async deleteSelected() {
-      if (!await window.showConfirm({ message: `确认删除选中的 ${this.selectedUids.length} 个日程？`, type: 'danger' })) return
+      if (!await window.showConfirm({ message: this.$t('msg.confirmDeleteSelectedEvents', { n: this.selectedUids.length }), type: 'danger' })) return
       try {
         await Promise.all(this.selectedUids.map(uid => api.deleteEvent(uid)))
         this.events = this.events.filter(e => !this.selectedUids.includes(e.uid))
         this.selectedUids = []
-      } catch (e) { window.showToast('部分删除失败', 'error') }
+      } catch (e) { window.showToast(this.$t('msg.partialDeleteFailed'), 'error') }
     },
     async exportSingle(e) {
       await api.exportEventsIcs({ uids: e.uid })

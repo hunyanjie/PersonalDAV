@@ -1,0 +1,11 @@
+{
+  "id": "example_plugin",
+  "name": "示例插件",
+  "version": "0.1.0",
+  "description": "演示如何监听 PersonalDAV EventBus 事件；默认不启用。",
+  "entry": "main.py",
+  "enabled_by_default": false,
+  "name_en": "Example Plugin",
+  "description_en": "Demonstrates how to listen to PersonalDAV EventBus events; disabled by default.",
+  "settings": []
+}

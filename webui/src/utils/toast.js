@@ -1,11 +1,12 @@
 import { reactive } from 'vue'
+import { translateText } from '../i18n.js'
 
 const toasts = reactive([])
 let _id = 0
 
 export function showToast(message, type = 'info', duration = 3500) {
   const id = ++_id
-  toasts.push({ id, message, type, duration })
+  toasts.push({ id, message: translateText(message), type, duration })
   if (duration > 0) {
     setTimeout(() => dismissToast(id), duration)
   }

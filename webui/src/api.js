@@ -1,3 +1,5 @@
+import { t as _t, getLocale } from './i18n.js'
+
 const BASE = '/api'
 
 function token() {
@@ -5,7 +7,10 @@ function token() {
 }
 
 async function request(method, path, options = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept-Language': getLocale() === 'en' ? 'en' : 'zh-CN',
+  }
   const t = token()
   if (t) headers['Authorization'] = `Bearer ${t}`
 
@@ -13,14 +18,14 @@ async function request(method, path, options = {}) {
   const params = options.params ? '?' + new URLSearchParams(options.params).toString() : ''
 
   const res = await fetch(`${BASE}${path}${params}`, { method, headers, body })
-  if (res.status === 401 || res.status === 403) {
+  if (!res.ok && (res.status === 401 || res.status === 403) && !options.noAuthRedirect) {
     localStorage.removeItem('token')
     window.location.hash = '#/login'
-    throw new Error('密码错误或未登录')
+    throw new Error(_t('msg.notLoggedIn'))
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    const error = new Error(body.detail || `请求失败 (${res.status})`)
+    const error = new Error(body.detail || _t('msg.requestFailedStatus', { status: res.status }))
     error.status = res.status
     throw error
   }
@@ -39,9 +44,13 @@ function qs(params) {
 
 export default {
   // Auth
-  login(password, fingerprint = '') {
-    return request('POST', '/auth/token', { body: { password, fingerprint } })
+  login(password, fingerprint = '', username = '', totp_code = '') {
+    return request('POST', '/auth/token', { body: { password, fingerprint, username, totp_code } })
   },
+  me() { return request('GET', '/auth/me') },
+  setupStatus() { return request('GET', '/auth/setup/status', { noAuthRedirect: true }) },
+  setupAdmin(data) { return request('POST', '/auth/setup/admin', { body: data, noAuthRedirect: true }) },
+  skipSetup() { return request('POST', '/auth/setup/skip', { noAuthRedirect: true }) },
 
   // Contacts
   listContacts(offset = 0, limit = 50, group = '') { return request('GET', '/contacts', { params: qs({ offset, limit, group }) }) },
@@ -62,7 +71,7 @@ export default {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      const err = new Error(body.detail || '名片识别失败')
+      const err = new Error(body.detail || _t('msg.cardRecognizeFailed'))
       err.status = res.status
       throw err
     }
@@ -83,7 +92,7 @@ export default {
     const url = `${BASE}/events/export${qs ? '?' + qs : ''}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('导出失败')
+    if (!res.ok) throw new Error(_t('msg.exportFailed'))
     const blob = await res.blob()
     const dlUrl = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -109,6 +118,61 @@ export default {
   deleteApiToken(id) { return request('DELETE', `/auth/tokens/${id}`) },
   updateTokenNote(id, note) { return request('PUT', `/auth/tokens/${id}/note`, { body: { note } }) },
 
+  // Users (v4.0)
+  listUsers() { return request('GET', '/users') },
+  createUser(data) { return request('POST', '/users', { body: data }) },
+  updateUser(id, data) { return request('PUT', `/users/${id}`, { body: data }) },
+  deleteUser(id) { return request('DELETE', `/users/${id}`) },
+  resetUserMfa(id) { return request('POST', `/users/${id}/reset-mfa`) },
+
+  // MFA (v4.0)
+  mfaStatus() { return request('GET', '/auth/mfa/status') },
+  setupMfa() { return request('POST', '/auth/mfa/setup') },
+  enableMfa(code) { return request('POST', '/auth/mfa/enable', { body: { code } }) },
+  disableMfa(password) { return request('POST', '/auth/mfa/disable', { body: { password } }) },
+  changePassword(oldPassword, newPassword) {
+    return request('POST', '/auth/password', { body: { old_password: oldPassword, new_password: newPassword } })
+  },
+
+  // WebAuthn passkeys (v4.0)
+  listPasskeys() { return request('GET', '/auth/webauthn/credentials') },
+  passkeyRegisterOptions() { return request('POST', '/auth/webauthn/register/options') },
+  verifyPasskeyRegistration(credential, name) {
+    return request('POST', '/auth/webauthn/register/verify', { body: { credential, name } })
+  },
+  deletePasskey(credentialId) { return request('DELETE', `/auth/webauthn/credentials/${encodeURIComponent(credentialId)}`) },
+  passkeyLoginOptions(username) {
+    return request('POST', '/auth/webauthn/login/options', { body: { username }, noAuthRedirect: true })
+  },
+  verifyPasskeyLogin(username, credential) {
+    return request('POST', '/auth/webauthn/login/verify', { body: { username, credential }, noAuthRedirect: true })
+  },
+
+  // File versions (v4.0)
+  listFileVersions(path) { return request('GET', '/files/versions', { params: { path } }) },
+  restoreFileVersion(id, path) { return request('POST', `/files/versions/${id}/restore`, { body: { path } }) },
+  deleteFileVersion(id) { return request('DELETE', `/files/versions/${id}`) },
+  fileVersionDownloadUrl(id) {
+    const t = token()
+    return `${BASE}/files/versions/${id}/download${t ? '?token=' + encodeURIComponent(t) : ''}`
+  },
+
+  // Backup (v4.0)
+  backupStatus() { return request('GET', '/backup/status') },
+  runBackup() { return request('POST', '/backup/run') },
+  restoreBackup(file, password = '') { return request('POST', '/backup/restore', { body: { file, password } }) },
+
+  // Plugins (v4.0)
+  listPlugins() { return request('GET', '/plugins') },
+  enablePlugin(id) { return request('POST', `/plugins/${encodeURIComponent(id)}/enable`) },
+  disablePlugin(id) { return request('POST', `/plugins/${encodeURIComponent(id)}/disable`) },
+  reloadPlugin(id) { return request('POST', `/plugins/${encodeURIComponent(id)}/reload`) },
+
+  // Shares (v4.0)
+  listShares() { return request('GET', '/shares') },
+  createShare(data) { return request('POST', '/shares', { body: data }) },
+  revokeShare(id) { return request('DELETE', `/shares/${id}`) },
+
   // Files
   listFiles(path = '/') { return request('GET', '/files', { params: { path } }) },
   uploadFile(file, path = '/', overwrite = false) {
@@ -133,6 +197,7 @@ export default {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', `${BASE}/files/upload`)
       if (t) xhr.setRequestHeader('Authorization', `Bearer ${t}`)
+      xhr.setRequestHeader('Accept-Language', getLocale() === 'en' ? 'en' : 'zh-CN')
       xhr.upload.onprogress = e => {
         if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
       }
@@ -141,12 +206,12 @@ export default {
           try {
             resolve(JSON.parse(xhr.responseText))
           } catch(e) {
-            reject(new Error("服务器响应格式错误"))
+            reject(new Error(_t('msg.responseFormatError')))
           }
         }
-        else reject(new Error(`上传失败 (${xhr.status})`))
+        else reject(new Error(_t('msg.uploadFailedStatus', { status: xhr.status })))
       }
-      xhr.onerror = () => reject(new Error('网络错误'))
+      xhr.onerror = () => reject(new Error(_t('msg.networkError')))
       xhr.send(form)
     })
   },
@@ -200,7 +265,7 @@ export default {
     const url = `${BASE}/files/preview?path=${encodeURIComponent(path)}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('预览请求失败')
+    if (!res.ok) throw new Error(_t('msg.previewRequestFailed'))
     const blob = await res.blob()
     return URL.createObjectURL(blob)
   },
@@ -234,7 +299,7 @@ export default {
     const url = `${BASE}/apple/config?host=${encodeURIComponent(host)}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('下载失败')
+    if (!res.ok) throw new Error(_t('msg.downloadFailed'))
     const blob = await res.blob()
     const dlUrl = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -246,7 +311,7 @@ export default {
     const url = `${BASE}/apple/qr?host=${encodeURIComponent(host)}`
     const headers = t ? { Authorization: `Bearer ${t}` } : {}
     const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('二维码生成失败')
+    if (!res.ok) throw new Error(_t('msg.qrGenerateFailed'))
     return URL.createObjectURL(await res.blob())
   },
   get(path) { return request('GET', path) },

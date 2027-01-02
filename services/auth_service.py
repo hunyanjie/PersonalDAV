@@ -52,6 +52,12 @@ class AuthService:
         return bool(SettingsService().get_setting("access_password_hash", ""))
 
     def is_password_required(self) -> bool:
+        try:
+            from services.user_service import UserService
+            if UserService().is_multi_user_enabled():
+                return True
+        except Exception:
+            pass
         if self.is_enabled():
             return True
         return SettingsService().get_setting("force_password", "True") == "True"

@@ -3,7 +3,7 @@
     <div class="toolbar glass">
       <div class="breadcrumb-wrapper">
         <div class="breadcrumb-bar">
-          <button class="btn-crumb" @click="cd('')"><Home :size="18" /> <span class="hide-mobile">根目录</span></button>
+          <button class="btn-crumb" @click="cd('')"><Home :size="18" /> <span class="hide-mobile">{{ $t('files.root') }}</span></button>
           <template v-for="(seg, i) in breadcrumbs" :key="i">
             <ChevronRight :size="14" class="sep" />
             <button class="btn-crumb" :class="{ 'is-last': i === breadcrumbs.length - 1 }" @click="cd(seg.path)">
@@ -13,11 +13,11 @@
         </div>
       </div>
       <div class="toolbar-actions">
-        <button v-if="!isRemotePath" class="btn-tool" @click="showNewFolder = true" title="新建目录">
-          <FolderPlus :size="18" /> <span class="hide-mobile">目录</span>
+        <button v-if="!isRemotePath" class="btn-tool" @click="showNewFolder = true" :title="$t('files.newFolderTitle')">
+          <FolderPlus :size="18" /> <span class="hide-mobile">{{ $t('files.newFolder') }}</span>
         </button>
-        <label v-if="!isRemotePath" class="btn-tool btn-primary" title="上传文件">
-          <Upload :size="18" /> <span class="hide-mobile">上传</span>
+        <label v-if="!isRemotePath" class="btn-tool btn-primary" :title="$t('files.uploadTitle')">
+          <Upload :size="18" /> <span class="hide-mobile">{{ $t('files.upload') }}</span>
           <input type="file" multiple @change="doUpload" hidden />
         </label>
         <div v-if="uploadProgress !== null" class="upload-progress">
@@ -26,7 +26,10 @@
           </div>
           <span class="progress-text">{{ uploadProgress }}%</span>
         </div>
-        <button class="btn-tool" @click="load" title="刷新">
+        <button class="btn-tool" @click="openShareManager" :title="$t('files.shareManager')">
+          <Share2 :size="18" /> <span class="hide-mobile">{{ $t('files.share') }}</span>
+        </button>
+        <button class="btn-tool" @click="load" :title="$t('files.refresh')">
           <RotateCw :size="18" :class="{ 'spinning': loading }" />
         </button>
       </div>
@@ -41,33 +44,129 @@
     <transition name="modal">
       <div v-if="showNewFolder" class="inline-modal-overlay" @click.self="showNewFolder = false">
         <div class="inline-dialog glass no-transition">
-          <h3>创建新目录</h3>
-          <input v-model="newFolderName" placeholder="请输入目录名称" @keyup.enter="doMkdir" autofocus />
+          <h3>{{ $t('files.newFolderTitle') }}</h3>
+          <input v-model="newFolderName" :placeholder="$t('files.folderNamePlaceholder')" @keyup.enter="doMkdir" autofocus />
           <div class="dialog-actions">
-            <button class="btn-sm" @click="showNewFolder = false">取消</button>
-            <button class="btn-sm btn-primary" @click="doMkdir">创建</button>
+            <button class="btn-sm" @click="showNewFolder = false">{{ $t('files.cancel') }}</button>
+            <button class="btn-sm btn-primary" @click="doMkdir">{{ $t('files.create') }}</button>
           </div>
         </div>
       </div>
     </transition>
+
+    <!-- File history modal (v4.0) -->
+    <div v-if="versionsModal" class="inline-modal-overlay" @click.self="versionsModal = false">
+      <div class="share-dialog glass no-transition">
+        <div class="share-dialog-head">
+          <h3><History :size="18" /> {{ $t('files.history') }}</h3>
+          <button class="btn-icon" @click="versionsModal = false"><X :size="16" /></button>
+        </div>
+        <p class="share-target">{{ versionsItem?.name }} · {{ versionsItem?.path }}</p>
+        <div v-if="versionsLoading" class="share-empty">{{ $t('files.loading') }}</div>
+        <div v-else-if="!versions.length" class="share-empty">{{ $t('files.noVersions') }}</div>
+        <div v-else class="version-list">
+          <div v-for="v in versions" :key="v.id" class="version-row">
+            <div class="version-main">
+              <b>{{ formatDate(v.created_at) }}</b>
+              <span>{{ formatSize(v.size) }} · {{ v.note || $t('files.autoBackup') }}</span>
+            </div>
+            <div class="version-actions">
+              <a class="btn-sm" :href="api().fileVersionDownloadUrl(v.id)" target="_blank" :title="$t('files.download')">
+                <Download :size="14" /> {{ $t('files.download') }}
+              </a>
+              <button class="btn-sm" @click="restoreVersion(v)" :title="$t('files.restore')"><RotateCcw :size="14" /> {{ $t('files.restore') }}</button>
+              <button class="btn-sm danger" @click="deleteVersion(v)" :title="$t('files.delete')"><Trash2 :size="14" /></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Share create modal -->
+    <div v-if="shareModal" class="inline-modal-overlay" @click.self="shareModal = false">
+      <div class="share-dialog glass no-transition">
+        <div class="share-dialog-head">
+          <h3><Share2 :size="18" /> {{ $t('files.shareWith').replace('{name}', shareTarget?.name || '') }}</h3>
+          <button class="btn-icon" @click="shareModal = false"><X :size="16" /></button>
+        </div>
+        <p class="share-target">{{ shareTarget?.path }}</p>
+        <template v-if="!shareCreated">
+          <div class="share-field">
+            <label>{{ $t('files.shareType') }}</label>
+            <select v-model="shareForm.kind">
+              <option value="download">{{ $t('files.shareDownload') }}</option>
+              <option v-if="shareTarget?.is_dir && !shareTarget?.remote" value="upload">{{ $t('files.shareUpload') }}</option>
+            </select>
+          </div>
+          <div class="share-grid">
+            <div class="share-field"><label>{{ $t('files.validDays') }}</label><input v-model="shareForm.expires_days" type="number" min="1" :placeholder="$t('files.foreverPlaceholder')" /></div>
+            <div class="share-field"><label>{{ $t('files.maxUses') }}</label><input v-model="shareForm.max_uses" type="number" min="1" :placeholder="$t('files.unlimitedPlaceholder')" /></div>
+          </div>
+          <div class="share-field"><label>{{ $t('files.password') }}</label><input v-model="shareForm.password" type="text" :placeholder="$t('files.optional')" /></div>
+          <div class="share-field"><label>{{ $t('files.note') }}</label><input v-model="shareForm.note" :placeholder="$t('files.optional')" /></div>
+          <div class="share-dialog-actions">
+            <button class="btn-sm" @click="shareModal = false">{{ $t('files.cancel') }}</button>
+            <button class="btn-sm btn-primary" :disabled="shareCreating" @click="createShare">{{ shareCreating ? $t('files.creating') : $t('files.createShare') }}</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="share-result">
+            <label>{{ $t('files.shareLinkPublic') }}</label>
+            <div class="share-link-row">
+              <input :value="shareFullUrl(shareCreated)" readonly @focus="$event.target.select()" />
+              <button class="btn-sm btn-primary" @click="copyText(shareFullUrl(shareCreated))"><Copy :size="14" /> {{ $t('files.copy') }}</button>
+            </div>
+            <p class="share-hint">{{ shareCreated.kind === 'upload' ? $t('files.shareUploadHint') : $t('files.shareDownloadHint') }}{{ $t('files.shareManageHint') }}</p>
+          </div>
+          <div class="share-dialog-actions">
+            <button class="btn-sm" @click="shareCreated = null">{{ $t('files.createAnother') }}</button>
+            <button class="btn-sm btn-primary" @click="shareModal = false">{{ $t('files.done') }}</button>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Share manager modal -->
+    <div v-if="shareManagerOpen" class="inline-modal-overlay" @click.self="shareManagerOpen = false">
+      <div class="share-dialog glass no-transition">
+        <div class="share-dialog-head">
+          <h3><Link2 :size="18" /> {{ $t('files.myShares') }}</h3>
+          <button class="btn-icon" @click="shareManagerOpen = false"><X :size="16" /></button>
+        </div>
+        <div v-if="shareManagerLoading" class="share-empty">{{ $t('files.loading') }}</div>
+        <div v-else-if="!shares.length" class="share-empty">{{ $t('files.noShares') }}</div>
+        <div v-else class="version-list">
+          <div v-for="s in shares" :key="s.id" class="version-row">
+            <div class="version-main">
+              <b>{{ s.kind === 'upload' ? $t('files.uploadRequest') : $t('files.downloadLink') }} · {{ s.path }}</b>
+              <span>{{ s.use_count }}{{ s.max_uses ? '/' + s.max_uses : '' }} {{ $t('files.times') }} · {{ s.expires_at ? $t('files.expiresAt') + formatDate(s.expires_at) : $t('files.permanent') }}{{ s.note ? ' · ' + s.note : '' }}</span>
+            </div>
+            <div class="version-actions">
+              <button class="btn-sm" @click="copyText(shareFullUrl(s))" :title="$t('files.copyLink')"><Copy :size="14" /></button>
+              <button class="btn-sm danger" @click="revokeShare(s)" :title="$t('files.revoke')"><Trash2 :size="14" /></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div v-if="dragOver" class="dropzone-overlay"
       @dragenter.prevent @dragover.prevent @dragleave.prevent="dragOver = false"
       @drop.prevent="onDrop">
       <div class="dropzone-content glass">
         <div class="drop-icon"><Upload :size="48" /></div>
-        <p>释放以上传文件</p>
+        <p>{{ $t('files.dropToUpload') }}</p>
       </div>
     </div>
 
     <transition name="modal">
       <div v-if="renaming" class="inline-modal-overlay" @click.self="renaming = null">
         <div class="inline-dialog glass no-transition">
-          <h3>重命名</h3>
-          <input v-model="renameName" placeholder="请输入新名称" @keyup.enter="doRename" autofocus />
+          <h3>{{ $t('files.rename') }}</h3>
+          <input v-model="renameName" :placeholder="$t('files.newNamePlaceholder')" @keyup.enter="doRename" autofocus />
           <div class="dialog-actions">
-            <button class="btn-sm" @click="renaming = null">取消</button>
-            <button class="btn-sm btn-primary" @click="doRename">重命名</button>
+            <button class="btn-sm" @click="renaming = null">{{ $t('files.cancel') }}</button>
+            <button class="btn-sm btn-primary" @click="doRename">{{ $t('files.rename') }}</button>
           </div>
         </div>
       </div>
@@ -76,26 +175,26 @@
     <transition name="modal">
       <div v-if="showPreviewSelector" class="inline-modal-overlay" @click.self="showPreviewSelector = false">
         <div class="inline-dialog glass no-transition" style="max-width: 480px;">
-          <h3>选择预览方式</h3>
-          <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;">请选择 "{{ previewSelectorItem?.name }}" 的预览方式：</p>
+          <h3>{{ $t('files.previewModeTitle') }}</h3>
+          <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;">{{ $t('files.previewModeChoose').replace('{name}', previewSelectorItem?.name || '') }}</p>
           <div class="selector-options">
             <button class="selector-btn" @click="selectPreviewMode('ms_online')">
               <div class="opt-icon" style="background: var(--bg-info); color: var(--brand);"><ExternalLink :size="20" /></div>
               <div class="opt-text">
-                <div class="opt-title">微软 Office Online</div>
-                <div class="opt-desc">使用微软云端服务预览。注意：文件需公网可访问（localhost 或内网 IP 无法使用）</div>
+                <div class="opt-title">{{ $t('files.officeOnline') }}</div>
+                <div class="opt-desc">{{ $t('files.officeOnlineDesc') }}</div>
               </div>
             </button>
             <button class="selector-btn" @click="selectPreviewMode('local')">
               <div class="opt-icon" style="background: var(--bg-success); color: var(--success);"><Eye :size="20" /></div>
               <div class="opt-text">
-                <div class="opt-title">本地转换预览</div>
-                <div class="opt-desc">由服务器转换（需安装 LibreOffice/ONLYOFFICE）</div>
+                <div class="opt-title">{{ $t('files.localConvert') }}</div>
+                <div class="opt-desc">{{ $t('files.localConvertDesc') }}</div>
               </div>
             </button>
           </div>
           <div class="dialog-actions">
-            <button class="btn-sm" @click="showPreviewSelector = false">取消</button>
+            <button class="btn-sm" @click="showPreviewSelector = false">{{ $t('files.cancel') }}</button>
           </div>
         </div>
       </div>
@@ -108,29 +207,29 @@
           <div class="preview-header">
             <h3><Code2 :size="18" /> {{ textItem.name }}<span v-if="textDirty" class="dirty-dot">●</span></h3>
             <div class="editor-header-actions">
-              <button class="btn-icon-soft" @click="textPickerOpen = !textPickerOpen" title="打开另一个文本文件">＋</button>
-              <button class="btn-icon-soft" :class="{ active: textSidebarOpen }" @click="toggleTextSidebar" title="文档结构 / 函数列表"><ListTree :size="17" /></button>
-              <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" title="行号">123</button>
-              <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" title="减小字号">A-</button>
-              <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" title="增大字号">A+</button>
-              <button class="btn-icon-soft" :class="{ active: textWrap }" @click="textWrap = !textWrap" title="自动换行"><WrapText :size="17" /></button>
-              <button class="btn-icon-soft" :class="{ active: textFindOpen }" @click="openTextFind" title="查找/替换 (Ctrl+F)"><Search :size="17" /></button>
-              <button v-if="!textEditing && !textItem.remote" class="btn-icon-soft" @click="textEditing = true" title="编辑"><Pencil :size="17" /></button>
-              <button class="btn-icon-soft" @click="closeText" title="关闭标签页"><X :size="18" /></button>
+              <button class="btn-icon-soft" @click="textPickerOpen = !textPickerOpen" :title="$t('files.openAnother')">＋</button>
+              <button class="btn-icon-soft" :class="{ active: textSidebarOpen }" @click="toggleTextSidebar" :title="$t('files.outline')"><ListTree :size="17" /></button>
+              <button class="btn-icon-soft" :class="{ active: textLineNumbers }" @click="textLineNumbers = !textLineNumbers" :title="$t('files.lineNumbers')">123</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.max(10, textFontSize - 1)" :title="$t('files.fontSmaller')">A-</button>
+              <button class="btn-icon-soft" @click="textFontSize = Math.min(28, textFontSize + 1)" :title="$t('files.fontLarger')">A+</button>
+              <button class="btn-icon-soft" :class="{ active: textWrap }" @click="textWrap = !textWrap" :title="$t('files.wrap')"><WrapText :size="17" /></button>
+              <button class="btn-icon-soft" :class="{ active: textFindOpen }" @click="openTextFind" :title="$t('files.findReplace')"><Search :size="17" /></button>
+              <button v-if="!textEditing && !textItem.remote" class="btn-icon-soft" @click="textEditing = true" :title="$t('files.edit')"><Pencil :size="17" /></button>
+              <button class="btn-icon-soft" @click="closeText" :title="$t('files.closeTab')"><X :size="18" /></button>
             </div>
           </div>
           <div class="editor-menubar" @click.stop>
             <div v-for="(label, key) in editorMenuLabels" :key="key" class="editor-menu"
               :class="{ open: editorMenu === key }">
               <button class="editor-menu-trigger" :class="{ active: editorMenu === key }"
-                @click.stop="toggleEditorMenu(key)">{{ label }}</button>
+                @click.stop="toggleEditorMenu(key)">{{ $t(label) }}</button>
               <div v-if="editorMenu === key" class="editor-menu-dropdown">
                 <template v-for="(item, index) in menuItems(key)" :key="key + '-' + index">
                   <div v-if="item.type === 'sep'" class="editor-menu-sep"></div>
                   <button v-else class="editor-menu-entry" :class="{ disabled: menuItemDisabled(item) }"
                     @click.stop="runEditorMenu(item)">
                     <span class="editor-menu-check">{{ menuItemChecked(item) ? '✓' : '' }}</span>
-                    <span class="editor-menu-label">{{ item.label }}</span>
+                    <span class="editor-menu-label">{{ $t(item.label) }}</span>
                     <span class="editor-menu-shortcut">{{ item.shortcut || '' }}</span>
                   </button>
                 </template>
@@ -140,8 +239,8 @@
           <div v-if="hashResult" class="hash-bar">
             <span class="hash-label">{{ hashResult.label }}</span>
             <code class="hash-value">{{ hashResult.value }}</code>
-            <button class="btn-sm" @click="copyHashResult">复制</button>
-            <button class="btn-icon-soft" @click="hashResult = null" title="关闭"><X :size="14" /></button>
+            <button class="btn-sm" @click="copyHashResult">{{ $t('files.copy') }}</button>
+            <button class="btn-icon-soft" @click="hashResult = null" :title="$t('files.close')"><X :size="14" /></button>
           </div>
           <div v-if="textTabs.length" class="editor-tabs">
             <button v-for="(tab, i) in textTabs" :key="tab.item.path" class="editor-tab"
@@ -151,7 +250,7 @@
               <span class="tab-close" @click.stop="closeTextTab(i)">×</span>
             </button>
             <select v-if="textPickerOpen" class="editor-open-select" @change="openTextFromPicker">
-              <option value="">打开文件...</option>
+              <option value="">{{ $t('files.openFile') }}</option>
               <option v-for="file in textOpenCandidates" :key="file.path" :value="file.path">{{ file.name }}</option>
             </select>
           </div>
@@ -159,29 +258,29 @@
             <div class="editor-main">
               <div v-if="textFindOpen" class="find-bar">
                 <div class="find-row">
-                  <input v-model="textFind" class="find-input find-input-main" placeholder="查找内容" @keyup.enter="findNext" />
-                  <input v-model="textReplace" class="find-input" placeholder="替换为" @keyup.enter="replaceOne" />
-                  <span class="find-count">{{ textMatchCount }} 处</span>
+                  <input v-model="textFind" class="find-input find-input-main" :placeholder="$t('files.findPlaceholder')" @keyup.enter="findNext" />
+                  <input v-model="textReplace" class="find-input" :placeholder="$t('files.replacePlaceholder')" @keyup.enter="replaceOne" />
+                  <span class="find-count">{{ $t('files.matches').replace('{n}', textMatchCount) }}</span>
                   <button class="btn-icon-soft" @click="textFindOpen = false"><X :size="15" /></button>
                 </div>
                 <div class="find-row find-options-row">
-                  <label class="find-option"><input v-model="textFindCase" type="checkbox" /> 区分大小写</label>
-                  <label class="find-option"><input v-model="textFindWhole" type="checkbox" :disabled="textFindRegex" /> 全字匹配</label>
-                  <label class="find-option"><input v-model="textFindRegex" type="checkbox" /> 正则</label>
-                  <button class="btn-sm" @click="findPrev">上一个</button>
-                  <button class="btn-sm" @click="findNext">下一个</button>
-                  <button class="btn-sm" @click="replaceOne">替换</button>
-                  <button class="btn-sm" @click="replaceAll">全部替换</button>
+                  <label class="find-option"><input v-model="textFindCase" type="checkbox" /> {{ $t('files.findCase') }}</label>
+                  <label class="find-option"><input v-model="textFindWhole" type="checkbox" :disabled="textFindRegex" /> {{ $t('files.findWhole') }}</label>
+                  <label class="find-option"><input v-model="textFindRegex" type="checkbox" /> {{ $t('files.findRegex') }}</label>
+                  <button class="btn-sm" @click="findPrev">{{ $t('files.findPrev') }}</button>
+                  <button class="btn-sm" @click="findNext">{{ $t('files.findNext') }}</button>
+                  <button class="btn-sm" @click="replaceOne">{{ $t('files.replace') }}</button>
+                  <button class="btn-sm" @click="replaceAll">{{ $t('files.replaceAll') }}</button>
                 </div>
               </div>
               <div v-if="textGotoOpen" class="goto-bar">
-                <span>定位到行</span>
-                <input v-model="textGotoLine" type="number" min="1" placeholder="行号" @keyup.enter="gotoLine" />
-                <button class="btn-sm btn-primary" @click="gotoLine">定位</button>
+                <span>{{ $t('files.gotoLine') }}</span>
+                <input v-model="textGotoLine" type="number" min="1" :placeholder="$t('files.gotoLinePlaceholder')" @keyup.enter="gotoLine" />
+                <button class="btn-sm btn-primary" @click="gotoLine">{{ $t('files.goto') }}</button>
                 <button class="btn-icon-soft" @click="textGotoOpen = false"><X :size="15" /></button>
               </div>
               <div class="editor-body" :class="{ 'wrap-lines': textWrap }">
-                <div v-if="textLoading" class="preview-error">正在读取文件...</div>
+                <div v-if="textLoading" class="preview-error">{{ $t('files.readingFileShort') }}</div>
                 <div v-else-if="textError" class="preview-error">{{ textError }}</div>
                 <template v-else>
                   <div v-if="textEditing && textLineNumbers" ref="lineNumbers" class="line-numbers"
@@ -199,7 +298,7 @@
                       :class="{ folded: line.folded }" :data-line="line.index">
                       <span v-if="textLineNumbers" class="code-line-number">{{ line.number }}</span>
                       <button v-if="line.foldable" class="code-fold-toggle" @click.stop="toggleFold(line.index)"
-                        :title="line.folded ? '展开' : '折叠'">
+                        :title="line.folded ? $t('files.fold') : $t('files.unfold')">
                         <ChevronRight v-if="line.folded" :size="13" />
                         <ChevronDown v-else :size="13" />
                       </button>
@@ -213,10 +312,10 @@
             <aside v-if="textSidebarOpen" class="editor-sidebar">
               <div class="editor-sidebar-head">
                 <button class="sidebar-tab" :class="{ active: textSidebarTab === 'outline' }"
-                  @click="textSidebarTab = 'outline'"><ListTree :size="14" /> 大纲</button>
+                  @click="textSidebarTab = 'outline'"><ListTree :size="14" /> {{ $t('files.outline') }}</button>
                 <button class="sidebar-tab" :class="{ active: textSidebarTab === 'functions' }"
-                  @click="textSidebarTab = 'functions'"><Braces :size="14" /> 函数</button>
-                <button class="btn-icon-soft sidebar-close" @click="textSidebarOpen = false" title="关闭侧栏"><X :size="14" /></button>
+                  @click="textSidebarTab = 'functions'"><Braces :size="14" /> {{ $t('files.functions') }}</button>
+                <button class="btn-icon-soft sidebar-close" @click="textSidebarOpen = false" :title="$t('files.closeSidebar')"><X :size="14" /></button>
               </div>
               <div class="editor-sidebar-body">
                 <template v-if="textSidebarTab === 'outline'">
@@ -225,7 +324,7 @@
                     <span class="sidebar-item-name">{{ item.title }}</span>
                     <span class="sidebar-item-line">{{ item.line }}</span>
                   </button>
-                  <p v-if="!textOutline.length" class="sidebar-empty">当前文件没有 Markdown 标题</p>
+                  <p v-if="!textOutline.length" class="sidebar-empty">{{ $t('files.noHeadings') }}</p>
                 </template>
                 <template v-else>
                   <button v-for="item in textFunctions" :key="'f' + item.line" class="sidebar-item"
@@ -234,25 +333,25 @@
                     <span class="sidebar-item-name">{{ item.name }}</span>
                     <span class="sidebar-item-line">{{ item.line }}</span>
                   </button>
-                  <p v-if="!textFunctions.length" class="sidebar-empty">当前文件没有识别到函数</p>
+                  <p v-if="!textFunctions.length" class="sidebar-empty">{{ $t('files.noFunctions') }}</p>
                 </template>
               </div>
             </aside>
           </div>
           <div class="preview-footer editor-footer">
             <span class="editor-meta">
-              <select v-model="textEncoding" class="encoding-select" title="保存编码">
+              <select v-model="textEncoding" class="encoding-select" :title="$t('files.saveEncoding')">
                 <option v-for="enc in textEncodings" :key="enc" :value="enc">{{ encodingLabel(enc) }}</option>
               </select>
-              · {{ textLanguageLabel }} · {{ textContent.length }} 字符 · {{ textContent.split('\n').length }} 行 · {{ textLineEnding }}
+              · {{ $t(textLanguageLabel) }} · {{ textContent.length }} {{ $t('files.charsUnit') }} · {{ textContent.split('\n').length }} {{ $t('files.linesUnit') }} · {{ textLineEnding }}
             </span>
-            <span v-if="textItem.remote" class="editor-meta">远程文件为只读预览</span>
+            <span v-if="textItem.remote" class="editor-meta">{{ $t('files.remoteReadonly') }}</span>
             <button v-if="textEditing" class="btn-sm btn-primary" @click="saveText" :disabled="textSaving">
-              <Save :size="14" /> {{ textSaving ? '保存中...' : '保存' }}
+              <Save :size="14" /> {{ textSaving ? $t('files.saving') : $t('files.save') }}
             </button>
-            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">预览</button>
-            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> 编辑</button>
-            <button class="btn-sm" @click="closeText">关闭</button>
+            <button v-if="textEditing" class="btn-sm" @click="textEditing = false">{{ $t('files.preview') }}</button>
+            <button v-else-if="!textItem.remote" class="btn-sm" @click="textEditing = true"><Pencil :size="14" /> {{ $t('files.edit') }}</button>
+            <button class="btn-sm" @click="closeText">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -264,19 +363,19 @@
         <div class="preview-dialog glass no-transition video-dialog">
           <div class="preview-header">
             <h3><FileVideo :size="18" /> {{ videoItem.name }}</h3>
-            <button class="btn-icon-soft" @click="closeVideo" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft" @click="closeVideo" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="preview-body video-body">
             <template v-if="videoMode === 'flash'">
               <div class="flash-wrap">
                 <object :data="videoSrc" type="application/x-shockwave-flash" class="flash-object">
                   <div class="flash-fallback">
-                    <p>浏览器没有启用 Flash 插件，无法运行这个 SWF 的互动内容。</p>
-                    <p>需要安装支持 Flash 的浏览器插件或使用 Ruffle 等 Flash 运行器。</p>
+                    <p>{{ $t('files.flashFallback1') }}</p>
+                    <p>{{ $t('files.flashFallback2') }}</p>
                   </div>
                 </object>
                 <p class="flash-note">
-                  互动模式会运行原始 Flash 内容，按钮和游戏操作由插件处理；请只打开你信任的 SWF。
+                  {{ $t('files.flashNote') }}
                 </p>
               </div>
             </template>
@@ -287,25 +386,25 @@
               <Wand2 v-else :size="26" />
               <p>{{ videoError || videoStatusText }}</p>
               <button v-if="videoInfo && videoInfo.ffmpeg === false" class="btn-sm btn-primary"
-                @click="goMediaSettings">打开媒体工具设置</button>
+                @click="goMediaSettings">{{ $t('files.openMediaSettings') }}</button>
             </div>
           </div>
           <div class="preview-footer">
             <span class="video-meta">{{ videoInfo ? formatSize(videoInfo.size) : '' }}<template v-if="videoInfo"> · {{ videoInfo.mime }}</template></span>
             <button v-if="videoInfo && videoInfo.ext === '.swf' && videoMode !== 'flash'" class="btn-sm"
               @click="playFlashInteractive">
-              <ExternalLink :size="14" /> Flash 互动模式
+              <ExternalLink :size="14" /> {{ $t('files.flashInteractive') }}
             </button>
             <button v-if="videoMode === 'flash'" class="btn-sm"
               @click="openFlashWindow">
-              <ExternalLink :size="14" /> 新窗口打开
+              <ExternalLink :size="14" /> {{ $t('files.openNewWindow') }}
             </button>
             <button v-if="videoMode !== 'native' && videoMode !== 'hls' && videoInfo && !videoInfo.native && videoInfo.ffmpeg" class="btn-sm btn-primary"
               @click="startVideoTranscode" :disabled="videoTranscoding">
-              <Wand2 :size="14" /> {{ videoTranscoding ? '准备中...' : (videoInfo?.ext === '.swf' ? '转码画面' : '转码播放') }}
+              <Wand2 :size="14" /> {{ videoTranscoding ? $t('files.preparing') : (videoInfo?.ext === '.swf' ? $t('files.transcodeFrames') : $t('files.transcodePlay')) }}
             </button>
-            <button class="btn-sm" @click="api().downloadFile(videoItem.path)">下载</button>
-            <button class="btn-sm" @click="closeVideo">关闭</button>
+            <button class="btn-sm" @click="api().downloadFile(videoItem.path)">{{ $t('files.download') }}</button>
+            <button class="btn-sm" @click="closeVideo">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -317,7 +416,7 @@
         <div class="preview-dialog glass no-transition audio-dialog">
           <div class="preview-header audio-header">
             <h3><FileMusic :size="18" /> {{ audioItem.name }}</h3>
-            <button class="btn-icon-soft audio-close" @click="closeAudio" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft audio-close" @click="closeAudio" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="audio-body">
             <div class="audio-main">
@@ -329,7 +428,7 @@
               </div>
               <h2 class="audio-title">{{ audioItem.name }}</h2>
               <div class="audio-sub">
-                {{ audioInfo?.mime || '音频' }} · {{ formatSize(audioItem.size) }}
+                {{ audioInfo?.mime || $t('files.audio') }} · {{ formatSize(audioItem.size) }}
                 <span v-if="audioInfo?.ext"> · {{ audioInfo.ext.replace('.', '').toUpperCase() }}</span>
               </div>
 
@@ -340,7 +439,7 @@
                 @ended="onAudioEnded" @error="onAudioError"></audio>
 
               <input class="audio-seek" type="range" min="0" max="100" step="0.1"
-                :value="audioProgress" @input="seekAudio" aria-label="播放进度" />
+                :value="audioProgress" @input="seekAudio" :aria-label="$t('files.playProgress')" />
               <div class="audio-times">
                 <span>{{ formatTime(audioCurrentTime) }}</span>
                 <span>{{ audioDuration > 0 ? formatTime(audioDuration) : '--:--' }}</span>
@@ -348,44 +447,44 @@
 
               <div class="audio-controls">
                 <button class="audio-ctrl" :class="{ active: audioShuffle }" @click="toggleAudioShuffle"
-                  :title="audioShuffle ? '关闭随机播放' : '随机播放'"><Shuffle :size="17" /></button>
-                <button class="audio-ctrl" @click="prevAudio" title="上一首"><SkipBack :size="20" /></button>
+                  :title="audioShuffle ? $t('files.shuffleOff') : $t('files.shuffleOn')"><Shuffle :size="17" /></button>
+                <button class="audio-ctrl" @click="prevAudio" :title="$t('files.prevTrack')"><SkipBack :size="20" /></button>
                 <button class="audio-play-main" @click="toggleAudioPlay"
-                  :title="audioPlaying ? '暂停' : '播放'">
+                  :title="audioPlaying ? $t('files.pause') : $t('files.play')">
                   <Pause v-if="audioPlaying" :size="24" />
                   <Play v-else :size="24" />
                 </button>
-                <button class="audio-ctrl" @click="nextAudio" title="下一首"><SkipForward :size="20" /></button>
+                <button class="audio-ctrl" @click="nextAudio" :title="$t('files.nextTrack')"><SkipForward :size="20" /></button>
                 <button class="audio-ctrl" :class="{ active: audioRepeat !== 'off' }" @click="cycleAudioRepeat"
-                  :title="audioRepeat === 'off' ? '循环关闭' : (audioRepeat === 'all' ? '列表循环' : '单曲循环')">
+                  :title="audioRepeat === 'off' ? $t('files.repeatOff') : (audioRepeat === 'all' ? $t('files.repeatAll') : $t('files.repeatOne'))">
                   <Repeat1 v-if="audioRepeat === 'one'" :size="18" />
                   <Repeat v-else :size="18" />
                 </button>
-                <span class="audio-repeat-label">{{ audioRepeat === 'off' ? '' : (audioRepeat === 'all' ? '循环' : '单曲') }}</span>
+                <span class="audio-repeat-label">{{ audioRepeat === 'off' ? '' : (audioRepeat === 'all' ? $t('files.loopAll') : $t('files.loopOne')) }}</span>
                 <div class="audio-volume">
-                  <button class="audio-ctrl" @click="toggleAudioMute" :title="audioVolume ? '静音' : '取消静音'">
+                  <button class="audio-ctrl" @click="toggleAudioMute" :title="audioVolume ? $t('files.mute') : $t('files.unmute')">
                     <VolumeX v-if="!audioVolume" :size="17" />
                     <Volume2 v-else :size="17" />
                   </button>
                   <input type="range" min="0" max="1" step="0.05" :value="audioVolume"
-                    @input="setAudioVolume" aria-label="音量" />
+                    @input="setAudioVolume" :aria-label="$t('files.volume')" />
                 </div>
               </div>
 
-              <div v-if="audioLoading" class="audio-status"><Loader2 :size="20" class="spin" /> 正在读取音频...</div>
+              <div v-if="audioLoading" class="audio-status"><Loader2 :size="20" class="spin" /> {{ $t('files.loadingAudio') }}</div>
               <div v-else-if="audioError || audioStatus === 'transcode-available' || audioStatus === 'processing' || audioStatus === 'unavailable'" class="audio-status">
                 <p>{{ audioError || audioStatusText }}</p>
                 <button v-if="audioInfo?.ffmpeg && !audioTranscoding" class="btn-sm btn-primary"
-                  @click="startAudioTranscode"><Wand2 :size="14" /> 转码播放</button>
+                  @click="startAudioTranscode"><Wand2 :size="14" /> {{ $t('files.transcodePlay') }}</button>
                 <button v-if="audioInfo?.ffmpeg === false" class="btn-sm btn-primary"
-                  @click="goMediaSettings">打开媒体工具设置</button>
+                  @click="goMediaSettings">{{ $t('files.openMediaSettings') }}</button>
               </div>
             </div>
 
             <aside class="audio-playlist">
               <div class="audio-playlist-head">
-                <span><ListMusic :size="15" /> 播放列表</span>
-                <span>{{ audioPlaylist.length }} 首</span>
+                <span><ListMusic :size="15" /> {{ $t('files.playlist') }}</span>
+                <span>{{ $t('files.tracks').replace('{n}', audioPlaylist.length) }}</span>
               </div>
               <div class="audio-playlist-body">
                 <button v-for="(track, index) in audioPlaylist" :key="track.path"
@@ -399,9 +498,9 @@
             </aside>
           </div>
           <div class="preview-footer audio-footer">
-            <span class="audio-footer-hint">支持随机、列表循环和单曲循环</span>
-            <button class="btn-sm" @click="api().downloadFile(audioItem.path)">下载</button>
-            <button class="btn-sm" @click="closeAudio">关闭</button>
+            <span class="audio-footer-hint">{{ $t('files.audioHint') }}</span>
+            <button class="btn-sm" @click="api().downloadFile(audioItem.path)">{{ $t('files.download') }}</button>
+            <button class="btn-sm" @click="closeAudio">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -413,19 +512,19 @@
         <div class="preview-dialog glass no-transition archive-dialog">
           <div class="preview-header">
             <h3><Archive :size="18" /> {{ archiveItem.name }}</h3>
-            <button class="btn-icon-soft" @click="closeArchive" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft" @click="closeArchive" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="archive-toolbar">
-            <input v-model="archiveFilter" class="archive-filter" placeholder="筛选压缩包内文件..." />
-            <span class="archive-count">{{ archiveEntries.length }} 项</span>
-            <span v-if="archiveNeedsPassword" class="archive-lock"><Lock :size="13" /> 已加密</span>
-            <button v-if="archiveNeedsPassword || archivePasswordTried" class="btn-sm" @click="askArchivePassword('list', null)">输入密码</button>
+            <input v-model="archiveFilter" class="archive-filter" :placeholder="$t('files.archiveFilter')" />
+            <span class="archive-count">{{ $t('files.items').replace('{n}', archiveEntries.length) }}</span>
+            <span v-if="archiveNeedsPassword" class="archive-lock"><Lock :size="13" /> {{ $t('files.encrypted') }}</span>
+            <button v-if="archiveNeedsPassword || archivePasswordTried" class="btn-sm" @click="askArchivePassword('list', null)">{{ $t('files.enterPassword') }}</button>
           </div>
           <div class="archive-body">
             <div class="archive-list">
-              <div v-if="archiveLoading" class="preview-error">正在读取压缩包...</div>
+              <div v-if="archiveLoading" class="preview-error">{{ $t('files.readingArchive') }}</div>
               <div v-else-if="archiveError" class="preview-error">{{ archiveError }}</div>
-              <div v-else-if="!filteredArchiveEntries.length" class="preview-error">压缩包为空</div>
+              <div v-else-if="!filteredArchiveEntries.length" class="preview-error">{{ $t('files.emptyArchive') }}</div>
               <div v-for="entry in filteredArchiveEntries" :key="entry.name"
                 class="archive-entry" :class="{ selected: archiveEntry?.name === entry.name, dir: entry.is_dir }"
                 @click="previewArchiveEntry(entry)">
@@ -436,32 +535,32 @@
               </div>
             </div>
             <div class="archive-preview">
-              <div v-if="archivePreviewLoading" class="preview-error">正在读取文件内容...</div>
-              <div v-else-if="!archiveEntry" class="archive-placeholder">选择一个文件查看内容</div>
-              <div v-else-if="archiveEntry.is_dir" class="archive-placeholder">这是一个目录</div>
+              <div v-if="archivePreviewLoading" class="preview-error">{{ $t('files.readingContent') }}</div>
+              <div v-else-if="!archiveEntry" class="archive-placeholder">{{ $t('files.chooseFile') }}</div>
+              <div v-else-if="archiveEntry.is_dir" class="archive-placeholder">{{ $t('files.isFolder') }}</div>
               <div v-else-if="archivePreview?.error" class="preview-error">{{ archivePreview.error }}</div>
               <img v-else-if="archivePreview?.data_url" :src="archivePreview.data_url" class="archive-image" />
               <pre v-else-if="archivePreview?.is_text" class="archive-text">{{ archivePreview.content }}</pre>
-              <div v-else-if="archivePreview" class="archive-placeholder">此文件类型不支持直接预览，可提取后打开。</div>
-              <div v-else class="archive-placeholder">选择一个文件查看内容</div>
+              <div v-else-if="archivePreview" class="archive-placeholder">{{ $t('files.unsupportedExtract') }}</div>
+              <div v-else class="archive-placeholder">{{ $t('files.chooseFile') }}</div>
             </div>
           </div>
           <div class="preview-footer">
             <button v-if="archiveEntry && !archiveEntry.is_dir" class="btn-sm btn-primary" @click="extractArchiveEntry(archiveEntry)">
-              提取到当前目录
+              {{ $t('files.extractHere') }}
             </button>
-            <button class="btn-sm" @click="closeArchive">关闭</button>
+            <button class="btn-sm" @click="closeArchive">{{ $t('files.close') }}</button>
           </div>
           <div v-if="archivePrompt" class="archive-password-overlay">
             <div class="archive-password-box glass">
-              <h4><Lock :size="16" /> 需要解压密码</h4>
-              <p>该压缩包已加密，请输入密码。密码会保留到当前标签页关闭。</p>
+              <h4><Lock :size="16" /> {{ $t('files.passwordTitle') }}</h4>
+              <p>{{ $t('files.passwordDesc') }}</p>
               <p v-if="archivePrompt.message" class="archive-prompt-error">{{ archivePrompt.message }}</p>
               <input v-model="archivePrompt.value" class="archive-password-input" type="password"
-                placeholder="压缩包密码" @keyup.enter="confirmArchivePassword" />
+                :placeholder="$t('files.archivePasswordPlaceholder')" @keyup.enter="confirmArchivePassword" />
               <div class="dialog-actions">
-                <button class="btn-sm" @click="archivePrompt = null">取消</button>
-                <button class="btn-sm btn-primary" @click="confirmArchivePassword">确定</button>
+                <button class="btn-sm" @click="archivePrompt = null">{{ $t('files.cancel') }}</button>
+                <button class="btn-sm btn-primary" @click="confirmArchivePassword">{{ $t('files.confirm') }}</button>
               </div>
             </div>
           </div>
@@ -478,39 +577,39 @@
               <component :is="cardKind === 'contact' ? 'Contact' : 'CalendarClock'" :size="18" />
               {{ cardItem.name }}
             </h3>
-            <button class="btn-icon-soft" @click="closeCard" title="关闭"><X :size="18" /></button>
+            <button class="btn-icon-soft" @click="closeCard" :title="$t('files.close')"><X :size="18" /></button>
           </div>
           <div class="preview-body card-body">
-            <div v-if="cardLoading" class="preview-error">正在解析卡片...</div>
+            <div v-if="cardLoading" class="preview-error">{{ $t('files.parsingCard') }}</div>
             <div v-else-if="cardError" class="preview-error">{{ cardError }}</div>
             <div v-else-if="cardData" class="card-form">
               <template v-if="cardKind === 'contact'">
-                <label>姓名<input v-model="cardData.full_name" /></label>
-                <label>邮箱<input v-model="cardData.email" /></label>
-                <label>电话<input v-model="cardData.phone" /></label>
-                <label>分组<input v-model="cardData.groups" /></label>
-                <label>公司<input v-model="cardData.org" /></label>
-                <label>地址<input v-model="cardData.address" /></label>
-                <label class="full">备注<textarea v-model="cardData.note" rows="4"></textarea></label>
+                <label>{{ $t('files.fieldName') }}<input v-model="cardData.full_name" /></label>
+                <label>{{ $t('files.fieldEmail') }}<input v-model="cardData.email" /></label>
+                <label>{{ $t('files.fieldPhone') }}<input v-model="cardData.phone" /></label>
+                <label>{{ $t('files.fieldGroups') }}<input v-model="cardData.groups" /></label>
+                <label>{{ $t('files.fieldOrg') }}<input v-model="cardData.org" /></label>
+                <label>{{ $t('files.fieldAddress') }}<input v-model="cardData.address" /></label>
+                <label class="full">{{ $t('files.fieldNote') }}<textarea v-model="cardData.note" rows="4"></textarea></label>
               </template>
               <template v-else>
-                <label class="full">标题<input v-model="cardData.summary" /></label>
-                <label>开始<input v-model="cardData.dtstart" placeholder="2026-11-24T10:00" /></label>
-                <label>结束<input v-model="cardData.dtend" placeholder="2026-11-24T11:00" /></label>
-                <label>地点<input v-model="cardData.location" /></label>
-                <label>分类<input v-model="cardData.categories" /></label>
-                <label class="full">备注<textarea v-model="cardData.description" rows="4"></textarea></label>
-                <label class="full">重复规则<input v-model="cardData.rrule" placeholder="例如 FREQ=WEEKLY;BYDAY=MO" /></label>
+                <label class="full">{{ $t('files.fieldTitle') }}<input v-model="cardData.summary" /></label>
+                <label>{{ $t('files.fieldStart') }}<input v-model="cardData.dtstart" placeholder="2026-11-24T10:00" /></label>
+                <label>{{ $t('files.fieldEnd') }}<input v-model="cardData.dtend" placeholder="2026-11-24T11:00" /></label>
+                <label>{{ $t('files.fieldLocation') }}<input v-model="cardData.location" /></label>
+                <label>{{ $t('files.fieldCategories') }}<input v-model="cardData.categories" /></label>
+                <label class="full">{{ $t('files.fieldNote') }}<textarea v-model="cardData.description" rows="4"></textarea></label>
+                <label class="full">{{ $t('files.fieldRepeat') }}<input v-model="cardData.rrule" :placeholder="$t('files.repeatPlaceholder')" /></label>
               </template>
             </div>
           </div>
           <div class="preview-footer">
-            <span v-if="cardItem && cardItem.remote" class="editor-meta">远程文件为只读预览</span>
+            <span v-if="cardItem && cardItem.remote" class="editor-meta">{{ $t('files.remoteReadonly') }}</span>
             <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm btn-primary" @click="saveCard" :disabled="cardSaving">
-              <Save :size="14" /> {{ cardSaving ? '保存中...' : '保存' }}
+              <Save :size="14" /> {{ cardSaving ? $t('files.saving') : $t('files.save') }}
             </button>
-            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm" @click="editCardRaw">原始文本编辑</button>
-            <button class="btn-sm" @click="closeCard">关闭</button>
+            <button v-if="cardData && (!cardItem || !cardItem.remote)" class="btn-sm" @click="editCardRaw">{{ $t('files.rawTextEdit') }}</button>
+            <button class="btn-sm" @click="closeCard">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -532,19 +631,19 @@
                 @touchstart="onImgTouchStart" @touchmove="onImgTouchMove" @touchend="onImgTouchEnd">
                 <img :src="previewSrc" :style="imgStyle" class="preview-img" :class="{ dragging: _isPanning }" draggable="false" @error="onPreviewImageError" />
                 <div class="img-zoom-bar">
-                  <button @click="zoomOut" class="zoom-btn" title="缩小">−</button>
+                  <button @click="zoomOut" class="zoom-btn" :title="$t('files.zoomOut')">−</button>
                   <span class="zoom-label">{{ Math.round(_zoom * 100) }}%</span>
-                  <button @click="zoomIn" class="zoom-btn" title="放大">+</button>
-                  <button @click="zoomReset" class="zoom-btn" title="适应窗口"><RefreshCw :size="14" /></button>
+                  <button @click="zoomIn" class="zoom-btn" :title="$t('files.zoomIn')">+</button>
+                  <button @click="zoomReset" class="zoom-btn" :title="$t('files.fitWindow')"><RefreshCw :size="14" /></button>
                 </div>
               </div>
               <iframe v-else :src="previewSrc" class="preview-iframe" />
             </template>
-            <div v-else class="preview-error">{{ previewError || '不支持预览该文件类型' }}</div>
+            <div v-else class="preview-error">{{ previewError || $t('files.unsupportedPreview') }}</div>
           </div>
           <div class="preview-footer">
-              <button class="btn-sm btn-primary" @click="api().downloadFile(previewItem.path)">下载</button>
-            <button class="btn-sm" @click="previewItem = null">关闭</button>
+              <button class="btn-sm btn-primary" @click="api().downloadFile(previewItem.path)">{{ $t('files.download') }}</button>
+            <button class="btn-sm" @click="previewItem = null">{{ $t('files.close') }}</button>
           </div>
         </div>
       </div>
@@ -552,8 +651,8 @@
 
     <!-- Tab bar: 文件 | 回收站 -->
     <div class="tab-bar">
-      <button class="tab-btn" :class="{ active: tab === 'files' }" @click="switchTab('files')"><File :size="16" /> 文件</button>
-      <button class="tab-btn" :class="{ active: tab === 'trash' }" @click="switchTab('trash')"><Trash2 :size="16" /> 回收站</button>
+      <button class="tab-btn" :class="{ active: tab === 'files' }" @click="switchTab('files')"><File :size="16" /> {{ $t('files.tabFiles') }}</button>
+      <button class="tab-btn" :class="{ active: tab === 'trash' }" @click="switchTab('trash')"><Trash2 :size="16" /> {{ $t('files.tabTrash') }}</button>
     </div>
 
     <div v-if="tab === 'files'" class="files-list-wrapper glass">
@@ -562,27 +661,27 @@
           <thead>
             <tr>
               <th class="col-name sortable" @click="toggleSort('name')">
-                名称
+                {{ $t('files.name') }}
                 <span v-if="sortField === 'name'" class="sort-indicator">
                   <ChevronUp v-if="sortDir === 'asc'" :size="12" />
                   <ChevronDown v-else :size="12" />
                 </span>
               </th>
               <th class="col-size sortable hide-mobile" @click="toggleSort('size')">
-                大小
+                {{ $t('files.size') }}
                 <span v-if="sortField === 'size'" class="sort-indicator">
                   <ChevronUp v-if="sortDir === 'asc'" :size="12" />
                   <ChevronDown v-else :size="12" />
                 </span>
               </th>
               <th class="col-time sortable hide-tablet" @click="toggleSort('modified_at')">
-                修改时间
+                {{ $t('files.modifiedAt') }}
                 <span v-if="sortField === 'modified_at'" class="sort-indicator">
                   <ChevronUp v-if="sortDir === 'asc'" :size="12" />
                   <ChevronDown v-else :size="12" />
                 </span>
               </th>
-              <th class="col-actions">操作</th>
+              <th class="col-actions">{{ $t('files.actions') }}</th>
             </tr>
           </thead>
           <transition-group tag="tbody" name="list">
@@ -596,11 +695,11 @@
                   <component :is="getFileIconComponent(item)" class="file-icon-comp" :class="{ 'dir-icon': item.is_dir }" :size="20" />
                   <div class="file-text-wrapper">
                     <span class="file-name" :class="{ 'is-dir': item.is_dir }">{{ item.name }}</span>
-                    <span v-if="item.remote" class="remote-badge">{{ item.protocol || '远程' }}</span>
+                    <span v-if="item.remote" class="remote-badge">{{ item.protocol || $t('files.remote') }}</span>
                     <div class="mobile-meta">
                       <span class="meta-time">{{ formatDate(item.modified_at) }}</span>
                       <span class="meta-sep">·</span>
-                      <span class="meta-size">{{ item.is_dir ? '目录' : formatSize(item.size) }}</span>
+                      <span class="meta-size">{{ item.is_dir ? $t('files.directory') : formatSize(item.size) }}</span>
                     </div>
                   </div>
                 </div>
@@ -608,23 +707,26 @@
               <td class="col-size hide-mobile">{{ item.is_dir ? '-' : formatSize(item.size) }}</td>
               <td class="col-time hide-tablet">{{ formatDate(item.modified_at) }}</td>
               <td class="col-actions">
-                <button class="btn-icon btn-more-trigger" @click.stop="toggleMenu(item.path)" title="更多">
+                <button class="btn-icon btn-more-trigger" @click.stop="toggleMenu(item.path)" :title="$t('files.more')">
                   <MoreHorizontal :size="20" />
                 </button>
                 <div class="row-actions-main" :style="swipeStyle(item.path)">
-                  <button v-if="!item.is_dir && canPreview(item.name)" class="btn-icon" @touchstart.stop @click.stop="doPreview(item)" title="预览"><Eye :size="16" /></button>
-                  <button v-if="!item.is_dir" class="btn-icon" @touchstart.stop @click.stop="api().downloadFile(item.path)" title="下载"><Download :size="16" /></button>
-                  <button v-if="!item.remote" class="btn-icon" @touchstart.stop @click.stop="startRename(item)" title="重命名"><Pencil :size="16" /></button>
-                  <button v-if="!item.remote" class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" title="删除"><Trash2 :size="16" /></button>
+                  <button v-if="!item.is_dir && canPreview(item.name)" class="btn-icon" @touchstart.stop @click.stop="doPreview(item)" :title="$t('files.preview')"><Eye :size="16" /></button>
+                  <button v-if="!item.is_dir" class="btn-icon" @touchstart.stop @click.stop="api().downloadFile(item.path)" :title="$t('files.download')"><Download :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon" @touchstart.stop @click.stop="startRename(item)" :title="$t('files.rename')"><Pencil :size="16" /></button>
+                  <button v-if="!item.remote" class="btn-icon btn-danger" @touchstart.stop @click.stop="doDelete(item)" :title="$t('files.delete')"><Trash2 :size="16" /></button>
                 </div>
                 <transition name="pop">
                   <div v-if="_menuPath === item.path" class="ctx-menu-popover glass" @click.stop>
-                    <div v-if="!item.is_dir && canPreview(item.name)" class="ctx-item" @click="doPreview(item); _menuPath = null"><Eye :size="16" /> 预览文件</div>
-                    <div v-if="!item.is_dir" class="ctx-item" @click="api().downloadFile(item.path); _menuPath = null"><Download :size="16" /> 下载文件</div>
+                    <div v-if="!item.is_dir && canPreview(item.name)" class="ctx-item" @click="doPreview(item); _menuPath = null"><Eye :size="16" /> {{ $t('files.previewFile') }}</div>
+                    <div v-if="!item.is_dir" class="ctx-item" @click="api().downloadFile(item.path); _menuPath = null"><Download :size="16" /> {{ $t('files.downloadFile') }}</div>
+                    <div v-if="!item.is_dir && !item.remote" class="ctx-item" @click="openVersions(item); _menuPath = null"><History :size="16" /> {{ $t('files.history') }}</div>
+                    <div class="ctx-item" @click="openShareCreate(item); _menuPath = null"><Share2 :size="16" /> {{ $t('files.share') }}</div>
+                    <div class="ctx-divider" />
                     <template v-if="!item.remote">
-                      <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> 重命名</div>
+                      <div class="ctx-item" @click="startRename(item); _menuPath = null"><Pencil :size="16" /> {{ $t('files.renameItem') }}</div>
                       <div class="ctx-divider" />
-                      <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> 删除项</div>
+                      <div class="ctx-item danger" @click="doDelete(item); _menuPath = null"><Trash2 :size="16" /> {{ $t('files.deleteItem') }}</div>
                     </template>
                   </div>
                 </transition>
@@ -635,25 +737,25 @@
       </div>
       <div v-else-if="!loading" class="empty-state">
         <div class="empty-icon"><FolderOpen :size="48" /></div>
-        <p>此目录空空如也</p>
+        <p>{{ $t('files.emptyDir') }}</p>
       </div>
-      <div v-if="loading && !items.length" class="loading-state">正在加载文件列表...</div>
+      <div v-if="loading && !items.length" class="loading-state">{{ $t('files.loadingList') }}</div>
     </div>
 
     <!-- Trash view -->
     <div v-if="tab === 'trash'" class="files-list-wrapper glass">
       <div class="trash-toolbar">
-        <span class="trash-count">共 {{ trashItems.length }} 项</span>
-        <button class="btn-sm btn-danger" @click="purgeTrash" :disabled="!trashItems.length">清空回收站</button>
+        <span class="trash-count">{{ $t('files.trashCount').replace('{n}', trashItems.length) }}</span>
+        <button class="btn-sm btn-danger" @click="purgeTrash" :disabled="!trashItems.length">{{ $t('files.emptyTrash') }}</button>
       </div>
       <div v-if="trashItems.length" class="table-container">
         <table class="files-table">
           <thead>
             <tr>
-              <th class="col-name">原路径</th>
-              <th class="col-size hide-mobile">大小</th>
-              <th class="col-time hide-tablet">删除时间</th>
-              <th class="col-actions">操作</th>
+              <th class="col-name">{{ $t('files.originalPath') }}</th>
+              <th class="col-size hide-mobile">{{ $t('files.size') }}</th>
+              <th class="col-time hide-tablet">{{ $t('files.deletedAt') }}</th>
+              <th class="col-actions">{{ $t('files.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -664,12 +766,12 @@
                   <span class="file-name">{{ item.original_path }}</span>
                 </div>
               </td>
-              <td class="col-size hide-mobile">{{ item.is_dir ? '目录' : formatSize(item.size) }}</td>
+              <td class="col-size hide-mobile">{{ item.is_dir ? $t('files.directory') : formatSize(item.size) }}</td>
               <td class="col-time hide-tablet">{{ formatDate(item.deleted_at) }}</td>
               <td class="col-actions">
               <div style="display: flex; justify-content: flex-end; gap: 6px;">
-              <button class="btn-icon" @click="restoreFromTrash(item)" title="还原"><RefreshCw :size="16" /></button>
-              <button class="btn-icon btn-danger" @click="deleteFromTrash(item)" title="永久删除"><Trash2 :size="16" /></button>
+              <button class="btn-icon" @click="restoreFromTrash(item)" :title="$t('files.restore')"><RefreshCw :size="16" /></button>
+              <button class="btn-icon btn-danger" @click="deleteFromTrash(item)" :title="$t('files.permanentDelete')"><Trash2 :size="16" /></button>
               </div>
               </td>
             </tr>
@@ -678,13 +780,14 @@
       </div>
       <div v-else class="empty-state">
         <div class="empty-icon"><Trash2 :size="48" /></div>
-        <p>回收站空空如也</p>
+        <p>{{ $t('files.emptyTrashHint') }}</p>
       </div>
     </div>
   </div>
 </template>
 
 <script>
+import { t as tr } from '../i18n.js'
 import { 
   Home, ChevronRight, ChevronUp, ChevronDown, FolderPlus, Upload, 
   RotateCw, AlertCircle, X, Eye, Download, Pencil, Trash2, 
@@ -692,7 +795,8 @@ import {
   FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
   ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
   Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
-  Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
+  Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces,
+  History, Share2, Link2, Copy, RotateCcw
 } from 'lucide-vue-next'
 import api from '../api.js'
 import { hashText as digestText } from '../utils/hash.js'
@@ -740,8 +844,8 @@ const LANG_MAP = {
   c: 'cpp', h: 'cpp', cpp: 'cpp', hpp: 'cpp', cs: 'csharp', go: 'go', rs: 'rust', php: 'php',
 }
 const EDITOR_LANGUAGES = [
-  { value: 'auto', label: '自动（按扩展名）' },
-  { value: 'plain', label: '普通文本' },
+  { value: 'auto', label: 'ui.auto_by_extension' },
+  { value: 'plain', label: 'ui.plain_text' },
   { value: 'javascript', label: 'JavaScript' },
   { value: 'typescript', label: 'TypeScript' },
   { value: 'python', label: 'Python' },
@@ -763,7 +867,7 @@ const EDITOR_LANGUAGES = [
 const ENCODING_LABELS = {
   'utf-8': 'UTF-8',
   'utf-8-sig': 'UTF-8 BOM',
-  'utf-16': 'UTF-16（自动字节序）',
+  'utf-16': tr('msg.utf_16_auto_byte_order'),
   'utf-16-le': 'UTF-16 LE',
   'utf-16-be': 'UTF-16 BE',
   'gb18030': 'ANSI（GB18030）',
@@ -773,12 +877,12 @@ const ENCODING_LABELS = {
   'cp1252': 'Windows-1252',
 }
 const EDITOR_MENU_LABELS = {
-  edit: '编辑',
-  search: '搜索',
-  view: '视图',
-  encoding: '编码',
-  language: '语言',
-  tools: '工具',
+  edit: 'files.menuEdit',
+  search: 'files.menuSearch',
+  view: 'files.menuView',
+  encoding: 'files.menuEncoding',
+  language: 'files.menuLanguage',
+  tools: 'files.menuTools',
 }
 
 export default {
@@ -789,7 +893,8 @@ export default {
     FileQuestion, Folder, FolderOpen, RefreshCw, MoreHorizontal,
     ExternalLink, Lock, Save, WrapText, Code2, Archive, Contact, CalendarClock,
     Play, Pause, Loader2, Wand2, Search, Shuffle, SkipBack, SkipForward,
-    Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces
+    Repeat, Repeat1, Volume2, VolumeX, ListMusic, ListTree, Braces,
+    History, Share2, Link2, Copy, RotateCcw
   },
   data: () => ({
     items: [], 
@@ -822,6 +927,11 @@ export default {
     dragOver: false,
     tab: 'files',
     trashItems: [],
+    // File versions / shares (v4.0)
+    versionsModal: false, versionsItem: null, versions: [], versionsLoading: false,
+    shareModal: false, shareTarget: null, shareCreated: null, shareCreating: false,
+    shareForm: { kind: 'download', expires_days: '', max_uses: '', password: '', note: '' },
+    shareManagerOpen: false, shares: [], shareManagerLoading: false,
     _officeMode: 'off',
     showPreviewSelector: false,
     previewSelectorItem: null,
@@ -851,60 +961,60 @@ export default {
     editorMenuLabels: EDITOR_MENU_LABELS,
     editorMenuDefs: {
       edit: [
-        { label: '撤销', shortcut: 'Ctrl+Z', action: 'undoText', needEdit: true },
-        { label: '恢复', shortcut: 'Ctrl+Y', action: 'redoText', needEdit: true },
+        { label: 'ui.undo', shortcut: 'Ctrl+Z', action: 'undoText', needEdit: true },
+        { label: 'ui.redo', shortcut: 'Ctrl+Y', action: 'redoText', needEdit: true },
         { type: 'sep' },
-        { label: '剪切', shortcut: 'Ctrl+X', action: 'cutText', needEdit: true },
-        { label: '复制', shortcut: 'Ctrl+C', action: 'copyText', needEdit: true },
-        { label: '粘贴', shortcut: 'Ctrl+V', action: 'pasteText', needEdit: true },
-        { label: '删除选中内容', shortcut: 'Del', action: 'deleteSelection', needEdit: true },
-        { label: '全选', shortcut: 'Ctrl+A', action: 'selectAllText', needEdit: true },
+        { label: 'ui.cut', shortcut: 'Ctrl+X', action: 'cutText', needEdit: true },
+        { label: 'ui.copy', shortcut: 'Ctrl+C', action: 'copyText', needEdit: true },
+        { label: 'ui.paste', shortcut: 'Ctrl+V', action: 'pasteText', needEdit: true },
+        { label: 'ui.delete_selection', shortcut: 'Del', action: 'deleteSelection', needEdit: true },
+        { label: 'ui.select_all', shortcut: 'Ctrl+A', action: 'selectAllText', needEdit: true },
         { type: 'sep' },
-        { label: '增加缩进', shortcut: 'Tab', action: 'indentText', needEdit: true },
-        { label: '减少缩进', shortcut: 'Shift+Tab', action: 'outdentText', needEdit: true },
-        { label: '转为大写', action: 'upperText', needSelection: true },
-        { label: '转为小写', action: 'lowerText', needSelection: true },
+        { label: 'ui.indent', shortcut: 'Tab', action: 'indentText', needEdit: true },
+        { label: 'ui.outdent', shortcut: 'Shift+Tab', action: 'outdentText', needEdit: true },
+        { label: 'ui.to_uppercase', action: 'upperText', needSelection: true },
+        { label: 'ui.to_lowercase', action: 'lowerText', needSelection: true },
         { type: 'sep' },
-        { label: '复制当前行', action: 'duplicateLine', needEdit: true },
-        { label: '删除当前行', action: 'deleteLine', needEdit: true },
-        { label: '当前行上移', action: 'moveLineUp', needEdit: true },
-        { label: '当前行下移', action: 'moveLineDown', needEdit: true },
-        { label: '选中行升序排序', action: 'sortLinesAsc', needSelection: true },
-        { label: '选中行降序排序', action: 'sortLinesDesc', needSelection: true },
+        { label: 'ui.duplicate_line', action: 'duplicateLine', needEdit: true },
+        { label: 'ui.delete_line', action: 'deleteLine', needEdit: true },
+        { label: 'ui.move_line_up', action: 'moveLineUp', needEdit: true },
+        { label: 'ui.move_line_down', action: 'moveLineDown', needEdit: true },
+        { label: 'ui.sort_selected_lines_ascending', action: 'sortLinesAsc', needSelection: true },
+        { label: 'ui.sort_selected_lines_descending', action: 'sortLinesDesc', needSelection: true },
         { type: 'sep' },
-        { label: '注释 / 取消注释', shortcut: 'Ctrl+/', action: 'toggleComment', needEdit: true },
+        { label: 'ui.toggle_comment', shortcut: 'Ctrl+/', action: 'toggleComment', needEdit: true },
         { type: 'sep' },
-        { label: '重新读取文件', action: 'reloadText', needEdit: true },
+        { label: 'ui.reload_file', action: 'reloadText', needEdit: true },
       ],
       search: [
-        { label: '查找 / 替换', shortcut: 'Ctrl+F', action: 'openTextFind' },
-        { label: '查找下一个', shortcut: 'F3', action: 'findNext' },
-        { label: '查找上一个', shortcut: 'Shift+F3', action: 'findPrev' },
+        { label: 'ui.find_replace', shortcut: 'Ctrl+F', action: 'openTextFind' },
+        { label: 'ui.find_next', shortcut: 'F3', action: 'findNext' },
+        { label: 'ui.find_previous', shortcut: 'Shift+F3', action: 'findPrev' },
         { type: 'sep' },
-        { label: '区分大小写', action: 'toggleFindCase', checkedKey: 'textFindCase' },
-        { label: '全字匹配', action: 'toggleFindWhole', checkedKey: 'textFindWhole' },
-        { label: '正则表达式', action: 'toggleFindRegex', checkedKey: 'textFindRegex' },
-        { label: '清除查找', action: 'clearFind' },
+        { label: 'ui.match_case', action: 'toggleFindCase', checkedKey: 'textFindCase' },
+        { label: 'ui.whole_word', action: 'toggleFindWhole', checkedKey: 'textFindWhole' },
+        { label: 'ui.regex', action: 'toggleFindRegex', checkedKey: 'textFindRegex' },
+        { label: 'ui.clear_find', action: 'clearFind' },
         { type: 'sep' },
-        { label: '定位到行', shortcut: 'Ctrl+G', action: 'openGoto' },
+        { label: 'ui.go_to_line', shortcut: 'Ctrl+G', action: 'openGoto' },
       ],
       view: [
-        { label: '自动换行', action: 'toggleTextWrap', checkedKey: 'textWrap' },
-        { label: '显示行号', action: 'toggleLineNumbers', checkedKey: 'textLineNumbers' },
-        { label: '显示大纲 / 函数列表', action: 'toggleTextSidebar', checkedKey: 'textSidebarOpen' },
+        { label: 'ui.word_wrap', action: 'toggleTextWrap', checkedKey: 'textWrap' },
+        { label: 'ui.show_line_numbers', action: 'toggleLineNumbers', checkedKey: 'textLineNumbers' },
+        { label: 'ui.show_outline_functions', action: 'toggleTextSidebar', checkedKey: 'textSidebarOpen' },
         { type: 'sep' },
-        { label: '放大字号', shortcut: 'Ctrl++', action: 'zoomIn' },
-        { label: '缩小字号', shortcut: 'Ctrl+-', action: 'zoomOut' },
-        { label: '恢复默认字号', action: 'zoomReset' },
+        { label: 'ui.enlarge_font', shortcut: 'Ctrl++', action: 'zoomIn' },
+        { label: 'ui.shrink_font', shortcut: 'Ctrl+-', action: 'zoomOut' },
+        { label: 'ui.reset_font_size', action: 'zoomReset' },
       ],
       tools: [
-        { label: 'MD5 · 当前内容', action: 'hashContent', hashAlgo: 'MD5' },
-        { label: 'SHA-1 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-1' },
-        { label: 'SHA-256 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-256' },
-        { label: 'SHA-512 · 当前内容', action: 'hashContent', hashAlgo: 'SHA-512' },
+        { label: 'ui.md5_current_content', action: 'hashContent', hashAlgo: 'MD5' },
+        { label: 'ui.sha_1_current_content', action: 'hashContent', hashAlgo: 'SHA-1' },
+        { label: 'ui.sha_256_current_content', action: 'hashContent', hashAlgo: 'SHA-256' },
+        { label: 'ui.sha_512_current_content', action: 'hashContent', hashAlgo: 'SHA-512' },
         { type: 'sep' },
-        { label: 'MD5 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'MD5', needAnySelection: true },
-        { label: 'SHA-256 · 选中内容并复制', action: 'hashSelection', hashAlgo: 'SHA-256', needAnySelection: true },
+        { label: 'ui.md5_selection_copy', action: 'hashSelection', hashAlgo: 'MD5', needAnySelection: true },
+        { label: 'ui.sha_256_selection_copy', action: 'hashSelection', hashAlgo: 'SHA-256', needAnySelection: true },
       ],
     },
     // Archive browser
@@ -947,28 +1057,28 @@ export default {
     previewError() { return this._previewError },
     isRemotePath() {
       const path = this.currentPath || ''
-      return path === '/@remote' || path.startsWith('/@remote/')
+      return path.startsWith('/@')
     },
     videoStatusText() {
-      if (this.videoStatus === 'loading') return '正在读取媒体信息...'
+      if (this.videoStatus === 'loading') return tr('msg.reading_media_info')
       if (this.videoStatus === 'transcode-available') {
         if (this.videoInfo?.ext === '.swf') {
-          return '这是 Flash 文件：安装 Flash 插件或 Ruffle 后可用“Flash 互动模式”运行游戏；转码只输出画面，不能操作。'
+          return tr('msg.this_is_a_flash_file_install_a_flash_plugin_or_r')
         }
-        return '这个格式浏览器无法直接播放，可以点击“转码播放”转换后观看。'
+        return tr('msg.this_format_cannot_play_directly_in_the_browser_')
       }
-      if (this.videoTranscoding) return '正在转码，完成后会自动开始播放。首次播放需要一些时间。'
-      if (this.videoStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该格式。'
-      return this.videoStatus || '准备播放...'
+      if (this.videoTranscoding) return tr('msg.transcoding_playback_will_start_automatically_fi')
+      if (this.videoStatus === 'unavailable') return tr('msg.ffmpeg_is_not_installed_on_the_server_this_forma')
+      return this.videoStatus || tr('msg.preparing_playback')
     },
     audioProgress() {
       if (!this.audioDuration || !Number.isFinite(this.audioDuration)) return 0
       return Math.min(100, Math.max(0, (this.audioCurrentTime / this.audioDuration) * 100))
     },
     audioStatusText() {
-      if (this.audioStatus === 'processing' || this.audioTranscoding) return '正在准备音频，完成后会自动开始播放...'
-      if (this.audioStatus === 'transcode-available') return '这个音频格式浏览器无法直接播放，可以转码后播放。'
-      if (this.audioStatus === 'unavailable') return '服务器未安装 ffmpeg，无法转码该音频。'
+      if (this.audioStatus === 'processing' || this.audioTranscoding) return tr('msg.preparing_audio_playback_will_start_automaticall')
+      if (this.audioStatus === 'transcode-available') return tr('msg.this_audio_format_cannot_play_directly_transcode')
+      if (this.audioStatus === 'unavailable') return tr('msg.ffmpeg_is_not_installed_on_the_server_this_audio')
       return ''
     },
     imgStyle() {
@@ -984,7 +1094,7 @@ export default {
     },
     textLanguageLabel() {
       const selected = this.textLanguageOverride || 'auto'
-      return EDITOR_LANGUAGES.find(l => l.value === selected)?.label || '自动'
+      return EDITOR_LANGUAGES.find(l => l.value === selected)?.label || 'ui.auto_by_extension'
     },
     textHasSelection() {
       return this.textEditing && this.textSelectionEnd > this.textSelectionStart
@@ -1002,7 +1112,7 @@ export default {
     },
     languageMenuItems() {
       return EDITOR_LANGUAGES.map(item => ({
-        label: item.label,
+        label: this.$t(item.label),
         action: 'setTextLanguage',
         language: item.value,
         checked: (this.textLanguageOverride || 'auto') === item.value,
@@ -1183,7 +1293,7 @@ export default {
       try {
         const res = await api.listTrash()
         this.trashItems = res.items || []
-      } catch(e) { window.showToast('加载回收站失败', 'error'); this.trashItems = [] }
+      } catch(e) { window.showToast(tr('msg.failed_to_load_trash'), 'error'); this.trashItems = [] }
     },
     async restoreFromTrash(item) {
       this.doTrashOp(item.uuid, 'restore', item.absolute_path || item.original_path.replace(/^\/+/, ''))
@@ -1195,45 +1305,45 @@ export default {
       try {
         if (op === 'restore') {
           await api.restoreTrash(uuid, targetPath, conflictStrategy)
-          window.showToast('还原成功', 'success')
+          window.showToast(tr('msg.restored'), 'success')
         } else {
           await api.deleteTrashItem(uuid)
-          window.showToast('删除成功', 'success')
+          window.showToast(tr('msg.deleted'), 'success')
         }
         this.loadTrash()
       } catch(e) { 
         if (e.status === 409) {
           const action = await window.showConfirm({ 
-            message: `文件冲突：${e.message || '文件已存在'}，请选择：覆盖(确定) / 重命名(取消)`, 
+            message: tr('msg.file_conflict_error_choose_overwrite_ok_rename_c', { error: e.message || tr('common.fileExists') }), 
             type: 'warning',
-            confirmText: '覆盖',
-            cancelText: '重命名'
+            confirmText: tr('msg.overwrite'),
+            cancelText: tr('common.rename')
           })
           if (action === true) {
             this.doTrashOp(uuid, 'restore', targetPath, 'overwrite')
             return
           } else if (action === false) {
             const newPath = await window.showPrompt({ 
-              title: "重命名", 
-              message: "请输入新的保存路径", 
+              title: tr('common.rename'), 
+              message: tr('msg.enter_a_new_save_path'), 
               initialValue: targetPath 
             })
             if (newPath) this.doTrashOp(uuid, 'restore', newPath, 'error')
             return
           }
         }
-        window.showToast(op === 'restore' ? '还原失败' : '删除失败', 'error') 
+        window.showToast(op === 'restore' ? tr('msg.restore_failed') : tr('msg.delete_failed'), 'error') 
       }
     },
     async purgeTrash() {
       if (!window.showConfirm) { this.doPurge(); return }
-      const ok = await window.showConfirm({ message: '永久清空回收站所有条目？无法恢复！', type: 'danger' })
+      const ok = await window.showConfirm({ message: tr('msg.empty_all_trash_permanently_this_cannot_be_undon'), type: 'danger' })
       if (!ok) return
       try {
         await api.purgeTrash(0)
         this.loadTrash()
-        window.showToast('回收站已清空', 'success')
-      } catch(e) { window.showToast('清空失败', 'error') }
+        window.showToast(tr('msg.trash_emptied'), 'success')
+      } catch(e) { window.showToast(tr('msg.empty_failed'), 'error') }
     },
     toggleSort(field) {
       if (this.sortField === field) this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc'
@@ -1279,14 +1389,14 @@ export default {
           try {
             this._previewSrc = await api.previewFile(item.path)
           } catch(e) {
-            this._previewError = '预览失败：请检查是否已安装 LibreOffice'
+            this._previewError = tr('msg.preview_failed_check_whether_libreoffice_is_inst')
           }
         } else if (mode === 'ask') {
           this.previewSelectorItem = item
           this.showPreviewSelector = true
           return
         } else {
-          this._previewError = '不支持预览该文件类型（可在设置中开启 Office 预览）'
+          this._previewError = tr('msg.preview_not_supported_enable_office_preview_in_s')
         }
         this.previewItem = item
         return
@@ -1299,13 +1409,13 @@ export default {
       try {
         this._previewSrc = await api.previewFile(item.path)
       } catch (e) {
-        this._previewError = '预览失败: ' + (e.message || e)
+        this._previewError = tr('msg.preview_failed') + (e.message || e)
       }
       this.previewItem = item
     },
     onPreviewImageError() {
       this._previewSrc = null
-      this._previewError = '预览失败：浏览器无法显示该图片格式，请下载后查看'
+      this._previewError = tr('msg.preview_failed_browser_cannot_display_this_image')
     },
     async selectPreviewMode(mode) {
       const item = this.previewSelectorItem
@@ -1327,7 +1437,7 @@ export default {
         try {
           this._previewSrc = await api.previewFile(item.path)
         } catch(e) {
-          this._previewError = '预览失败：请检查服务器是否已安装 LibreOffice/ONLYOFFICE'
+          this._previewError = tr('msg.preview_failed_check_whether_libreoffice_onlyoff')
         }
       }
     },
@@ -1355,7 +1465,7 @@ export default {
           this.videoStatus = 'transcode-available'
         }
       } catch (e) {
-        this.videoError = '无法读取媒体信息：' + (e.message || e)
+        this.videoError = tr('msg.cannot_read_media_info') + (e.message || e)
         this.videoStatus = 'error'
       }
     },
@@ -1388,11 +1498,11 @@ export default {
         } else {
           this.videoTranscoding = false
           this.videoStatus = result.status || 'error'
-          this.videoError = result.error || '转码失败'
+          this.videoError = result.error || tr('msg.transcoding_failed')
         }
       } catch (e) {
         this.videoTranscoding = false
-        this.videoError = '转码失败：' + (e.message || e)
+        this.videoError = tr('msg.transcoding_failed#1') + (e.message || e)
         this.videoStatus = 'error'
       }
     },
@@ -1413,7 +1523,7 @@ export default {
             this._videoPoll = null
             this.videoTranscoding = false
             this.videoStatus = result.status
-            this.videoError = result.error || '转码失败'
+            this.videoError = result.error || tr('msg.transcoding_failed')
           }
         } catch (e) { /* 网络抖动时继续轮询 */ }
       }, 1000)
@@ -1442,13 +1552,13 @@ export default {
         hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) {
-            this.videoError = 'HLS 播放失败：' + (data.details || '未知错误')
+            this.videoError = tr('msg.hls_playback_failed') + (data.details || tr('msg.unknown_error'))
             this.videoStatus = 'error'
           }
         })
         this._hls = hls
       } catch (e) {
-        this.videoError = '当前浏览器不支持 HLS 播放，请使用 Chrome/Edge/Safari 或下载文件。'
+        this.videoError = tr('msg.this_browser_does_not_support_hls_use_chrome_edg')
         this.videoStatus = 'error'
       }
     },
@@ -1473,11 +1583,11 @@ export default {
         this.videoMode = ''
         this.videoStatus = 'transcode-available'
         this.videoError = this.videoInfo?.ffmpeg
-          ? '浏览器无法直接播放该编码，自动切换到转码播放。'
-          : '浏览器无法直接播放该编码，服务器未安装 ffmpeg。'
+          ? tr('msg.this_browser_cannot_play_this_codec_switching_to')
+          : tr('msg.this_browser_cannot_play_this_codec_and_ffmpeg_i')
         if (this.videoInfo?.ffmpeg) this.startVideoTranscode()
       } else if (!this.videoError) {
-        this.videoError = '播放失败，请尝试下载文件后播放。'
+        this.videoError = tr('msg.playback_failed_download_and_play_the_file_inste')
       }
     },
     closeVideo() {
@@ -1558,7 +1668,7 @@ export default {
         }
       } catch (e) {
         if (this.audioItem?.path === path) {
-          this.audioError = '无法读取音频信息：' + (e.message || e)
+          this.audioError = tr('msg.cannot_read_audio_info') + (e.message || e)
           this.audioStatus = 'error'
         }
       } finally {
@@ -1605,13 +1715,13 @@ export default {
         })
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) {
-            this.audioError = '音频播放失败：' + (data.details || '未知错误')
+            this.audioError = tr('msg.audio_playback_failed') + (data.details || tr('msg.unknown_error'))
             this.audioStatus = 'error'
           }
         })
         this._audioHls = hls
       } catch (e) {
-        this.audioError = '当前浏览器不支持 HLS 音频播放，请下载后播放。'
+        this.audioError = tr('msg.this_browser_does_not_support_hls_audio_download')
         this.audioStatus = 'error'
       }
     },
@@ -1630,11 +1740,11 @@ export default {
         } else {
           this.audioTranscoding = false
           this.audioStatus = result.status || 'error'
-          this.audioError = result.error || '音频转码失败'
+          this.audioError = result.error || tr('msg.audio_transcoding_failed')
         }
       } catch (e) {
         this.audioTranscoding = false
-        this.audioError = '音频转码失败：' + (e.message || e)
+        this.audioError = tr('msg.audio_transcoding_failed#1') + (e.message || e)
         this.audioStatus = 'error'
       }
     },
@@ -1659,7 +1769,7 @@ export default {
             this._audioPoll = null
             this.audioTranscoding = false
             this.audioStatus = result.status
-            this.audioError = result.error || '音频转码失败'
+            this.audioError = result.error || tr('msg.audio_transcoding_failed')
           }
         } catch (e) { /* 网络抖动时继续轮询 */ }
       }, 1000)
@@ -1694,10 +1804,10 @@ export default {
       if (this.audioMode === 'native' && this.audioInfo?.ffmpeg && !this.audioTranscoding) {
         this.audioMode = ''
         this.audioStatus = 'transcode-available'
-        this.audioError = '浏览器无法直接播放该音频，正在切换到转码播放。'
+        this.audioError = tr('msg.this_browser_cannot_play_this_audio_switching_to')
         this.startAudioTranscode()
       } else if (!this.audioError) {
-        this.audioError = '音频播放失败，请尝试下载后播放。'
+        this.audioError = tr('msg.audio_playback_failed_download_and_play_it_inste')
       }
     },
     setAudioVolume(event) {
@@ -2060,7 +2170,7 @@ export default {
         new RegExp(this.textFind)
         return true
       } catch (e) {
-        window.showToast('正则表达式无效：' + (e.message || e), 'error')
+        window.showToast(tr('msg.invalid_regular_expression#1') + (e.message || e), 'error')
         return false
       }
     },
@@ -2093,7 +2203,7 @@ export default {
         this._syncTextValue()
         this._markTextDirty()
         this._captureSelection()
-      } catch (e) { window.showToast('浏览器不支持撤销操作', 'error') }
+      } catch (e) { window.showToast(tr('msg.browser_does_not_support_undo'), 'error') }
     },
     redoText() {
       if (this.textRedoStack.length) {
@@ -2113,35 +2223,35 @@ export default {
         this._syncTextValue()
         this._markTextDirty()
         this._captureSelection()
-      } catch (e) { window.showToast('浏览器不支持恢复操作', 'error') }
+      } catch (e) { window.showToast(tr('msg.browser_does_not_support_redo'), 'error') }
     },
     async copyText() {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要复制的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_copy_first'), 'info')
       try {
         await navigator.clipboard.writeText(text)
-        window.showToast('已复制', 'success')
-      } catch (e) { window.showToast('复制失败，请使用 Ctrl+C', 'error') }
+        window.showToast(tr('msg.copied_new'), 'success')
+      } catch (e) { window.showToast(tr('msg.copy_failed_use_ctrl_c'), 'error') }
     },
     async cutText() {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要剪切的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_cut_first'), 'info')
       try {
         await navigator.clipboard.writeText(text)
         this._replaceSelection('')
-        window.showToast('已剪切', 'success')
-      } catch (e) { window.showToast('剪切失败，请使用 Ctrl+X', 'error') }
+        window.showToast(tr('msg.cut'), 'success')
+      } catch (e) { window.showToast(tr('msg.cut_failed_use_ctrl_x'), 'error') }
     },
     async pasteText() {
       try {
         const text = await navigator.clipboard.readText()
         this._replaceSelection(text)
-      } catch (e) { window.showToast('无法读取剪贴板，请使用 Ctrl+V', 'error') }
+      } catch (e) { window.showToast(tr('msg.cannot_read_clipboard_use_ctrl_v'), 'error') }
     },
     deleteSelection() {
       const el = this._textarea()
       if (!el || el.selectionEnd === el.selectionStart) {
-        return window.showToast('请先选中要删除的内容', 'info')
+        return window.showToast(tr('msg.select_content_to_delete_first'), 'info')
       }
       this._replaceSelection('')
     },
@@ -2177,7 +2287,7 @@ export default {
     lowerText() { this._changeCase(false) },
     _changeCase(upper) {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要转换的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_convert_first'), 'info')
       this._replaceSelection(upper ? text.toUpperCase() : text.toLowerCase())
     },
     duplicateLine() {
@@ -2193,7 +2303,7 @@ export default {
       if (block.content[end] === '\n') end += 1
       const length = end - block.lineStart
       this._applyContent(block.content.slice(0, block.lineStart) + block.content.slice(end), block.lineStart, block.lineStart)
-      if (length <= 0) window.showToast('当前行为空', 'info')
+      if (length <= 0) window.showToast(tr('msg.current_line_is_empty'), 'info')
     },
     _moveLine(direction) {
       const block = this._lineBlock()
@@ -2238,7 +2348,7 @@ export default {
       const lines = segment.split('\n')
       const { prefix, suffix } = this._commentStyle()
       const filled = lines.filter(line => line.trim())
-      if (!filled.length) return window.showToast('当前行没有可注释的内容', 'info')
+      if (!filled.length) return window.showToast(tr('msg.nothing_to_comment_on_this_line'), 'info')
       const allCommented = filled.every(line => {
         const text = line.trim()
         return text.startsWith(prefix) && (!suffix || text.endsWith(suffix))
@@ -2264,7 +2374,7 @@ export default {
     async reloadText() {
       if (!this.textItem) return
       if (this.textDirty) {
-        const ok = await window.showConfirm({ message: '当前文件有未保存的修改，重新读取会丢弃这些修改，确定继续？', type: 'danger' })
+        const ok = await window.showConfirm({ message: tr('msg.the_file_has_unsaved_changes_reloading_discards_'), type: 'danger' })
         if (!ok) return
       }
       try {
@@ -2277,8 +2387,8 @@ export default {
         this.textUndoStack = []
         this.textRedoStack = []
         this._syncTextTab()
-        window.showToast('已重新读取文件', 'success')
-      } catch (e) { window.showToast('读取失败：' + (e.message || e), 'error') }
+        window.showToast(tr('msg.file_reloaded'), 'success')
+      } catch (e) { window.showToast(tr('msg.read_failed') + (e.message || e), 'error') }
     },
 
     // ── Text editor search / view ──
@@ -2308,7 +2418,7 @@ export default {
       const el = this._textarea()
       if (!el) return
       const matches = this._findIndices(this.textContent || '', this.textFind)
-      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      if (!matches.length) return window.showToast(tr('msg.no_matches_found'), 'info')
       const from = el.selectionEnd || 0
       const hit = matches.find(m => m.index >= from) || matches[0]
       el.focus()
@@ -2323,7 +2433,7 @@ export default {
       const el = this._textarea()
       if (!el) return
       const matches = this._findIndices(this.textContent || '', this.textFind)
-      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      if (!matches.length) return window.showToast(tr('msg.no_matches_found'), 'info')
       const from = el.selectionStart || 0
       const before = matches.filter(m => m.end <= from)
       const hit = before.length ? before[before.length - 1] : matches[matches.length - 1]
@@ -2341,7 +2451,7 @@ export default {
     },
     gotoLine() {
       const line = parseInt(this.textGotoLine, 10)
-      if (!Number.isFinite(line) || line < 1) return window.showToast('请输入正确的行号', 'info')
+      if (!Number.isFinite(line) || line < 1) return window.showToast(tr('msg.enter_a_valid_line_number'), 'info')
       this._focusTextarea()
       this.$nextTick(() => {
         const el = this._textarea()
@@ -2373,32 +2483,32 @@ export default {
         tab.dirty = true
       }
       this.editorMenu = ''
-      window.showToast(`将按 ${this.encodingLabel(encoding)} 保存，请点击保存`, 'info')
+      window.showToast(tr('msg.will_save_as_encoding_click_save', { encoding: this.encodingLabel(encoding) }), 'info')
     },
     async hashContent(algorithm) {
       try {
         const value = await digestText(this.textContent || '', algorithm)
-        this.hashResult = { label: `${algorithm} · 当前内容`, value }
-      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+        this.hashResult = { label: tr('msg.algorithm_current_content', { algorithm }), value }
+      } catch (e) { window.showToast(tr('msg.digest_failed') + (e.message || e), 'error') }
     },
     async hashSelection(algorithm) {
       const text = this._selectedText()
-      if (!text) return window.showToast('请先选中要计算的内容', 'info')
+      if (!text) return window.showToast(tr('msg.select_content_to_hash_first'), 'info')
       try {
         const value = await digestText(text, algorithm)
-        this.hashResult = { label: `${algorithm} · 选中内容`, value }
+        this.hashResult = { label: tr('msg.algorithm_selection', { algorithm }), value }
         try {
           await navigator.clipboard.writeText(value)
-          window.showToast('摘要已复制到剪贴板', 'success')
+          window.showToast(tr('msg.digest_copied_to_clipboard'), 'success')
         } catch (e) { /* 浏览器不允许自动复制时保留结果栏 */ }
-      } catch (e) { window.showToast('摘要计算失败：' + (e.message || e), 'error') }
+      } catch (e) { window.showToast(tr('msg.digest_failed') + (e.message || e), 'error') }
     },
     async copyHashResult() {
       if (!this.hashResult) return
       try {
         await navigator.clipboard.writeText(this.hashResult.value)
-        window.showToast('已复制', 'success')
-      } catch (e) { window.showToast('复制失败', 'error') }
+        window.showToast(tr('msg.copied_new'), 'success')
+      } catch (e) { window.showToast(tr('msg.copy_failed'), 'error') }
     },
 
     // ── Text editor ──
@@ -2484,7 +2594,7 @@ export default {
       this._syncTextTab()
       const tab = this.textTabs[index]
       if (tab?.dirty) {
-        const ok = await window.showConfirm({ message: `“${tab.item.name}”有未保存的修改，确定关闭？`, type: 'danger' })
+        const ok = await window.showConfirm({ message: tr('msg.name_has_unsaved_changes_close_anyway', { name: tab.item.name }), type: 'danger' })
         if (!ok) return
       }
       this.textTabs.splice(index, 1)
@@ -2519,10 +2629,10 @@ export default {
         this.textEditing = false
         this.textDirty = false
         this._syncTextTab()
-        window.showToast('已保存', 'success')
+        window.showToast(tr('msg.saved_new'), 'success')
         this.load()
       } catch (e) {
-        window.showToast('保存失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error')
       } finally {
         this.textSaving = false
       }
@@ -2576,12 +2686,12 @@ export default {
       if (!this._validateRegex()) return
       const content = this.textContent || ''
       const matches = this._findIndices(content, this.textFind)
-      if (!matches.length) return window.showToast('没有找到匹配内容', 'info')
+      if (!matches.length) return window.showToast(tr('msg.no_matches_found'), 'info')
       let result
       if (this.textFindRegex) {
         try {
           result = content.replace(new RegExp(this.textFind, this._regexFlags('g')), this.textReplace)
-        } catch (e) { return window.showToast('正则表达式无效', 'error') }
+        } catch (e) { return window.showToast(tr('msg.invalid_regular_expression'), 'error') }
       } else {
         let cursor = 0
         result = ''
@@ -2592,7 +2702,7 @@ export default {
         result += content.slice(cursor)
       }
       this._applyContent(result, 0, 0)
-      window.showToast(`已替换 ${matches.length} 处`, 'success')
+      window.showToast(tr('msg.replaced_n_matches', { n: matches.length }), 'success')
     },
     syncTextScroll(event) {
       if (this.textLineNumbers && this.$refs.lineNumbers) {
@@ -2640,7 +2750,7 @@ export default {
         if (r.names_encrypted && !this.archiveEntries.length) {
           if (pwd) {
             this.archivePasswordTried = true
-            this.archiveError = '密码错误，或压缩包无法读取'
+            this.archiveError = tr('msg.wrong_password_or_archive_cannot_be_read')
           } else {
             this.askArchivePassword('list', null)
           }
@@ -2650,7 +2760,7 @@ export default {
         if (e.status === 401 || e.status === 403 || e.status === 423) {
           if (pwd) {
             this.archivePasswordTried = true
-            this.archiveError = '密码错误，或压缩包无法读取'
+            this.archiveError = tr('msg.wrong_password_or_archive_cannot_be_read')
           } else {
             this.askArchivePassword('list', null)
           }
@@ -2689,7 +2799,7 @@ export default {
         if (pwd) this.rememberArchivePassword(this.archiveItem.path, pwd)
       } catch (e) {
         if (e.status === 401 || e.status === 403 || e.status === 423) {
-          this.askArchivePassword('preview', entry, pwd ? '密码错误，请重试' : '')
+          this.askArchivePassword('preview', entry, pwd ? tr('msg.wrong_password_try_again') : '')
         } else {
           this.archivePreview = { error: e.message || String(e) }
         }
@@ -2706,13 +2816,13 @@ export default {
       try {
         const r = await api.archiveExtract(this.archiveItem.path, entry.name, target, pwd, false)
         if (pwd) this.rememberArchivePassword(this.archiveItem.path, pwd)
-        window.showToast(`已提取：${r.name}`, 'success')
+        window.showToast(tr('msg.extracted_name', { name: r.name }), 'success')
         this.load()
       } catch (e) {
         if (e.status === 401 || e.status === 403 || e.status === 423) {
-          this.askArchivePassword('extract', entry, pwd ? '密码错误，请重试' : '')
+          this.askArchivePassword('extract', entry, pwd ? tr('msg.wrong_password_try_again') : '')
         } else {
-          window.showToast('提取失败：' + (e.message || e), 'error')
+          window.showToast(tr('msg.extraction_failed') + (e.message || e), 'error')
         }
       }
     },
@@ -2747,12 +2857,12 @@ export default {
       this.cardSaving = true
       try {
         const r = await api.saveCard(this.cardItem.path, this.cardKind, this.cardData, this.cardData.uid || '')
-        window.showToast('卡片已保存', 'success')
+        window.showToast(tr('msg.card_saved'), 'success')
         this.cardData = { ...this.cardData }
         this.load()
         if (r.raw) this.closeCard()
       } catch (e) {
-        window.showToast('保存失败：' + (e.message || e), 'error')
+        window.showToast(tr('msg.save_failed#1') + (e.message || e), 'error')
       } finally {
         this.cardSaving = false
       }
@@ -2808,11 +2918,11 @@ export default {
           this.items = res
         } else {
           this.items = []
-          this.errorMsg = '获取文件列表失败：服务器返回格式错误'
+          this.errorMsg = tr('msg.failed_to_list_files_invalid_server_response')
         }
       } catch(e) { 
         this.items = [] 
-        this.errorMsg = '加载文件失败：' + (e.message || '未知错误')
+        this.errorMsg = tr('msg.failed_to_load_files') + (e.message || tr('msg.unknown_error'))
       } finally {
         this.loading = false
       }
@@ -2848,11 +2958,11 @@ export default {
 
         if (this.items.some(i => i.name === file.name)) {
           const action = await window.showConfirm({ 
-            message: `"${file.name}" 已存在`, 
+            message: tr('msg.name_already_exists', { name: file.name }), 
             type: 'warning',
-            confirmText: '覆盖',
-            cancelText: '取消',
-            extraText: '重命名',
+            confirmText: tr('msg.overwrite'),
+            cancelText: tr('common.cancel'),
+            extraText: tr('common.rename'),
             showCancel: true
           })
           
@@ -2874,16 +2984,16 @@ export default {
              }
              newFilename = newName
           } else { // 取消或关闭
-             window.showToast(`已取消上传: ${file.name}`, 'info')
+             window.showToast(tr('msg.upload_cancelled_name', { name: file.name }), 'info')
              continue 
           }
         }
 
         try {
           await api.uploadFileWithProgress(uploadFile, this.currentPath, pct => { this.uploadProgress = pct }, overwrite, newFilename)
-          window.showToast(`上传成功: ${newFilename || file.name}`, 'success')
+          window.showToast(tr('msg.uploaded_name', { name: newFilename || file.name }), 'success')
         } catch(e) {
-          window.showToast(`上传失败(${file.name}): ${e.message || e}`, 'error')
+          window.showToast(tr('msg.upload_failed_name_error', { name: file.name, error: e.message || e }), 'error')
         }
       }
       setTimeout(() => {
@@ -2900,7 +3010,87 @@ export default {
         this.newFolderName = ''
         this.showNewFolder = false
         this.load()
-      } catch(e) { window.showToast('创建失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.create_failed#1') + (e.message || e), 'error') }
+    },
+    async openVersions(item) {
+      this.versionsItem = item
+      this.versions = []
+      this.versionsModal = true
+      this.versionsLoading = true
+      try {
+        const res = await api.listFileVersions(item.path)
+        this.versions = res.versions || []
+      } catch (e) {
+        window.showToast?.((e && e.message) || tr('msg.failed_to_load_versions'), 'error')
+      } finally { this.versionsLoading = false }
+    },
+    fileVersionUrl(id) {
+      return api.fileVersionDownloadUrl(id)
+    },
+    async restoreVersion(v) {
+      if (!await window.showConfirm({ message: tr('msg.restore_name_to_this_version_current_content_wil', { name: this.versionsItem?.name }), type: 'warning' })) return
+      try {
+        await api.restoreFileVersion(v.id, this.versionsItem.path)
+        window.showToast?.(tr('msg.version_restored'), 'success')
+        await this.openVersions(this.versionsItem)
+        await this.load()
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.restore_failed'), 'error') }
+    },
+    async deleteVersion(v) {
+      if (!await window.showConfirm({ message: tr('msg.delete_this_version_this_cannot_be_undone'), type: 'danger' })) return
+      try {
+        await api.deleteFileVersion(v.id)
+        this.versions = this.versions.filter(x => x.id !== v.id)
+        window.showToast?.(tr('msg.version_deleted'), 'success')
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.delete_failed'), 'error') }
+    },
+    openShareCreate(item) {
+      this.shareTarget = item
+      this.shareCreated = null
+      this.shareForm = { kind: 'download', expires_days: '', max_uses: '', password: '', note: '' }
+      this.shareModal = true
+    },
+    async createShare() {
+      this.shareCreating = true
+      try {
+        const data = {
+          kind: this.shareForm.kind,
+          path: this.shareTarget.path,
+          note: this.shareForm.note || '',
+          password: this.shareForm.password || '',
+          expires_days: this.shareForm.expires_days ? Number(this.shareForm.expires_days) : null,
+          max_uses: this.shareForm.max_uses ? Number(this.shareForm.max_uses) : null,
+        }
+        this.shareCreated = await api.createShare(data)
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.failed_to_create_share'), 'error') }
+      finally { this.shareCreating = false }
+    },
+    shareFullUrl(link) {
+      if (!link) return ''
+      const url = link.url || `/api/public/${link.kind === 'upload' ? 'upload' : 'share'}/${link.token || ''}`
+      return window.location.origin + url
+    },
+    async copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text)
+        window.showToast?.(tr('msg.link_copied'), 'success')
+      } catch { window.showToast?.(tr('msg.copy_failed_copy_manually'), 'error') }
+    },
+    async openShareManager() {
+      this.shareManagerOpen = true
+      this.shareManagerLoading = true
+      try {
+        this.shares = await api.listShares()
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.failed_to_load_shares'), 'error') }
+      finally { this.shareManagerLoading = false }
+    },
+    async revokeShare(s) {
+      if (!await window.showConfirm({ message: tr('msg.revoke_this_share_link_it_will_stop_working_imme'), type: 'danger' })) return
+      try {
+        await api.revokeShare(s.id)
+        this.shares = this.shares.filter(x => x.id !== s.id)
+        window.showToast?.(tr('msg.share_revoked'), 'success')
+      } catch (e) { window.showToast?.((e && e.message) || tr('msg.undo_failed'), 'error') }
     },
     startRename(item) {
       this.renaming = item; this.renameName = item.name
@@ -2955,14 +3145,14 @@ export default {
         await api.renameFile(this.renaming.path, newName)
         this.renaming = null; this.renameName = ''
         this.load()
-      } catch(e) { window.showToast('重命名失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.rename_failed') + (e.message || e), 'error') }
     },
     async doDelete(item) {
-      if (!await window.showConfirm({ message: `确认删除 ${item.name}？此操作无法撤销。`, type: 'danger' })) return
+      if (!await window.showConfirm({ message: tr('msg.delete_name_this_cannot_be_undone', { name: item.name }), type: 'danger' })) return
       try { 
         await api.deleteFile(item.path)
         this.load() 
-      } catch(e) { window.showToast('删除失败：' + (e.message || e), 'error') }
+      } catch(e) { window.showToast(tr('msg.delete_failed#1') + (e.message || e), 'error') }
     },
     formatSize(s) {
       if (!s) return '0 B'
@@ -3021,11 +3211,11 @@ export default {
 
         if (this.items.some(i => i.name === file.name)) {
           const action = await window.showConfirm({ 
-            message: `"${file.name}" 已存在`, 
+            message: tr('msg.name_already_exists', { name: file.name }), 
             type: 'warning',
-            confirmText: '覆盖',
-            cancelText: '取消',
-            extraText: '重命名',
+            confirmText: tr('msg.overwrite'),
+            cancelText: tr('common.cancel'),
+            extraText: tr('common.rename'),
             showCancel: true
           })
 
@@ -3047,16 +3237,16 @@ export default {
             }
             newFilename = newName
           } else {
-            window.showToast(`已取消上传: ${file.name}`, 'info')
+            window.showToast(tr('msg.upload_cancelled_name', { name: file.name }), 'info')
             continue
           }
         }
 
         try {
           await api.uploadFileWithProgress(uploadFile, this.currentPath, pct => { this.uploadProgress = pct }, overwrite, newFilename)
-          window.showToast(`上传成功: ${newFilename || file.name}`, 'success')
+          window.showToast(tr('msg.uploaded_name', { name: newFilename || file.name }), 'success')
         } catch(e) {
-          window.showToast(`上传失败(${file.name}): ${e.message || e}`, 'error')
+          window.showToast(tr('msg.upload_failed_name_error', { name: file.name, error: e.message || e }), 'error')
         }
       }
       this.uploadProgress = null
@@ -3234,6 +3424,34 @@ export default {
 .ctx-menu-popover .ctx-item:hover { background: var(--bg-info); color: var(--brand); }
 .ctx-menu-popover .ctx-item.danger:hover { background: var(--bg-danger); color: var(--danger); }
 .ctx-divider { height: 1px; background: var(--border-base); margin: 4px 6px; }
+
+/* v4.0 file versions & share dialogs */
+.share-dialog { width: min(720px, calc(100vw - 32px)); max-height: 86vh; overflow: auto; border-radius: var(--radius-lg); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+.share-dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.share-dialog-head h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.share-target { margin: 0; color: var(--text-secondary); font-size: 12px; word-break: break-all; }
+.share-empty { padding: 26px 12px; text-align: center; color: var(--text-tertiary); font-size: 13px; }
+.version-list { display: flex; flex-direction: column; gap: 8px; }
+.version-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-card); }
+.version-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.version-main b { font-size: 13px; }
+.version-main span { font-size: 12px; color: var(--text-tertiary); word-break: break-all; }
+.version-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.version-actions .btn-sm, .share-dialog .btn-sm { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border: 1px solid var(--border-base); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; font-size: 12px; text-decoration: none; }
+.version-actions .btn-sm:hover, .share-dialog .btn-sm:hover { border-color: var(--brand); color: var(--brand); }
+.version-actions .btn-sm.danger:hover { border-color: var(--danger); color: var(--danger); }
+.share-dialog .btn-primary { background: var(--brand); color: var(--text-inverse); border-color: var(--brand); }
+.share-field { display: flex; flex-direction: column; gap: 5px; }
+.share-field label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+.share-field input, .share-field select { padding: 8px 9px; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); font-size: 13px; }
+.share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.share-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.share-result { display: flex; flex-direction: column; gap: 8px; }
+.share-result label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+.share-link-row { display: flex; gap: 8px; }
+.share-link-row input { flex: 1; min-width: 0; padding: 8px 9px; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg-hover); color: var(--text-primary); font-size: 12px; }
+.share-hint { margin: 0; color: var(--text-tertiary); font-size: 12px; line-height: 1.6; }
+@media (max-width: 640px) { .version-row { align-items: flex-start; flex-direction: column; } .share-grid { grid-template-columns: 1fr; } }
 
 /* 预览叠加层与对话框 */
 .preview-overlay { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); }

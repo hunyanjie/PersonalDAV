@@ -36,6 +36,37 @@ class TrashService:
         with open(cls._manifest_path(), "w", encoding="utf-8") as f:
             json.dump(cls._manifest, f, ensure_ascii=False, indent=2)
 
+    @staticmethod
+    def _current_owner() -> str | None:
+        try:
+            from services.user_context import effective_owner_id
+            return effective_owner_id()
+        except Exception:
+            return None
+
+    @classmethod
+    def _visible(cls, entry: dict, owner: str | None) -> bool:
+        if owner is None:
+            return True
+        try:
+            from services.user_context import is_admin_user, current_view_user
+            if is_admin_user(owner) and not current_view_user():
+                return True
+        except Exception:
+            pass
+        entry_owner = entry.get("owner_id", "")
+        if entry_owner == owner:
+            return True
+        if not entry_owner:
+            # 升级前旧回收站条目归首位管理员可见。
+            try:
+                from services.user_service import UserService
+                admin = UserService().get_admin()
+                return bool(admin and admin["id"] == owner)
+            except Exception:
+                return False
+        return False
+
     @classmethod
     def delete(cls, abs_path: str, virtual_path: str) -> dict | None:
         if not os.path.exists(abs_path):
@@ -50,7 +81,8 @@ class TrashService:
             "name": os.path.basename(abs_path.rstrip("/\\")),
             "is_dir": os.path.isdir(abs_path),
             "size": 0,
-            "deleted_at": datetime.now().isoformat()
+            "deleted_at": datetime.now().isoformat(),
+            "owner_id": cls._current_owner() or "",
         }
         if os.path.isfile(abs_path):
             os.makedirs(dest, exist_ok=True)
@@ -80,14 +112,16 @@ class TrashService:
 
     @classmethod
     def list_items(cls) -> list[dict]:
+        owner = cls._current_owner()
         with cls._lock:
-            return list(reversed(cls._load_manifest()))
+            return [e for e in reversed(cls._load_manifest()) if cls._visible(e, owner)]
 
     @classmethod
     def restore(cls, uuid_: str, target_path: str = None, conflict_strategy: str = "error") -> bool:
+        owner = cls._current_owner()
         with cls._lock:
             manifest = cls._load_manifest()
-            entry = next((e for e in manifest if e["uuid"] == uuid_), None)
+            entry = next((e for e in manifest if e["uuid"] == uuid_ and cls._visible(e, owner)), None)
             if not entry:
                 return False
 
@@ -137,9 +171,10 @@ class TrashService:
 
     @classmethod
     def permanent_delete(cls, uuid_: str) -> bool:
+        owner = cls._current_owner()
         with cls._lock:
             manifest = cls._load_manifest()
-            entry = next((e for e in manifest if e["uuid"] == uuid_), None)
+            entry = next((e for e in manifest if e["uuid"] == uuid_ and cls._visible(e, owner)), None)
             if not entry:
                 return False
             trash_item = os.path.join(cls._get_trash_dir(), uuid_)
@@ -152,14 +187,19 @@ class TrashService:
 
     @classmethod
     def clear_all(cls) -> None:
-        """清空所有回收站条目"""
+        """清空当前用户可见的回收站条目（单用户模式清空全部）。"""
+        owner = cls._current_owner()
         with cls._lock:
             manifest = cls._load_manifest()
+            kept = []
             for entry in manifest:
+                if owner is not None and not cls._visible(entry, owner):
+                    kept.append(entry)
+                    continue
                 trash_item = os.path.join(cls._get_trash_dir(), entry["uuid"])
                 if os.path.exists(trash_item):
                     shutil.rmtree(trash_item)
-            cls._manifest = []
+            cls._manifest = kept
             cls._write_manifest()
         logger.info("已清空回收站")
 

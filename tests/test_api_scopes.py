@@ -22,6 +22,8 @@ class TestRequiredScope(unittest.TestCase):
         self.assertEqual(required_scope("PUT", "/api/settings/theme_color"), "settings:write")
         self.assertEqual(required_scope("GET", "/api/auth/tokens"), "tokens:manage")
         self.assertEqual(required_scope("POST", "/api/auth/tokens"), "tokens:manage")
+        self.assertEqual(required_scope("GET", "/api/users"), "users:manage")
+        self.assertEqual(required_scope("POST", "/api/users"), "users:manage")
         self.assertEqual(required_scope("GET", "/api/apple/qr"), "settings:read")
         self.assertEqual(required_scope("GET", "/api/trash"), "trash:read")
         self.assertEqual(required_scope("DELETE", "/api/trash"), "trash:write")
@@ -31,6 +33,12 @@ class TestRequiredScope(unittest.TestCase):
 
     def test_health_and_unknown_api(self):
         self.assertIsNone(required_scope("GET", "/api/health"))
+        self.assertIsNone(required_scope("GET", "/api/auth/me"))
+        self.assertIsNone(required_scope("POST", "/api/auth/password"))
+        self.assertEqual(required_scope("GET", "/api/backup/status"), "settings:read")
+        self.assertEqual(required_scope("POST", "/api/backup/run"), "settings:write")
+        self.assertIsNone(required_scope("GET", "/api/auth/setup/status"))
+        self.assertEqual(required_scope("POST", "/api/users/abc/reset-mfa"), "users:manage")
         # 未分类 API 默认要求令牌管理权限（fail closed）
         self.assertEqual(required_scope("GET", "/api/future-admin"), "tokens:manage")
 
@@ -52,6 +60,7 @@ class TestSensitiveSettings(unittest.TestCase):
     def test_all_scopes_have_labels(self):
         self.assertIn("tokens:manage", ALL_SCOPES)
         self.assertIn("files:manage", ALL_SCOPES)
+        self.assertIn("users:manage", ALL_SCOPES)
 
 
 class TestTokenUpdate(unittest.TestCase):

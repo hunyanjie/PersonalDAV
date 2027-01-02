@@ -15,6 +15,7 @@
 </template>
 
 <script>
+import { t } from '../i18n.js'
 export default {
   props: {
     visible: Boolean,
@@ -22,8 +23,8 @@ export default {
     message: String,
     initialValue: String,
     placeholder: String,
-    confirmText: { type: String, default: '确定' },
-    cancelText: { type: String, default: '取消' }
+    confirmText: { type: String, default: () => t('common.ok') },
+    cancelText: { type: String, default: () => t('common.cancel') }
   },
   data: () => ({ localValue: '' }),
   watch: {

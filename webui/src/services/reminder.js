@@ -1,4 +1,5 @@
 import api from '../api.js'
+import { t } from '../i18n.js'
 import { pad } from '../utils/format.js'
 
 const CHECK_INTERVAL = 60000
@@ -84,8 +85,8 @@ async function check() {
       if (startMs >= nowMs && startMs <= laterMs) {
         _notified.add(ev.uid)
         try {
-          const n = new Notification('即将开始的日程', {
-            body: `${ev.summary || '(无标题)'}\n开始时间: ${start.toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'})}`,
+          const n = new Notification(t('reminder.title'), {
+            body: t('reminder.body', { summary: ev.summary || t('common.untitled'), time: start.toLocaleTimeString(undefined, {hour:'2-digit',minute:'2-digit'}) }),
             icon: '/icons/icon.svg',
           })
           setTimeout(() => n.close(), 8000)

@@ -1,6 +1,6 @@
 services:
   personaldav:
-    image: personaldav:3.5
+    image: personaldav:4.0
     container_name: personaldav
     build:
       context: .
@@ -13,6 +13,7 @@ services:
     environment:
       TZ: "${TZ:-Asia/Shanghai}"
       PDAV_ADMIN_PASSWORD: "${PDAV_ADMIN_PASSWORD:-}"
+      PDAV_ADMIN_USERNAME: "${PDAV_ADMIN_USERNAME:-admin}"
       PDAV_FORCE_PASSWORD: "${PDAV_FORCE_PASSWORD:-}"
     volumes:
       - personaldav-data:/data

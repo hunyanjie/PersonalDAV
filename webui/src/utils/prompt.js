@@ -1,15 +1,16 @@
 import { reactive } from 'vue'
+import { t, translateText } from '../i18n.js'
 
-const state = reactive({ visible: false, title: '', message: '', initialValue: '', confirmText: '确定', cancelText: '取消' })
+const state = reactive({ visible: false, title: '', message: '', initialValue: '', confirmText: '', cancelText: '' })
 let _resolve = null
 
 export function showPrompt({ title, message, initialValue, confirmText, cancelText } = {}) {
   state.visible = true
-  state.title = title || '输入'
-  state.message = message || ''
+  state.title = translateText(title || t('common.input', {}))
+  state.message = translateText(message || '')
   state.initialValue = initialValue || ''
-  state.confirmText = confirmText || '确定'
-  state.cancelText = cancelText || '取消'
+  state.confirmText = translateText(confirmText || t('common.ok'))
+  state.cancelText = translateText(cancelText || t('common.cancel'))
   return new Promise(resolve => { _resolve = resolve })
 }
 

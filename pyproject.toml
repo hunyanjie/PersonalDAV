@@ -56,6 +56,12 @@ dev = [
 ocr = [
     "rapidocr_onnxruntime>=1.4.0",
 ]
+mqtt = [
+    "paho-mqtt>=2.0.0",
+]
+cloud = [
+    "boto3>=1.28.0",
+]
 
 [tool.mypy]
 python_version = "3.12"

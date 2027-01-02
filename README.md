@@ -10,6 +10,15 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 
 ## 功能特性
 
+- 🌐 **桌面端语言切换** — 桌面程序菜单支持简体中文/English，主窗口菜单/标签页、联系人/日程编辑窗口、联系人列表页、日历列表页、文件管理页、服务器控制页、安全设置页，以及回收站/挂载/关于/文本导入/确认/进度对话框、右键菜单、状态栏、启动画面、列表基类、首次启动向导、提醒设置/提醒编辑窗口以及远程文件页面/操作、WebDAV 导入、导入预览、用户管理窗口和设置窗口、令牌弹窗、保存提示、设置项标签/下拉选项、证书指引，拖拽导入/托盘/退出确认/更新检查窗口，以及日程编辑和详细提醒的下拉选项已支持双语；旧版中文文案直译兼容表已移除
+- 🧩 **插件系统** — 支持 `plugins/` 目录式本地插件，通过事件总线监听联系人/日程/设置变化；默认关闭，可在设置 → 插件中启用、停用、重载，也提供 REST API 与 MCP 工具（v4.0 新增）
+- 💾 **自动加密备份** — 可定时备份数据库、设置和日历附件，支持密码加密、保留数量限制、数据无变化时跳过，并可上传到 WebDAV / FTP / FTPS / SFTP / S3；设置页可立即备份，也可从备份文件还原数据库和附件（v4.0 新增）
+- 🔌 **外部集成** — 内置 MQTT 消息通知插件（联系人和日程变化发布 JSON），以及 S3、OneDrive、Google Drive 三个只读云存储插件（分别挂载到 `/@s3`、`/@onedrive`、`/@gdrive`，OAuth 刷新令牌方式配置）；按需安装 `paho-mqtt` / `boto3`，默认关闭（v4.0 新增）
+- 🌐 **多语言界面** — 全部界面文字使用 key，语言文件位于 `webui/src/locales/`，缺少翻译按「目标语言 → 英文 → 原始 key」回退；隐藏开发者模式（`Ctrl+Alt+Shift+D`）可切换兜底语言或直接显示 key；设置 → 视觉主题中可切换简体中文 / English，已覆盖侧边栏、页面标题、登录页、首次创建管理员引导、设置页主要区块、概览页、用户管理页、账号安全页、联系人页、月视图、日程视图、日程编辑表单、日程详情弹窗，以及文件管理主要操作、文本编辑器工具栏/菜单/查找/语言、音频播放器、压缩包预览、联系人/日程卡片预览和设置页远程备份/Apple 配置细节（v4.0 新增，后续细节持续补充）
+- 🗂️ **VFS 统一文件抽象层** — 本地挂载和 SMB/FTP/FTPS/SFTP/WebDAV 远程连接统一到同一套文件接口，远程保持只读，后续云盘可作为插件 Provider 接入（v4.0 新增）
+- 👥 **多用户隔离与权限** — 支持管理员、编辑者、查看者三种角色；登录可使用用户名和密码，联系人和日程按用户隔离，每个用户有独立文件目录、空间配额和远程连接；WebUI 侧边栏显示当前用户名与角色，提供管理员用户管理页；桌面端顶部“用户”菜单和 设置 → 安全设置 → 用户账户 也提供用户管理；首次启动或升级后无用户时网页端会引导创建管理员，Docker/无头模式可用环境变量自动创建首个管理员；管理员可重置用户的双重验证，用户可自行修改密码（v4.0 新增）
+- 🔐 **双重验证与分享** — 支持 TOTP 双重验证、恢复码和 WebAuthn 通行密钥登录；支持文件历史版本（可限制总容量）、公开下载链接和免登录上传请求；TOTP 密钥与分享令牌加密保存，事件附件按用户隔离并计入配额（v4.0 新增）
+- ⚡ **启动画面** — 桌面端启动时先显示带进度条动画的启动画面，后台完成数据库与服务初始化后再进入主窗口
 - 🐳 **Docker 部署** — 用 Docker Compose 一键启动，数据卷持久化，适合 NAS 或服务器长期运行（v3.5 新增）
 - 📈 **健康面板增强** — 概览页显示 CPU、内存、活跃会话、实时网络速率和请求统计（v3.5 新增）
 - 📇 **名片识别** — 网页、桌面端、正式 EXE 和正式 Docker 镜像都支持上传或拍摄名片图片，自动提取姓名、电话、公司、邮箱和地址并预填联系人；源码运行可按需安装 OCR 依赖，功能默认关闭（v3.5 新增）
@@ -164,7 +173,7 @@ PersonalDAV 是一个带图形界面和 Web 管理面板的全能 DAV 服务，�
 python tests/run_all.py
 ```
 
-依次执行：pytest 单元测试（107 项）→ MCP 内部工具测试（58 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
+依次执行：pytest 单元测试（195 项）→ MCP 内部工具测试（80 个工具）→ MCP HTTP 端到端测试（走 SSE 协议）→ MCP 鉴权测试（401/403/200 + 日志落盘）→ DAV 协议测试 → 无头环境与搜索检查。所有测试都使用临时数据库，不会改动您的真实数据。
 
 ## 使用指南
 
@@ -252,6 +261,18 @@ python tests/run_all.py
 | `GET /api/stats` | 服务器统计数据与较昨日趋势（v3.4） |
 | `GET /api/trash` / `POST /api/trash/restore` | 回收站列表 / 还原（v3.4） |
 | `GET/POST /api/auth/tokens` | 应用专用密码的查看与创建（v3.4） |
+| `GET/POST/PUT/DELETE /api/users` | 多用户账户管理（仅管理员，v4.0） |
+| `POST /api/users/{id}/reset-mfa` | 管理员重置用户双重验证并删除其通行密钥（v4.0） |
+| `POST /api/auth/password` | 当前用户修改自己的密码（v4.0） |
+| `GET/POST /api/auth/setup/*` | 首次启动状态、创建首位管理员或暂不创建（无需登录，v4.0） |
+| `GET/POST /api/plugins*` | 查看插件列表、启用、停用、重载（v4.0） |
+| `GET /api/backup/status` / `POST /api/backup/run` | 查看自动备份状态与备份文件列表 / 立即执行一次备份（v4.0） |
+| `POST /api/backup/restore` | 从备份文件恢复数据库、设置和日历附件（v4.0） |
+| `GET/POST/PUT /api/auth/mfa*` | 当前用户双重验证状态、密钥、开启和关闭（v4.0） |
+| `GET /api/files/versions` | 查看、下载、还原和删除文件历史版本（v4.0） |
+| `GET/POST/DELETE /api/shares` | 创建和管理公开下载/上传链接（v4.0） |
+| `GET /api/public/share/{token}` | 公开下载或目录打包下载（v4.0） |
+| `GET/POST /api/public/upload/{token}` | 免登录上传页面和上传接口（v4.0） |
 | `GET /api/apple/config` | 生成 Apple 设备配置文件（v3.4） |
 | `GET /api/apple/qr` | 生成 Apple 配置下载二维码（v3.4） |
 | `GET /api/auth/logs` | 鉴权日志查询（v3.2） |
@@ -275,9 +296,42 @@ python tests/run_all.py
 - 用户名: (任意)
 - 密码: (访问密码，如已设置)
 
+## 多用户与权限
+
+单用户模式保持原样：不需要用户名，使用管理员密码即可。首次通过 `/api/users` 或 MCP 创建第一位用户时，该用户必须是管理员；原有联系人和日程会自动归入该管理员，程序进入多用户模式。
+
+内置角色：
+
+| 角色 | 权限 |
+|------|------|
+| `admin` | 全部权限，包括用户、令牌、设置和挂载管理 |
+| `editor` | 联系人和日程的读写、文件上传/重命名/删除、回收站、DAV 读写 |
+| `viewer` | 联系人和日程只读、文件和回收站只读、DAV 只读 |
+
+多用户模式下，API 令牌和 Basic Auth 都绑定到具体用户；联系人和日程按用户隔离，文件保存在 `data/users/<用户ID>/files/`，可在用户资料中设置 `quota_mb` 空间上限。
+
+## 双重验证、文件历史与分享
+
+- **双重验证**：登录后进入“账号安全”，点击生成密钥，页面会显示二维码，用任意 TOTP 验证器（Google Authenticator、Microsoft Authenticator、1Password 等）扫码即可添加；也可以手动复制密钥。输入 6 位验证码即可开启，开启时会显示 8 个一次性恢复码，请妥善保存；关闭需要输入当前密码。
+- **通行密钥**：在“账号安全”页添加 WebAuthn 通行密钥（系统指纹、面容或安全密钥），添加后可在登录页填写用户名后直接使用通行密钥登录，无需输入密码。
+- **文件历史**：文本保存、上传覆盖和 VFS 写入前会自动备份旧内容，默认每个文件保留 20 个历史版本，可在设置键 `file_version_limit` 调整。文件管理页右键（或“更多”）选择“历史版本”可以查看、下载、还原或删除；也提供 `/api/files/versions` 接口。
+- **公开分享**：在文件管理页右键选择“分享”可以创建 `download`（文件/目录下载）或 `upload`（目录上传请求）链接，支持有效期、次数限制、访问密码和备注；工具栏“分享”按钮可以管理已有链接。下载链接为 `/api/public/share/{token}`；上传请求页面为 `/api/public/upload/{token}`，访客无需登录即可上传。
+
+## 插件
+
+程序启动时会扫描 `plugins/` 目录（打包版为 EXE 同目录）。每个插件一个子目录，默认主文件为 `main.py`；可用 `plugin.json` 的 `entry`（兼容 `main`）指定其他文件或子目录入口（如 `src/plugin/main.py`）。入口支持 `on_load(ctx)` / `register(ctx)` / `setup(ctx)`，通过 `ctx.on(event_type, callback)` 监听事件总线。
+
+插件默认不启用，在设置 `enabled_plugins` 中填写插件 ID（JSON 数组或逗号分隔），或在 `plugin.json` 中设置 `enabled_by_default: true`。示例插件在 `plugins/example_plugin/`，默认不加载。插件可通过 `ctx.vfs.register_provider(prefix, provider)` 注册云盘等自定义存储。详细说明见 `plugins/README.md`。
+
+## VFS 统一文件抽象层
+
+v4.0 新增 `services/vfs/`。本地挂载使用 `/...` 路径，远程连接使用 `/@remote/<连接>/<路径>`；文件管理的列表、预览、下载和媒体读取都通过 VFS 访问。远程 Provider 为只读，写入会返回明确错误。
+
+插件和未来的云盘存储可以通过 `ctx.vfs.register_provider(prefix, provider)` 注册自己的前缀和 Provider；`provider` 实现 `list`、`stat`、`materialize` 等方法即可，所有路径都会经过统一的越界检查。
+
 ## MCP 可用工具
 
-MCP 服务提供 58 个工具供 AI 调用：
+MCP 服务提供 80 个工具供 AI 调用：
 
 | 工具 | 说明 |
 |------|------|
@@ -307,6 +361,13 @@ MCP 服务提供 58 个工具供 AI 调用：
 | `trash_list` / `trash_restore` / `trash_delete` / `trash_clear` | **v3.5** 回收站查看、还原、永久删除和清空 |
 | `mount_list` / `mount_set_quota` | **v3.5** 查看挂载点和设置空间上限 |
 | `media_info` | **v3.5** 查询媒体时长、编码和转码信息 |
+| `plugin_list` / `plugin_enable` / `plugin_disable` / `plugin_reload` | **v4.0** 插件列表、启用、停用与热重载 |
+| `backup_status` / `backup_run` / `backup_restore` | **v4.0** 自动备份状态、立即执行一次备份与从备份还原 |
+| `mfa_reset` | **v4.0** 管理员重置指定用户的双重验证与所有通行密钥 |
+| `user_list` / `user_create` / `user_update` / `user_delete` | **v4.0** 多用户账户、角色和文件配额管理 |
+| `mfa_status` / `mfa_setup` / `mfa_enable` / `mfa_disable` | **v4.0** 双重验证状态、密钥、开启和关闭 |
+| `file_version_list` / `file_version_restore` / `file_version_delete` | **v4.0** 文件历史版本查看、还原和删除 |
+| `share_list` / `share_create` / `share_revoke` | **v4.0** 公开下载/上传分享链接的创建、查看和撤销 |
 
 ## 项目架构
 
@@ -347,7 +408,7 @@ PersonalDAV/
 │   ├── trash/               # 文件回收站（v3.4）
 │   ├── tools/ffmpeg/        # 自动下载的 ffmpeg（v3.5）
 │   └── log/                 # 日志文件
-├── mcp_tools/               # MCP 工具模块（58 个工具，分文件管理）
+├── mcp_tools/               # MCP 工具模块（80 个工具，分文件管理）
 ├── models/                  # 数据模型层（dataclass）
 ├── database/                # 数据访问层（SQLite + Repository）
 │   └── repositories/        # 泛型 CRUD 仓储
@@ -487,7 +548,7 @@ graph TB
 
 ```bash
 pip install -e ".[dev]"
-python tests/run_all.py   # pytest 107 项 + MCP 测试 + 鉴权测试 + 无头检查
+python tests/run_all.py   # pytest 195 项 + MCP 测试 + 鉴权测试 + 无头检查
 ```
 
 ### 发布流程

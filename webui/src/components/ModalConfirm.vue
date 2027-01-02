@@ -20,15 +20,16 @@
 </template>
 
 <script>
+import { t } from '../i18n.js'
 import { AlertTriangle, AlertCircle, Info, CheckCircle } from 'lucide-vue-next'
 export default {
   props: {
     visible: Boolean,
-    title: { type: String, default: '确认' },
+    title: { type: String, default: () => t('common.confirm') },
     message: { type: String, default: '' },
     type: { type: String, default: 'info' },
-    confirmText: { type: String, default: '确定' },
-    cancelText: { type: String, default: '取消' },
+    confirmText: { type: String, default: () => t('common.ok') },
+    cancelText: { type: String, default: () => t('common.cancel') },
     extraText: { type: String, default: null },
     showCancel: { type: Boolean, default: true },
   },

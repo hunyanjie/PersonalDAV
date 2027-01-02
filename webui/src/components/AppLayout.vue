@@ -7,41 +7,56 @@
           <div class="logo-icon">P</div>
           <span>PersonalDAV</span>
         </div>
-        <button class="toggle-btn" @click="toggleSidebar" :title="sidebarCollapsed ? '展开侧栏' : '收缩侧栏'">
+        <button class="toggle-btn" @click="toggleSidebar" :title="sidebarCollapsed ? $t('nav.expand') : $t('nav.collapse')">
           <Menu v-if="sidebarCollapsed && !mobileMenuOpen" :size="20" />
           <ChevronLeft v-else :size="20" />
         </button>
       </div>
       <nav @click="onNavClick">
-        <router-link to="/" exact-active-class="active" :title="sidebarCollapsed ? '概览' : ''">
+        <router-link to="/" exact-active-class="active" :title="sidebarCollapsed ? $t('nav.dashboard') : ''">
           <LayoutDashboard :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">概览</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.dashboard') }}</span>
         </router-link>
-        <router-link to="/contacts" active-class="active" :title="sidebarCollapsed ? '联系人' : ''">
+        <router-link to="/contacts" active-class="active" :title="sidebarCollapsed ? $t('nav.contacts') : ''">
           <Users :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">联系人</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.contacts') }}</span>
         </router-link>
-        <router-link to="/calendar" active-class="active" :title="sidebarCollapsed ? '月视图' : ''">
+        <router-link to="/calendar" active-class="active" :title="sidebarCollapsed ? $t('nav.calendar') : ''">
           <Calendar :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">月视图</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.calendar') }}</span>
         </router-link>
-        <router-link to="/calendar/schedule" active-class="active" :title="sidebarCollapsed ? '日程视图' : ''">
+        <router-link to="/calendar/schedule" active-class="active" :title="sidebarCollapsed ? $t('nav.schedule') : ''">
           <ListTodo :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">日程视图</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.schedule') }}</span>
         </router-link>
-        <router-link to="/files" active-class="active" :title="sidebarCollapsed ? '文件' : ''">
+        <router-link to="/files" active-class="active" :title="sidebarCollapsed ? $t('nav.files') : ''">
           <Folder :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">文件</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.files') }}</span>
         </router-link>
-        <router-link to="/settings" active-class="active" :title="sidebarCollapsed ? '设置' : ''">
+        <router-link v-if="showUsersNav" to="/users" active-class="active" :title="sidebarCollapsed ? $t('nav.users') : ''">
+          <UserCog :size="20" />
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.users') }}</span>
+        </router-link>
+        <router-link to="/security" active-class="active" :title="sidebarCollapsed ? $t('nav.security') : ''">
+          <ShieldCheck :size="20" />
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.security') }}</span>
+        </router-link>
+        <router-link to="/settings" active-class="active" :title="sidebarCollapsed ? $t('nav.settings') : ''">
           <Settings :size="20" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">设置</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.settings') }}</span>
         </router-link>
       </nav>
       <div class="sidebar-footer">
-        <a href="#" @click.prevent="logout" :title="sidebarCollapsed ? '退出登录' : ''">
+        <div class="current-user" :title="sidebarCollapsed ? currentUserLabel : ''">
+          <User :size="18" />
+          <div v-show="!sidebarCollapsed || mobileMenuOpen" class="current-user-text">
+            <span class="current-user-name">{{ currentUsername }}</span>
+            <span class="current-user-role">{{ currentRoleLabel }}</span>
+          </div>
+        </div>
+        <a href="#" @click.prevent="logout" :title="sidebarCollapsed ? $t('nav.logout') : ''">
           <LogOut :size="18" />
-          <span v-show="!sidebarCollapsed || mobileMenuOpen">退出登录</span>
+          <span v-show="!sidebarCollapsed || mobileMenuOpen">{{ $t('nav.logout') }}</span>
         </a>
       </div>
     </aside>
@@ -55,7 +70,16 @@
           <button class="mobile-menu-btn" @click="mobileMenuOpen = true">
             <Menu :size="24" />
           </button>
-          <h2>{{ $route.meta.title || '' }}</h2>
+          <h2>{{ $route.meta.titleKey ? $t($route.meta.titleKey) : ($route.meta.title || '') }}</h2>
+          <div class="header-actions">
+            <label class="lang-switch" :title="$t('settings.language')">
+              <Globe :size="16" />
+              <select :value="locale" @change="changeLocale" :aria-label="$t('settings.language')">
+                <option value="zh">{{ $t('lang.zh') }}</option>
+                <option value="en">{{ $t('lang.en') }}</option>
+              </select>
+            </label>
+          </div>
         </div>
       </header>
       <div class="content">
@@ -71,24 +95,67 @@
 
 <script>
 import { 
-  LayoutDashboard, Users, Calendar, ListTodo, Folder, 
-  Settings, LogOut, Menu, ChevronLeft 
+  LayoutDashboard, Users, User, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
+  Settings, LogOut, Menu, ChevronLeft, Globe
 } from 'lucide-vue-next'
 import api from '../api.js'
+import { t as tr, getLocale, setLocale } from '../i18n.js'
 
 export default {
   components: { 
-    LayoutDashboard, Users, Calendar, ListTodo, Folder, 
-    Settings, LogOut, Menu, ChevronLeft 
+    LayoutDashboard, Users, User, UserCog, ShieldCheck, Calendar, ListTodo, Folder,
+    Settings, LogOut, Menu, ChevronLeft, Globe
+  },
+  computed: {
+    showUsersNav() {
+      return !this.userRole || this.userRole === 'admin'
+    },
+    currentUsername() {
+      return this.username || this.$t('nav.notLoggedIn')
+    },
+    currentRoleLabel() {
+      return {
+        admin: this.$t('role.admin'),
+        editor: this.$t('role.editor'),
+        viewer: this.$t('role.viewer'),
+      }[this.userRole] || this.$t('role.user')
+    },
+    currentUserLabel() {
+      return this.$t('nav.userLabel', { name: this.currentUsername, role: this.currentRoleLabel })
+    },
   },
   data: () => ({
     sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
     mobileMenuOpen: false,
+    username: localStorage.getItem('username') || '',
+    userRole: localStorage.getItem('role') || '',
+    locale: getLocale(),
   }),
   async mounted() {
+    await this.syncCurrentUser()
     await this.syncServerTheme()
   },
   methods: {
+    changeLocale(event) {
+      setLocale(event.target.value)
+      this.locale = getLocale()
+      window.showToast(tr('msg.language_changed'), 'success')
+    },
+    async syncCurrentUser() {
+      try {
+        const me = await api.me()
+        if (me && me.username) {
+          this.username = me.username
+          localStorage.setItem('username', me.username)
+        }
+        if (me && me.role) {
+          this.userRole = me.role
+          localStorage.setItem('role', me.role)
+        } else if (me && me.single_user) {
+          this.userRole = 'admin'
+        }
+      } catch (e) { /* 保持本地缓存值 */ }
+    },
     async syncServerTheme() {
       try {
         const res = await api.getSetting('theme_hsl')
@@ -117,6 +184,8 @@ export default {
     },
     logout() {
       localStorage.removeItem('token')
+      localStorage.removeItem('role')
+      localStorage.removeItem('username')
       this.$router.push('/login')
     },
   },
@@ -219,6 +288,12 @@ export default {
 
 .sidebar-footer { padding: 16px; border-top: 1px solid rgba(255,255,255,.08); }
 .sidebar.collapsed .sidebar-footer { text-align: center; }
+.current-user { display: flex; align-items: center; gap: 10px; padding: 8px 12px 12px; color: rgba(255,255,255,.78); border-radius: var(--radius-md); }
+.current-user svg { flex-shrink: 0; opacity: .8; }
+.current-user-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.current-user-name { font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.current-user-role { font-size: 11px; color: rgba(255,255,255,.45); }
+.sidebar.collapsed .current-user { justify-content: center; padding: 8px 0 12px; }
 .sidebar-footer a { 
   display: flex;
   align-items: center;
@@ -246,6 +321,18 @@ export default {
   gap: 16px;
 }
 .header h2 { margin: 0; font-size: 24px; font-weight: 600; color: var(--text-primary); }
+
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.lang-switch {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border: 1px solid var(--border-base);
+  border-radius: var(--radius-sm); color: var(--text-secondary);
+  background: var(--bg-card);
+}
+.lang-switch select {
+  border: none; background: transparent; color: var(--text-primary);
+  font-size: 13px; cursor: pointer; outline: none;
+}
 
 .mobile-menu-btn {
   display: none;

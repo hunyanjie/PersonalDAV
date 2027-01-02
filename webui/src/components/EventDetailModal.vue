@@ -4,11 +4,11 @@
       <div class="detail-box no-transition">
         <div class="detail-header">
           <div class="dh-top">
-            <h2>{{ event.summary || '(无标题)' }}</h2>
+            <h2>{{ event.summary || $t('event.untitled') }}</h2>
             <button class="close-btn" @click="$emit('close')"><X :size="20" /></button>
           </div>
           <div class="detail-meta">
-            <span class="meta-tag"><Tag :size="12" /> {{ event.categories || '默认' }}</span>
+            <span class="meta-tag"><Tag :size="12" /> {{ event.categories || $t('detail.defaultCategory') }}</span>
           </div>
         </div>
         <div class="detail-body">
@@ -32,15 +32,15 @@
             <div class="row-content">
               <div v-for="(a, idx) in event.attachments" :key="idx" class="attachment-row">
                 <span class="file-name">{{ a.name }}</span>
-                <a :href="a.url" :download="a.name" class="btn-action btn-download" style="padding: 4px 8px;">下载</a>
+                <a :href="a.url" :download="a.name" class="btn-action btn-download" style="padding: 4px 8px;">{{ $t('detail.download') }}</a>
               </div>
             </div>
           </div>
         </div>
         <div class="detail-footer">
-          <button class="btn-action" @click="$emit('export', event)"><Share2 :size="14" /> 导出</button>
-          <button class="btn-action" @click="handleEditClick"><Pencil :size="14" /> 编辑</button>
-          <button class="btn-action btn-danger" @click="$emit('delete', event)"><Trash2 :size="14" /> 删除</button>
+          <button class="btn-action" @click="$emit('export', event)"><Share2 :size="14" /> {{ $t('detail.export') }}</button>
+          <button class="btn-action" @click="handleEditClick"><Pencil :size="14" /> {{ $t('detail.edit') }}</button>
+          <button class="btn-action btn-danger" @click="$emit('delete', event)"><Trash2 :size="14" /> {{ $t('detail.delete') }}</button>
         </div>
       </div>
     </div>

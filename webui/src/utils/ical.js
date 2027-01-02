@@ -1,4 +1,5 @@
 import { pad } from './format.js'
+import { t } from '../i18n.js'
 
 export function icalDateToObj(s) {
   if (!s) return null
@@ -41,10 +42,10 @@ export function parseAttachments(ical) {
   for (const line of unfolded) {
     if (!line.toUpperCase().includes('ATTACH')) continue
     const parts = line.split(':'), head = parts[0], val = parts.slice(1).join(':')
-    let fileName = '附件'
+    let fileName = t('common.attachment')
     const nameMatch = head.match(/FILENAME=([^;]+)/i)
     if (nameMatch) fileName = decodeURIComponent(nameMatch[1].trim())
-    else fileName = val.split('/').pop().split('\\').pop() || '附件'
+    else fileName = val.split('/').pop().split('\\').pop() || t('common.attachment')
     if (head.toUpperCase().includes('ENCODING=BASE64')) {
       const typeMatch = head.match(/FMTTYPE=(.*?)(;|$)/i)
       const mime = typeMatch ? typeMatch[1] : 'application/octet-stream'

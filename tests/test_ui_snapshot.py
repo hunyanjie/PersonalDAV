@@ -44,3 +44,31 @@ class TestUiSnapshot(unittest.TestCase):
                         break
         ROOT.update()
         dlg.destroy()
+
+    def test_english_ui_titles_and_settings_tabs(self):
+        from ui import i18n
+        from ui.dialogs.about_dialog import AboutDialog
+        from services.settings_service import SettingsService
+        from ui.dialogs.settings_dialog import SettingsDialog
+        i18n.set_language("en")
+        try:
+            about = AboutDialog(ROOT)
+            self.assertEqual(about.title(), "About PersonalDAV")
+            about.destroy()
+            dlg = SettingsDialog(ROOT, SettingsService(), lambda s: None)
+            self.assertEqual(dlg.title(), "Settings")
+            tabs = []
+            for child in dlg.winfo_children():
+                for sub in child.winfo_children():
+                    if hasattr(sub, "tab"):
+                        tabs = [sub.tab(i, "text") for i in range(sub.index("end"))]
+                        break
+            self.assertIn("Server", tabs)
+            self.assertIn("Calendar", tabs)
+            self.assertIn("Security", tabs)
+            self.assertIn("MCP Service", tabs)
+            self.assertIn("Audit Log", tabs)
+            ROOT.update()
+            dlg.destroy()
+        finally:
+            i18n.set_language("zh")

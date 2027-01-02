@@ -29,6 +29,9 @@ SCOPE_LABELS: Final[dict[str, str]] = {
     "logs:read": "日志(只读)",
     "stats:read": "统计(只读)",
     "tokens:manage": "API 令牌管理",
+    "users:manage": "用户管理",
+    "mfa:manage": "双重验证管理",
+    "shares:manage": "分享链接管理",
 }
 
 ALL_SCOPES: Final[frozenset[str]] = frozenset(SCOPE_LABELS)
@@ -52,12 +55,36 @@ def is_sensitive_setting(key: str) -> bool:
 
 def mask_setting(key: str, value):
     """敏感设置统一返回掩码，避免密码哈希/密钥通过 API 泄露。"""
-    return "********" if is_sensitive_setting(key) else value
+    if is_sensitive_setting(key) and value not in ("", None):
+        return "********"
+    return value
 
 
 # 顺序很重要：更具体的路径必须排在其父路径之前。
 # (HTTP 方法, 路径前缀, 所需作用域)
 _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
+    # 用户管理（v4.0）
+    ("GET", "/api/users", "users:manage"),
+    ("POST", "/api/users", "users:manage"),
+    ("PUT", "/api/users", "users:manage"),
+    ("DELETE", "/api/users", "users:manage"),
+    # 分享链接（v4.0）
+    ("GET", "/api/shares", "shares:manage"),
+    ("POST", "/api/shares", "shares:manage"),
+    ("DELETE", "/api/shares", "shares:manage"),
+    # 插件管理（v4.0）
+    ("GET", "/api/plugins", "settings:read"),
+    ("POST", "/api/plugins", "settings:write"),
+    # 自动备份（v4.0）
+    ("GET", "/api/backup", "settings:read"),
+    ("POST", "/api/backup", "settings:write"),
+    # 双重验证（当前用户）
+    ("GET", "/api/auth/mfa", "mfa:manage"),
+    ("POST", "/api/auth/mfa", "mfa:manage"),
+    # WebAuthn 通行密钥（登录选项/验证为公开入口，由认证中间件放行）
+    ("GET", "/api/auth/webauthn/credentials", "mfa:manage"),
+    ("POST", "/api/auth/webauthn/register", "mfa:manage"),
+    ("DELETE", "/api/auth/webauthn/credentials", "mfa:manage"),
     # 令牌管理
     ("GET", "/api/auth/tokens", "tokens:manage"),
     ("POST", "/api/auth/tokens", "tokens:manage"),
@@ -83,6 +110,9 @@ _SCOPE_RULES: Final[tuple[tuple[str, str, str], ...]] = (
     ("PUT", "/api/files/mounts", "files:manage"),
     ("DELETE", "/api/files/mounts", "files:manage"),
     # 文件内容 / 媒体 / 压缩包 / 卡片
+    ("GET", "/api/files/versions", "files:read"),
+    ("POST", "/api/files/versions", "files:upload"),
+    ("DELETE", "/api/files/versions", "files:delete"),
     ("GET", "/api/files/media", "files:read"),
     ("HEAD", "/api/files/media", "files:read"),
     ("POST", "/api/files/media/ffmpeg", "settings:write"),
@@ -147,7 +177,13 @@ def required_scope(method: str, path: str) -> str | None:
     未分类的 ``/api/*`` 路由按“仅管理员令牌可访问”处理（fail closed），
     避免以后新增管理接口时忘记补作用域而造成越权。
     """
-    if path == "/api/health":
+    if path == "/api/health" or path == "/api/auth/me" or path.startswith("/api/public/"):
+        return None
+    if path in ("/api/auth/webauthn/login/options", "/api/auth/webauthn/login/verify"):
+        return None
+    if path == "/api/auth/password":
+        return None
+    if path.startswith("/api/auth/setup/"):
         return None
 
     method = method.upper()

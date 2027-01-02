@@ -1,4 +1,5 @@
 """Treeview 通用操作基类 — 原生 Treeview + 滚动。"""
+from ui.i18n import tr
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from datetime import datetime
@@ -48,7 +49,7 @@ class BaseTreeTab(ttk.Frame):
         search_f = ttk.Frame(parent)
         search_f.pack(fill=tk.X, padx=5, pady=5)
 
-        ttk.Label(search_f, text="搜索:").pack(side=tk.LEFT, padx=2)
+        ttk.Label(search_f, text=tr('base.search')).pack(side=tk.LEFT, padx=2)
         self.search_var = tk.StringVar()
         self.search_entry = ttk.Entry(search_f, textvariable=self.search_var)
         self.search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
@@ -59,7 +60,7 @@ class BaseTreeTab(ttk.Frame):
                                   command=self._toggle_ai_search)
         self._ai_btn.pack(side=tk.LEFT, padx=2)
 
-        ttk.Button(search_f, text="清空", width=5,
+        ttk.Button(search_f, text=tr('base.clear'), width=5,
                    command=lambda: self.search_var.set("")).pack(side=tk.LEFT, padx=2)
         return search_f
 
@@ -469,7 +470,7 @@ class BaseTreeTab(ttk.Frame):
             text = self.HEADINGS.get(col, col)
             if col == self._sort_col:
                 arrow = '↑' if not self._sort_rev else '↓'
-                label = '升序' if not self._sort_rev else '降序'
+                label = tr('base.sortAsc') if not self._sort_rev else tr('base.sortDesc')
                 text = f"{text} ({arrow}{label})"
             self.tree.heading(col, text=text)
 
@@ -494,7 +495,7 @@ class BaseTreeTab(ttk.Frame):
     def _import_selected(self, items, source):
         """将预览对话框中选择的 items 导入（带进度窗口）"""
         from ui.widgets.progress_window import ProgressWindow
-        win = ProgressWindow(self, f"正在从 {source} 导入...")
+        win = ProgressWindow(self, tr('base.importing', source=source))
         def run():
             total = len(items)
             stats = {'new': 0, 'updated': 0, 'unchanged': 0, 'failed': 0}
@@ -506,24 +507,24 @@ class BaseTreeTab(ttk.Frame):
                     _, op = self._import_add_item(raw, publish=False)
                     if op == "inserted":
                         stats['new'] += 1
-                        msg = f"新增(重置UID): {it['title']}"
+                        msg = tr('base.addedReset', title=it['title'])
                     else:
                         stats['failed'] += 1
-                        msg = f"失败(重置UID): {it['title']}"
+                        msg = tr('base.failedReset', title=it['title'])
                 else:
                     _, op = self._import_add_item(it['raw'], force=True, publish=False)
                     if op == "inserted":
                         stats['new'] += 1
-                        msg = f"新增: {it['title']}"
+                        msg = tr('base.added', title=it['title'])
                     elif op == "updated":
                         stats['updated'] += 1
-                        msg = f"更新: {it['title']}"
+                        msg = tr('base.updated', title=it['title'])
                     elif op == "unchanged":
                         stats['unchanged'] += 1
                         msg = None
                     else:
                         stats['failed'] += 1
-                        msg = f"失败: {it['title']}"
+                        msg = tr('base.failed', title=it['title'])
                 pct = (idx + 1) / total * 100
                 s = dict(stats)
                 win.after(0, lambda m=msg, p=pct, st=s: (
@@ -534,7 +535,7 @@ class BaseTreeTab(ttk.Frame):
                     win.stat_vars['unchanged'].set(st['unchanged']),
                     win.stat_vars['failed'].set(st['failed'])))
             win.after(0, lambda: (
-                win.update_status("导入完成"),
+                win.update_status(tr('base.importDone')),
                 win.set_finished(),
                 self._import_refresh_list()))
         threading.Thread(target=run, daemon=True).start()
@@ -542,8 +543,8 @@ class BaseTreeTab(ttk.Frame):
     def _import_file(self):
         is_contact = self._import_type == 'contacts'
         path = filedialog.askopenfilename(
-            filetypes=[("联系人文件", "*.vcf *.vcs"), ("日历文件", "*.ics *.vcs"), ("所有文件", "*.*")] if is_contact
-                      else [("日历文件", "*.ics *.vcs"), ("联系人文件", "*.vcf *.vcs"), ("所有文件", "*.*")])
+            filetypes=[(tr('base.contactFiles'), '*.vcf *.vcs'), (tr('base.calendarFiles'), '*.ics *.vcs'), (tr('base.allFiles'), '*.*')] if is_contact
+                      else [(tr('base.calendarFiles'), '*.ics *.vcs'), (tr('base.contactFiles'), '*.vcf *.vcs'), (tr('base.allFiles'), '*.*')])
         if not path:
             return
         try:
@@ -552,7 +553,7 @@ class BaseTreeTab(ttk.Frame):
             items = self._parse_data_to_items(data)
             if not items:
                 label = "vCard" if is_contact else "iCalendar"
-                messagebox.showinfo("提示", f"未识别到有效 {label} 数据", parent=self)
+                messagebox.showinfo(tr('common.prompt'), tr('base.noValidData', label=label), parent=self)
                 return
             from ui.dialogs.import_preview_dialog import ImportPreviewDialog
             dialog = ImportPreviewDialog(self, self._import_type,
@@ -560,18 +561,18 @@ class BaseTreeTab(ttk.Frame):
                 items=items)
             self.wait_window(dialog)
         except Exception as e:
-            messagebox.showerror("错误", f"读取文件失败: {e}", parent=self)
+            messagebox.showerror(tr('common.error'), tr('base.readFileFailed', error=e), parent=self)
 
     def _import_url(self):
         is_contact = self._import_type == 'contacts'
         label = "VCF" if is_contact else "ICS"
         from tkinter import simpledialog
-        url = simpledialog.askstring("URL 导入", f"请输入 {label} 文件的 URL:", parent=self)
+        url = simpledialog.askstring(tr('base.urlImport'), tr('base.urlPrompt', label=label), parent=self)
         if not url:
             return
         from ui.widgets.progress_window import ProgressWindow
         import requests
-        win = ProgressWindow(self, "正在从 URL 下载...")
+        win = ProgressWindow(self, tr('base.downloading'))
         def run():
             try:
                 resp = requests.get(url, timeout=10)
@@ -581,41 +582,41 @@ class BaseTreeTab(ttk.Frame):
                 items = self._parse_data_to_items(data)
                 if not items:
                     wn = win
-                    win.after(0, lambda: messagebox.showinfo("提示", f"未识别到有效 {label} 数据", parent=self))
+                    win.after(0, lambda: messagebox.showinfo(tr('common.prompt'), tr('base.noValidData', label=label), parent=self))
                     return
                 win.after(0, lambda: self._open_import_preview(items, "URL"))
             except Exception as e:
-                win.after(0, lambda: [win.destroy(), messagebox.showerror("错误", f"下载失败: {e}", parent=self)])
+                win.after(0, lambda: [win.destroy(), messagebox.showerror(tr('common.error'), tr('base.downloadFailed', error=e), parent=self)])
         threading.Thread(target=run, daemon=True).start()
 
     def _import_clipboard(self):
         try:
             data = self.app_root.clipboard_get()
             if not data.strip():
-                messagebox.showinfo("提示", "剪切板为空", parent=self); return
+                messagebox.showinfo(tr('common.prompt'), tr('base.clipboardEmpty'), parent=self); return
             items = self._parse_data_to_items(data)
             if not items:
                 label = "vCard" if self._import_type == 'contacts' else "iCalendar"
-                messagebox.showinfo("提示", f"未识别到有效 {label} 数据", parent=self)
+                messagebox.showinfo(tr('common.prompt'), tr('base.noValidData', label=label), parent=self)
                 return
-            self._open_import_preview(items, "剪切板")
+            self._open_import_preview(items, tr('base.clipboard'))
         except Exception:
-            messagebox.showinfo("提示", "无法读取剪切板内容", parent=self)
+            messagebox.showinfo(tr('common.prompt'), tr('base.clipboardReadFailed'), parent=self)
 
     def show_text_import(self):
         is_contact = self._import_type == 'contacts'
         label = "vCard" if is_contact else "iCalendar"
         from ui.dialogs.text_import_dialog import TextImportDialog
-        dialog = TextImportDialog(self.app_root, f"粘贴 {label} 文本导入")
+        dialog = TextImportDialog(self.app_root, tr('base.pasteTextTitle', label=label))
         self.wait_window(dialog)
         data = dialog.result
         if not data:
             return
         items = self._parse_data_to_items(data)
         if not items:
-            messagebox.showinfo("提示", f"未识别到有效 {label} 数据", parent=self)
+            messagebox.showinfo(tr('common.prompt'), tr('base.noValidData', label=label), parent=self)
             return
-        self._open_import_preview(items, "文本粘贴")
+        self._open_import_preview(items, tr('base.textPaste'))
 
     def show_import_preview(self):
         from ui.dialogs.import_preview_dialog import ImportPreviewDialog

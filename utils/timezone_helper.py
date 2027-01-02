@@ -22,6 +22,12 @@ class TimezoneHelper:
     @classmethod
     def _build_sys_locale(cls):
         try:
+            from ui.i18n import get_language, tr
+            if get_language() == 'en':
+                return Locale.parse('en_US')
+        except Exception:
+            pass
+        try:
             sys_locale = locale.getdefaultlocale()[0]
             return Locale.parse(sys_locale) if sys_locale else Locale.parse('zh_CN')
         except Exception:
@@ -45,7 +51,13 @@ class TimezoneHelper:
             except Exception:
                 localized_name = tz_id
 
-            local_tag = " [本地]" if tz_id == local_tz_id else ""
+            local_tag = ""
+            if tz_id == local_tz_id:
+                try:
+                    from ui.i18n import tr
+                    local_tag = tr('timezone.localTag')
+                except Exception:
+                    local_tag = " [本地]"
 
             return fmt.format(offset=offset_str, city=city_name, tz_id=tz_id,
                               localized=localized_name, local_tag=local_tag)

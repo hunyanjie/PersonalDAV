@@ -75,23 +75,27 @@ class Database:
         # 联系人表
         c.execute('''CREATE TABLE IF NOT EXISTS contacts
                      (id INTEGER PRIMARY KEY,
-                      uid TEXT UNIQUE,
+                      uid TEXT,
                       full_name TEXT,
                       email TEXT,
                       phone TEXT,
                       vcard TEXT,
                       created_at TEXT,
-                      updated_at TEXT)''')
+                      updated_at TEXT,
+                      owner_id TEXT DEFAULT '',
+                      UNIQUE(owner_id, uid))''')
         # 事件表
         c.execute('''CREATE TABLE IF NOT EXISTS events
                      (id INTEGER PRIMARY KEY,
-                      uid TEXT UNIQUE,
+                      uid TEXT,
                       summary TEXT,
                       dtstart TEXT,
                       dtend TEXT,
                       ical TEXT,
                       created_at TEXT,
-                      updated_at TEXT)''')
+                      updated_at TEXT,
+                      owner_id TEXT DEFAULT '',
+                      UNIQUE(owner_id, uid))''')
         # 设置表
         c.execute('''CREATE TABLE IF NOT EXISTS settings
                      (key TEXT PRIMARY KEY,
@@ -104,6 +108,64 @@ class Database:
                       success INTEGER,
                       method TEXT,
                       detail TEXT)''')
+
+        # 公开分享链接（v4.0）
+        c.execute('''CREATE TABLE IF NOT EXISTS share_links
+                     (id TEXT PRIMARY KEY,
+                      token_hash TEXT UNIQUE NOT NULL,
+                      token TEXT DEFAULT '',
+                      owner_id TEXT DEFAULT '',
+                      kind TEXT NOT NULL,
+                      target_path TEXT NOT NULL,
+                      password_hash TEXT DEFAULT '',
+                      expires_at TEXT DEFAULT '',
+                      max_uses INTEGER DEFAULT 0,
+                      use_count INTEGER DEFAULT 0,
+                      note TEXT DEFAULT '',
+                      created_at TEXT,
+                      active INTEGER DEFAULT 1)''')
+
+        # 文件历史版本表（v4.0）
+        c.execute('''CREATE TABLE IF NOT EXISTS file_versions
+                     (id TEXT PRIMARY KEY,
+                      owner_id TEXT DEFAULT '',
+                      path TEXT NOT NULL,
+                      size INTEGER DEFAULT 0,
+                      created_at TEXT,
+                      storage_path TEXT NOT NULL,
+                      note TEXT DEFAULT '')''')
+        try:
+            c.execute("CREATE INDEX IF NOT EXISTS idx_file_versions_owner_path ON file_versions(owner_id, path)")
+        except Exception:
+            pass
+
+        # WebAuthn / 通行密钥（v4.0）
+        c.execute('''CREATE TABLE IF NOT EXISTS webauthn_credentials
+                     (id TEXT PRIMARY KEY,
+                      user_id TEXT NOT NULL,
+                      name TEXT DEFAULT '',
+                      credential_id TEXT UNIQUE NOT NULL,
+                      public_key TEXT NOT NULL,
+                      sign_count INTEGER DEFAULT 0,
+                      transports TEXT DEFAULT '',
+                      created_at TEXT,
+                      last_used_at TEXT DEFAULT '')''')
+
+        # 多用户账户表（v4.0）
+        c.execute('''CREATE TABLE IF NOT EXISTS users
+                     (id TEXT PRIMARY KEY,
+                      username TEXT UNIQUE NOT NULL,
+                      display_name TEXT DEFAULT '',
+                      password_hash TEXT NOT NULL,
+                      role TEXT NOT NULL DEFAULT 'viewer',
+                      is_active INTEGER NOT NULL DEFAULT 1,
+                      quota_mb REAL,
+                      created_at TEXT,
+                      updated_at TEXT,
+                      totp_secret TEXT DEFAULT '',
+                      totp_enabled INTEGER NOT NULL DEFAULT 0,
+                      recovery_codes TEXT DEFAULT '[]',
+                      files_root TEXT DEFAULT '')''')
         
         # 迁移: 为已有数据库添加时间戳列
         for table in ['contacts', 'events']:
@@ -134,6 +196,69 @@ class Database:
         # 迁移: 联系人分组（必须在 FTS5 建表之前，FTS 会引用 groups 列）
         try: c.execute("ALTER TABLE contacts ADD COLUMN groups TEXT")
         except Exception: pass
+
+        # v4.0 多用户隔离：补充 user_id / owner_id，并把 uid 唯一约束改为用户内唯一
+        for table in ['contacts', 'events']:
+            try: c.execute(f"ALTER TABLE {table} ADD COLUMN owner_id TEXT DEFAULT ''")
+            except Exception: pass
+        try: c.execute("ALTER TABLE remote_connections ADD COLUMN owner_id TEXT DEFAULT ''")
+        except Exception: pass
+        for col, ddl in (
+            ('totp_secret', "TEXT DEFAULT ''"),
+            ('totp_enabled', "INTEGER NOT NULL DEFAULT 0"),
+            ('recovery_codes', "TEXT DEFAULT '[]'"),
+            ('files_root', "TEXT DEFAULT ''"),
+        ):
+            try: c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+            except Exception: pass
+        try: c.execute("ALTER TABLE api_tokens ADD COLUMN user_id TEXT DEFAULT ''")
+        except Exception: pass
+        try: c.execute("ALTER TABLE auth_logs ADD COLUMN user_id TEXT DEFAULT ''")
+        except Exception: pass
+        try: c.execute("ALTER TABLE share_links ADD COLUMN token TEXT DEFAULT ''")
+        except Exception: pass
+
+        migrated_owner = False
+        owner_schemas = [
+            ('contacts', '''CREATE TABLE {table}
+                         (id INTEGER PRIMARY KEY,
+                          uid TEXT,
+                          full_name TEXT,
+                          email TEXT,
+                          phone TEXT,
+                          vcard TEXT,
+                          groups TEXT,
+                          created_at TEXT,
+                          updated_at TEXT,
+                          owner_id TEXT DEFAULT '',
+                          UNIQUE(owner_id, uid))''',
+             'full_name, email, phone, vcard, groups, created_at, updated_at, owner_id'),
+            ('events', '''CREATE TABLE {table}
+                         (id INTEGER PRIMARY KEY,
+                          uid TEXT,
+                          summary TEXT,
+                          dtstart TEXT,
+                          dtend TEXT,
+                          ical TEXT,
+                          created_at TEXT,
+                          updated_at TEXT,
+                          owner_id TEXT DEFAULT '',
+                          UNIQUE(owner_id, uid))''',
+             'summary, dtstart, dtend, ical, created_at, updated_at, owner_id'),
+        ]
+        for table, create_tpl, copy_cols in owner_schemas:
+            row = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+            schema = "".join((row[0] or "").lower().split()) if row else ""
+            if row and ("owner_id" not in schema or "unique(owner_id,uid)" not in schema):
+                legacy = f"{table}_legacy_v4"
+                c.execute(f"ALTER TABLE {table} RENAME TO {legacy}")
+                c.execute(create_tpl.format(table=table))
+                c.execute(
+                    f"INSERT INTO {table} (id, uid, {copy_cols}) "
+                    f"SELECT id, uid, {copy_cols} FROM {legacy}"
+                )
+                c.execute(f"DROP TABLE {legacy}")
+                migrated_owner = True
 
         # FTS5 全文索引（v3.4）
         try:
@@ -180,7 +305,7 @@ class Database:
             # 迁移：已有数据入 FTS
             for table, fts_table in [('contacts', 'contacts_fts'), ('events', 'events_fts')]:
                 cnt = c.execute(f"SELECT COUNT(*) FROM {fts_table}").fetchone()[0]
-                if cnt == 0:
+                if cnt == 0 or migrated_owner:
                     c.execute(f"INSERT INTO {fts_table}({fts_table}) VALUES('rebuild')")
                     count = c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                     if count > 0:
@@ -198,9 +323,10 @@ class Database:
                       password TEXT,
                       encoding TEXT,
                       label TEXT,
-                      created_at TEXT)''')
+                      created_at TEXT,
+                      owner_id TEXT DEFAULT '')''')
 
-        # API 令牌表 (v3.4)
+        # API 令牌表 (v3.4，v4.0 绑定用户)
         c.execute('''CREATE TABLE IF NOT EXISTS api_tokens
                      (id TEXT PRIMARY KEY,
                       token_hash TEXT UNIQUE NOT NULL,
@@ -208,7 +334,8 @@ class Database:
                       note TEXT DEFAULT '',
                       expires_at TEXT,
                       created_at TEXT NOT NULL,
-                      last_used_at TEXT DEFAULT '')''')
+                      last_used_at TEXT DEFAULT '',
+                      user_id TEXT DEFAULT '')''')
 
         # 初始数据填充 (仅在表为空时)
         c.execute("SELECT COUNT(*) FROM settings")
